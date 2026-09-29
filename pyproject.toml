@@ -1,0 +1,26 @@
+[project]
+name = "devflow"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mohammad Mohammadian", email = "mohammad.m6984@gmail.com.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.141.1",
+    "sqlalchemy>=2.1.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+devflow = "devflow:main"
+
+[build-system]
+requires = ["uv_build>=0.12.20,<0.13.0"]
+build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "mirror"
+url = "https://package-mirror.liara.ir/repository/pypi/simple"
+default = true
