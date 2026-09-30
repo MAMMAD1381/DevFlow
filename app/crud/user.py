@@ -1,0 +1,98 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.user import User
+
+
+async def create_user(
+  db: AsyncSession,
+  username: str,
+  email: str,
+  password_hash: str,
+) -> User:
+  user = User(
+    username=username,
+    email=email,
+    password_hash=password_hash,
+  )
+
+  db.add(user)
+  await db.commit()
+  await db.refresh(user)
+
+  return user
+
+
+async def get_user_by_id(
+  db: AsyncSession,
+  user_id: int,
+) -> User | None:
+  statement = select(User).where(User.id == user_id)
+
+  result = await db.execute(statement)
+
+  return result.scalar_one_or_none()
+
+
+async def get_user_by_username(
+  db: AsyncSession,
+  username: str,
+) -> User | None:
+  statement = select(User).where(User.username == username)
+
+  result = await db.execute(statement)
+
+  return result.scalar_one_or_none()
+
+
+async def get_user_by_email(
+  db: AsyncSession,
+  email: str,
+) -> User | None:
+  statement = select(User).where(User.email == email)
+
+  result = await db.execute(statement)
+
+  return result.scalar_one_or_none()
+
+
+async def get_users(
+  db: AsyncSession,
+  skip: int = 0,
+  limit: int = 100,
+) -> list[User]:
+  statement = select(User).offset(skip).limit(limit)
+
+  result = await db.execute(statement)
+
+  return list(result.scalars().all())
+
+
+async def update_user(
+  db: AsyncSession,
+  user: User,
+  username: str | None = None,
+  email: str | None = None,
+  password_hash: str | None = None,
+) -> User:
+  if username is not None:
+    user.username = username
+
+  if email is not None:
+    user.email = email
+
+  if password_hash is not None:
+    user.password_hash = password_hash
+
+  await db.commit()
+  await db.refresh(user)
+
+  return user
+
+
+async def delete_user(
+  db: AsyncSession,
+  user: User,
+) -> None:
+  await db.delete(user)
+  await db.commit()
