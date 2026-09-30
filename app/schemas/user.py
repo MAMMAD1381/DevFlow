@@ -25,5 +25,5 @@ class UserResponse(BaseModel):
 
 
 class UserLogin(BaseModel):
-    identifier: str
+    email: EmailStr
     password: str
