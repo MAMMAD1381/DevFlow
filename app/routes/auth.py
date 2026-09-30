@@ -1,16 +1,24 @@
-from fastapi import APIRouter
-from app.schemas import user
+from fastapi import APIRouter, Depends
+from app.schemas.user import UserCreate, UserLogin
 from typing import Annotated
-
+from app.database import get_db
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.service import user
 
 router = APIRouter(prefix="/auth", tags=["user"])
 
 
 @router.post("/signup")
-async def signup(user_details: Annotated[user.UserCreate, "user details"]):
-    return {"message": f"{user_details}"}
+async def signup(
+    user_details: Annotated[UserCreate, "user details"],
+    db: AsyncSession = Depends(get_db),
+):
+    return await user.signup(db, user_details)
 
 
 @router.post("/login")
-async def login(user_credentials: Annotated[user.UserLogin, "user credentials"]):
+async def login(
+    user_credentials: Annotated[UserLogin, "user credentials"],
+    db: AsyncSession = Depends(get_db),
+):
     return {"message": "user login"}
