@@ -21,4 +21,4 @@ async def login(
     user_credentials: Annotated[UserLogin, "user credentials"],
     db: AsyncSession = Depends(get_db),
 ):
-    return {"message": "user login"}
+    return await user.login(db, user_credentials)
