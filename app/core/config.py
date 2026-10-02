@@ -33,8 +33,8 @@ class Settings(BaseSettings):
 
     # --- database ------------------------------------------------------
     database_url: str = "sqlite+aiosqlite:///./app.db"
+    # Log every SQL statement. Noisy and slow: development only.
     sql_echo: bool = False
-    db_echo: bool = False
 
     # --- security ------------------------------------------------------
     secret_key: str

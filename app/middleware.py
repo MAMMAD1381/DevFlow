@@ -62,6 +62,16 @@ def _new_request_id() -> str:
     return uuid4().hex
 
 
+# Paths that must stay reachable over plain HTTP so infrastructure probes
+# work. Kept in sync with the real routes by
+# tests/test_middleware.py::test_probe_paths_match_registered_routes.
+PROBE_PATHS = frozenset({"/api/v1/health", "/api/v1/health/ready"})
+
+
+def _is_probe_path(path: str) -> bool:
+    return path in PROBE_PATHS
+
+
 class HTTPSRedirectMiddleware(BaseHTTPMiddleware):
     """Force HTTPS when running in production behind a TLS-terminating proxy."""
 
@@ -70,7 +80,7 @@ class HTTPSRedirectMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        if settings.is_production and request.url.path == "/health":
+        if settings.is_production and _is_probe_path(request.url.path):
             # Probes usually speak plain HTTP; redirecting them breaks the check.
             return await call_next(request)
 
