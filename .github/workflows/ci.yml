@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch cancels the previous run: no wasted minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.14
+
+      # --frozen fails if uv.lock is out of date with pyproject.toml, so the
+      # lockfile can never silently drift from the declared dependencies.
+      - name: Install dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Lint
+        run: uv run ruff check --output-format=github .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy app
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      # Run the matrix even after one fails, so you see every failure at once.
+      fail-fast: false
+      matrix:
+        python-version: ["3.14"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --frozen --all-groups
+
+      # Tests run on an in-memory SQLite database, so no service container is
+      # needed here. The Postgres job below is what proves the async path works.
+      - name: Run tests
+        run: uv run pytest --cov=app --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  postgres:
+    runs-on: ubuntu-latest
+    # The app is async-first; this proves it works against a real Postgres
+    # driver and not only against SQLite.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: devflow
+          POSTGRES_PASSWORD: devflow
+          POSTGRES_DB: devflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
+      ENVIRONMENT: test
+      SECRET_KEY: ci-only-secret-key-that-is-long-enough-000000
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Run migrations
+        run: uv run alembic upgrade head
+
+      - name: Verify schema matches models
+        run: |
+          # Autogenerate must find nothing to do; a diff here means a
+          # migration was committed without being generated.
+          uv run alembic check
+
+      - name: Run tests against Postgres
+        run: uv run pytest -q

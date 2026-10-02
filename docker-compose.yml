@@ -1,0 +1,64 @@
+# Local development stack: Postgres + Redis + the API.
+#
+#   docker compose up --build
+#
+# DATABASE_URL is overridden here, so the app talks to the Postgres service
+# instead of the SQLite default.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: devflow
+      POSTGRES_PASSWORD: devflow
+      POSTGRES_DB: devflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # The API waits for this, so it never starts against a half-ready DB.
+      test: ["CMD-SHELL", "pg_isready -U devflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://devflow:devflow@postgres:5432/devflow
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: development
+      LOG_LEVEL: INFO
+      # Compose is a local dev convenience; a real secret comes from the
+      # host environment or a secret manager, never from a committed file.
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell or .env}
+    ports:
+      - "8000:8000"
+    volumes:
+      # Reload code without a rebuild.
+      - ./app:/app/app
+      - ./alembic:/app/alembic
+
+volumes:
+  postgres_data:
+  redis_data:
