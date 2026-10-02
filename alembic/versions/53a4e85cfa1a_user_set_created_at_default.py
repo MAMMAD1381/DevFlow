@@ -5,17 +5,14 @@ Revises: 04bc4b2d8c4a
 Create Date: 2026-10-01 16:12:07.169984
 
 """
-from typing import Sequence, Union
 
-from alembic import op
-import sqlalchemy as sa
-
+from collections.abc import Sequence
 
 # revision identifiers, used by Alembic.
-revision: str = '53a4e85cfa1a'
-down_revision: Union[str, Sequence[str], None] = '04bc4b2d8c4a'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "53a4e85cfa1a"
+down_revision: str | Sequence[str] | None = "04bc4b2d8c4a"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
