@@ -25,9 +25,11 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    is_active: Mapped[bool] = mapped_column(
-        Boolean, default=True, nullable=False, server_default="1"
-    )
+    # No server_default here on purpose. A literal string would render as an
+    # integer on Postgres and be rejected on a boolean column; letting the
+    # Boolean type emit its own default keeps this portable. Python-side
+    # ``default=True`` covers normal inserts.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime, default=utc_now, nullable=False
     )

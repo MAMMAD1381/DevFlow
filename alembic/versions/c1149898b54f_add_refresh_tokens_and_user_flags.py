@@ -48,12 +48,16 @@ def upgrade() -> None:
             batch_op.f("ix_refresh_tokens_user_id"), ["user_id"], unique=False
         )
 
+    # Server defaults must render per-backend: Postgres rejects an integer
+    # default on a boolean column ("column is_active is of type boolean but
+    # default expression is of type integer"), while SQLite accepts the same
+    # string. Letting the Boolean type render it keeps this portable.
     with op.batch_alter_table("users", schema=None) as batch_op:
         batch_op.add_column(
             sa.Column(
                 "is_active",
                 sa.Boolean(),
-                server_default=sa.text("1"),
+                server_default=sa.text("true"),
                 nullable=False,
             )
         )
@@ -68,15 +72,24 @@ def upgrade() -> None:
             existing_type=sa.DateTime(timezone=True),
             nullable=False,
         )
-        batch_op.create_unique_constraint(batch_op.f("uq_users_email"), ["email"])
-        batch_op.create_unique_constraint(batch_op.f("uq_users_username"), ["username"])
+        # created_at was created as a naive TIMESTAMP (the follow-up migration
+        # that was supposed to fix this turned out to be an empty no-op). The
+        # model expects a timezone-aware column, so align the schema.
+        batch_op.alter_column(
+            "created_at",
+            existing_type=sa.DateTime(timezone=False),
+            type_=sa.DateTime(timezone=True),
+            existing_nullable=False,
+        )
+    # No create_unique_constraint here: the original create-users migration
+    # already added uq_users_email and uq_users_username, so re-adding them
+    # fails on Postgres with 'relation already exists'. SQLite tolerated the
+    # duplicate, which is why this only surfaced once the tests ran there.
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     with op.batch_alter_table("users", schema=None) as batch_op:
-        batch_op.drop_constraint(batch_op.f("uq_users_username"), type_="unique")
-        batch_op.drop_constraint(batch_op.f("uq_users_email"), type_="unique")
         batch_op.drop_column("updated_at")
         batch_op.drop_column("is_active")
 
