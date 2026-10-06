@@ -47,6 +47,16 @@ class Review(Base):
     # Why the session ended early, if it did: "user_quit", "time_up".
     ended_reason: Mapped[str | None] = mapped_column(String(32))
 
+    # The plan, written once when the session opens and never updated.
+    # Retries are deliberately NOT appended here -- they live in the event log,
+    # so the snapshot stays a record of intent while the log stays a record of
+    # what happened. Two sources of truth for one fact eventually disagree.
+    #
+    # A card may appear more than once in the events but at most once here.
+    queue_snapshot: Mapped[list[int]] = mapped_column(
+        JsonPayload, default=list, nullable=False
+    )
+
     events: Mapped[list[ReviewEvent]] = relationship(
         back_populates="review",
         cascade="all, delete-orphan",
@@ -91,6 +101,14 @@ class ReviewEvent(Base):
     ease_after: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
 
     latency_ms: Mapped[int | None] = mapped_column(Integer)
+
+    # True when this answer queued the card to come back once before the session
+    # ends. Deriving the remaining queue from the log needs this: a card is
+    # "owed" one more look when it appears in the snapshot plus one extra per
+    # retry_owed event, and it is finished when it has been answered that many
+    # times.
+    retry_owed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
     payload: Mapped[dict[str, Any]] = mapped_column(
         JsonPayload, default=dict, nullable=False
     )
