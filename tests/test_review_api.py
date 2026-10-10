@@ -468,3 +468,165 @@ async def test_a_full_session_finishes_and_leaves_the_plan_untouched(
 
     events = (await db_session.execute(select(ReviewEvent))).scalars().all()
     assert len(events) == 2
+
+
+# --- resuming a session ---------------------------------------------------
+
+
+async def _status(
+    client: AsyncClient, headers: dict[str, str], review_id: int
+) -> Response:
+    return await client.get(f"{REVIEWS_URL}/{review_id}", headers=headers)
+
+
+@pytest.mark.integration
+async def test_resume_lands_on_the_next_card_as_if_the_client_never_left(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    auth_headers: dict[str, str],
+) -> None:
+    """The restart guarantee, through HTTP: reload lands where you left off.
+
+    Grade the first card, then resume with nothing but the id. The card handed
+    back must be the same one the grade step pointed at -- reconstructed from the
+    plan and the log, not remembered anywhere.
+    """
+    course = await _course(db_session, cards=3)
+    await _enroll(db_session, user=user, course=course)
+    opened = (await _open(client, auth_headers, course.id)).json()
+    review_id = opened["review_id"]
+    first_id = opened["card"]["card_id"]
+
+    graded = await _grade(
+        client, auth_headers, review_id, card_id=first_id, grade="good"
+    )
+    assert graded.status_code == 200, graded.text
+    next_after_grade = graded.json()["card"]["card_id"]
+
+    resumed = await _status(client, auth_headers, review_id)
+
+    assert resumed.status_code == 200, resumed.text
+    body = resumed.json()
+    assert body["review_id"] == review_id
+    assert body["mode"] == "review"
+    assert body["complete"] is False
+    assert body["remaining"] == 2
+    assert body["cards_reviewed"] == 1
+    assert body["card"]["card_id"] == next_after_grade
+    assert "answer" not in body["card"]
+
+
+@pytest.mark.integration
+async def test_resume_reconstructs_a_retry_owed_mid_session(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    auth_headers: dict[str, str],
+) -> None:
+    """A card owed one more look is still owed after a reload.
+
+    The retry lives only in the event log, so a resume that cannot see the
+    in-memory queue has to rebuild the debt from the log alone. This is the case
+    a stored queue would get wrong.
+    """
+    course = await _course(db_session, cards=1)
+    await _enroll(db_session, user=user, course=course)
+    [card_id] = await _card_ids(db_session)
+    await _study_card(db_session, user=user, card_id=card_id)
+    opened = (await _open(client, auth_headers, course.id)).json()
+    review_id = opened["review_id"]
+
+    failed = await _grade(
+        client, auth_headers, review_id, card_id=card_id, grade="again"
+    )
+    assert failed.json()["graded"]["retry_owed"] is True
+
+    resumed = await _status(client, auth_headers, review_id)
+
+    assert resumed.status_code == 200, resumed.text
+    body = resumed.json()
+    assert body["complete"] is False
+    assert body["remaining"] == 1
+    assert body["card"]["card_id"] == card_id
+    # Second look, counted from the one event in the log.
+    assert body["card"]["attempt"] == 2
+
+
+@pytest.mark.integration
+async def test_resume_a_finished_session_reports_complete(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    auth_headers: dict[str, str],
+) -> None:
+    """Reloading after the last card shows a done session, not a stale one."""
+    course = await _course(db_session, cards=2)
+    await _enroll(db_session, user=user, course=course)
+    ids = await _card_ids(db_session)
+    opened = (await _open(client, auth_headers, course.id)).json()
+    review_id = opened["review_id"]
+
+    for card_id in ids:
+        done = await _grade(
+            client, auth_headers, review_id, card_id=card_id, grade="good"
+        )
+    assert done.json()["complete"] is True
+
+    resumed = await _status(client, auth_headers, review_id)
+
+    assert resumed.status_code == 200, resumed.text
+    body = resumed.json()
+    assert body["complete"] is True
+    assert body["card"] is None
+    assert body["remaining"] == 0
+    assert body["cards_reviewed"] == 2
+    assert body["completed_at"] is not None
+
+
+@pytest.mark.integration
+async def test_resume_requires_a_token(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    auth_headers: dict[str, str],
+) -> None:
+    course = await _course(db_session, cards=1)
+    await _enroll(db_session, user=user, course=course)
+    opened = (await _open(client, auth_headers, course.id)).json()
+
+    response = await client.get(f"{REVIEWS_URL}/{opened['review_id']}")
+
+    assert response.status_code == 401
+
+
+@pytest.mark.integration
+async def test_resume_another_users_session_is_404(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    auth_headers: dict[str, str],
+) -> None:
+    """Someone else's session is missing, not forbidden -- the read side too."""
+    course = await _course(db_session, cards=2)
+    await _enroll(db_session, user=user, course=course)
+    opened = (await _open(client, auth_headers, course.id)).json()
+
+    await client.post(
+        SIGNUP_URL,
+        json={
+            "username": "bob",
+            "email": "bob@example.com",
+            "password": "correct horse battery",
+        },
+    )
+    login = await client.post(
+        LOGIN_URL,
+        json={"email": "bob@example.com", "password": "correct horse battery"},
+    )
+    bob = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    response = await _status(client, bob, opened["review_id"])
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"

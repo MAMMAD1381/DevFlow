@@ -32,6 +32,7 @@ from app.schemas.review import (
     GradedCard,
     GradeResponse,
     ReviewSessionResponse,
+    ReviewStatusResponse,
 )
 from app.services.srs.queue import grants_retry
 from app.services.srs.scheduler import Scheduler
@@ -222,6 +223,48 @@ async def submit_answer(
     )
     await db.commit()
     return response
+
+
+async def get_review_status(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    review_id: int,
+) -> ReviewStatusResponse:
+    """Return where a session stands, so a client can resume after a reload.
+
+    The read side of the same reconstruction :func:`submit_answer` performs: the
+    next card is *derived* from the plan plus the append-only log, never stored.
+    A client holding nothing but the id lands on exactly the card the learner
+    had left -- retries owed included -- because there is no in-memory queue to
+    lose. This function only reads; it never commits.
+
+    Raises:
+        NotFoundError: no such session for this user.
+    """
+    review = await _owned_review(db, user_id=user_id, review_id=review_id)
+
+    answers = _answers_of(review)
+    queue = remaining_queue(review.queue_snapshot, answers)
+
+    next_prompt: CardPrompt | None = None
+    if queue:
+        next_card = await db.get(Card, queue[0])
+        if next_card is not None:
+            next_prompt = await _card_prompt(
+                db, user_id=user_id, card=next_card, answers=answers
+            )
+
+    return ReviewStatusResponse(
+        review_id=review.id,
+        mode=review.mode,
+        started_at=review.started_at,
+        completed_at=review.completed_at,
+        card=next_prompt,
+        remaining=len(queue),
+        complete=not queue,
+        cards_reviewed=review.cards_reviewed,
+    )
 
 
 async def _owned_review(db: AsyncSession, *, user_id: int, review_id: int) -> Review:

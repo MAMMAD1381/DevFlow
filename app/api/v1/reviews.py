@@ -9,6 +9,7 @@ from app.schemas.review import (
     GradeResponse,
     ReviewSessionResponse,
     ReviewStartRequest,
+    ReviewStatusResponse,
 )
 from app.security.dependencies import CurrentUser, DbSession
 from app.services import review as review_service
@@ -50,4 +51,19 @@ async def submit_grade(
 ) -> GradeResponse:
     return await review_service.submit_answer(
         db, user_id=user.id, review_id=review_id, payload=payload
+    )
+
+
+@router.get(
+    "/{review_id}",
+    response_model=ReviewStatusResponse,
+    summary="Resume a session: the card it is showing, or that it is done",
+)
+async def get_review(
+    review_id: Annotated[int, Path(description="Review session id", ge=1)],
+    db: DbSession,
+    user: CurrentUser,
+) -> ReviewStatusResponse:
+    return await review_service.get_review_status(
+        db, user_id=user.id, review_id=review_id
     )

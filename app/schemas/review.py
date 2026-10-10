@@ -80,3 +80,23 @@ class GradeResponse(BaseModel):
     remaining: int
     complete: bool
     cards_reviewed: int
+
+
+class ReviewStatusResponse(BaseModel):
+    """Where a session stands, so a client can resume after a reload.
+
+    The next ``card`` is derived from the plan plus the answer log, never stored,
+    so this is the same reconstruction the grade step performs. A client that
+    lost its place -- a refresh, a crash, a second device -- lands on exactly the
+    card the learner had left, retries owed and all, because nothing about the
+    queue is held in memory to lose.
+    """
+
+    review_id: int
+    mode: str
+    started_at: datetime
+    completed_at: datetime | None
+    card: CardPrompt | None
+    remaining: int
+    complete: bool
+    cards_reviewed: int
