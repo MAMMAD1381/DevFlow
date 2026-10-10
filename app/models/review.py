@@ -60,7 +60,10 @@ class Review(Base):
     events: Mapped[list[ReviewEvent]] = relationship(
         back_populates="review",
         cascade="all, delete-orphan",
-        order_by="ReviewEvent.occurred_at",
+        # Id, not the timestamp: the log is append-only, so the autoincrement
+        # order *is* the order answers were recorded, with no clock ties to
+        # break. That is exactly the order the queue rebuild reads in.
+        order_by="ReviewEvent.id",
         lazy="selectin",
     )
 

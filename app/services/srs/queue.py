@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 
 from app.services.srs.types import Grade, Phase
 
-# A brand-new card gets at most this many attempts inside one session. Two is
-# deliberate: enough to catch a genuine miss, not enough for recall to feel
-# easy. Repeating further would inflate the learner's own estimate of what they
-# know and push the interval out on evidence that will not hold tomorrow.
+# A card gets at most this many attempts inside one session. Two is deliberate:
+# enough to catch a genuine miss, not enough for recall to feel easy. Repeating
+# further would inflate the learner's own estimate of what they know and push
+# the interval out on evidence that will not hold tomorrow.
 MAX_ATTEMPTS_PER_SESSION = 2
 
 
@@ -28,21 +28,37 @@ class QueueCard:
     #: How many times it has already come up in this session.
     attempts: int = 0
 
-    @property
-    def may_retry(self) -> bool:
-        """Whether a failure here earns another look in this session.
 
-        Deliberately excludes RELEARNING. A card the learner had graduated and
-        then blanked usually means the interval was too aggressive, not that
-        they need to cram it again thirty seconds later. Letting them retry
-        would convert a genuine difficulty signal into a lucky second look.
+def grants_retry(
+    *,
+    is_new: bool,
+    phase: Phase | None,
+    attempts: int,
+    grade: Grade,
+) -> bool:
+    """Whether this answer leaves the card owed one more look this session.
 
-        New cards also do not retry: there is no earlier grade to override, so
-        a second attempt tells us nothing about scheduling.
-        """
-        if self.is_new or self.phase is Phase.RELEARNING:
-            return False
-        return self.attempts < MAX_ATTEMPTS_PER_SESSION
+    Args:
+        is_new: whether the card had never been studied before this answer.
+        phase: the phase the card was in *when it was shown*, not the one the
+            scheduler moves it to. Deliberately so: a learner who blanks on a
+            graduated card has an interval problem to fix tomorrow, not a card
+            to cram again thirty seconds later, so REVIEW and RELEARNING alike
+            are ineligible. The same argument rules out new cards -- there is
+            no earlier grade to override, so a second attempt tells us nothing.
+        attempts: how many times the card has now been shown in this session,
+            counting the answer being graded.
+        grade: the answer just given.
+
+    Only AGAIN earns a retry. Re-showing a card the learner answered correctly
+    would spend the session's scarcest resource -- their attention -- on a
+    recall that already succeeded.
+    """
+    if grade is not Grade.AGAIN:
+        return False
+    if is_new or phase is not Phase.LEARNING:
+        return False
+    return attempts < MAX_ATTEMPTS_PER_SESSION
 
 
 @dataclass(slots=True)
@@ -59,7 +75,7 @@ class ReviewQueue:
         return [c for c in self.cards if c.attempts == 0]
 
     def complete(self, card_id: int, grade: Grade) -> QueueCard | None:
-        """Record a grade and, if the card may retry, re-queue it at the end.
+        """Record a grade and, if it earned one, re-queue the card at the end.
 
         Re-queueing appends rather than inserting, so retries are seen only
         after every fresh card has had a turn. One impossible card then cannot
@@ -77,7 +93,14 @@ class ReviewQueue:
             )
             self.cards[index] = updated
 
-            if updated.may_retry:
+            # Eligibility reads the card as the learner saw it: the phase when
+            # it was shown decides whether a failure here deserves another look.
+            if grants_retry(
+                is_new=card.is_new,
+                phase=card.phase,
+                attempts=updated.attempts,
+                grade=grade,
+            ):
                 self.cards.append(
                     QueueCard(
                         card_id=card.card_id,
@@ -98,7 +121,8 @@ def _phase_after(grade: Grade, card: QueueCard) -> Phase:
     """Best guess at the phase the scheduler will land in.
 
     The service layer gets the authoritative value back from the scheduler and
-    stores it; this is only used to decide retry eligibility immediately.
+    stores it; here it records what phase this card will be *shown* with if it
+    comes back as a retry, which is what the next retry decision then reads.
     """
     if card.is_new:
         # Either way a never-studied card is still in its learning phase.

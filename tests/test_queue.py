@@ -5,7 +5,12 @@ only when it is in the learning phase. New cards never retry. Cards that had
 graduated and then failed never retry.
 """
 
-from app.services.srs.queue import MAX_ATTEMPTS_PER_SESSION, QueueCard, ReviewQueue
+from app.services.srs.queue import (
+    MAX_ATTEMPTS_PER_SESSION,
+    QueueCard,
+    ReviewQueue,
+    grants_retry,
+)
 from app.services.srs.types import Grade, Phase
 
 
@@ -19,6 +24,22 @@ def graduated(card_id: int = 1) -> QueueCard:
 
 def new(card_id: int = 1) -> QueueCard:
     return QueueCard(card_id=card_id, is_new=True)
+
+
+def grant(
+    *,
+    is_new: bool = False,
+    phase: Phase | None = Phase.LEARNING,
+    attempts: int = 1,
+    grade: Grade = Grade.AGAIN,
+) -> bool:
+    """One answer, defaulted to a first-time learning-phase failure."""
+    return grants_retry(
+        is_new=is_new,
+        phase=phase,
+        attempts=attempts,
+        grade=grade,
+    )
 
 
 # --- building ------------------------------------------------------------
@@ -41,27 +62,34 @@ def test_length_counts_the_whole_queue() -> None:
 # --- retry eligibility ---------------------------------------------------
 
 
-def test_learning_card_may_retry() -> None:
-    assert learning().may_retry is True
+def test_learning_failure_may_retry() -> None:
+    assert grant() is True
 
 
-def test_relearning_card_may_not_retry() -> None:
-    assert QueueCard(card_id=1, phase=Phase.RELEARNING).may_retry is False
+def test_relearning_failure_may_not_retry() -> None:
+    assert grant(phase=Phase.RELEARNING) is False
 
 
-def test_new_card_may_not_retry() -> None:
+def test_graduated_failure_may_not_retry() -> None:
+    """The interval was too aggressive, so it gets shortened tomorrow -- not
+    re-tested thirty seconds later, where a lucky guess would lengthen it."""
+    assert grant(phase=Phase.REVIEW) is False
+
+
+def test_new_card_failure_may_not_retry() -> None:
     """There is no earlier grade to override for a card never studied."""
-    assert new().may_retry is False
+    assert grant(is_new=True, phase=None) is False
 
 
 def test_card_at_the_attempt_cap_may_not_retry() -> None:
-    spent = QueueCard(
-        card_id=1,
-        phase=Phase.LEARNING,
-        attempts=MAX_ATTEMPTS_PER_SESSION,
-    )
+    assert grant(attempts=MAX_ATTEMPTS_PER_SESSION) is False
 
-    assert spent.may_retry is False
+
+def test_a_correct_answer_never_earns_a_retry() -> None:
+    """Only AGAIN earns a retry: re-showing a success measures nothing."""
+    assert grant(grade=Grade.HARD) is False
+    assert grant(grade=Grade.GOOD) is False
+    assert grant(grade=Grade.EASY) is False
 
 
 # --- completing a card ---------------------------------------------------
@@ -74,6 +102,8 @@ def test_success_consumes_its_turn() -> None:
 
     assert queue.remaining() == []
     assert queue.is_finished() is True
+    # No phantom copy appended: a success owes the card nothing further.
+    assert len(queue.cards) == 1
 
 
 def test_learning_failure_is_requeued_once() -> None:
