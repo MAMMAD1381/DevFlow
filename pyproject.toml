@@ -29,3 +29,12 @@ build-backend = "uv_build"
 name = "mirror"
 url = "https://package-mirror.liara.ir/repository/pypi/simple"
 default = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
