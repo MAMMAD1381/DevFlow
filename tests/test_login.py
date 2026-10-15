@@ -1,0 +1,72 @@
+from tests.conftest import TestSession
+import pytest
+
+VALID_PAYLOAD = {
+    "username": "ali",
+    "email": "ali@example.com",
+    "password": "secret123",
+    "phone": "09123456789",
+}
+
+
+@pytest.fixture
+async def registered_user(client):
+    await client.post("/auth/signup", json=VALID_PAYLOAD)
+    return VALID_PAYLOAD
+
+async def test_login_success(client, registered_user):
+    resp = await client.post("/auth/login", json=registered_user)
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "id" in data
+    assert data['username'] == VALID_PAYLOAD['username']
+    assert data['email'] == VALID_PAYLOAD['email']
+    assert "created_at" in data
+    assert data["phone"]  == VALID_PAYLOAD["phone"]
+    assert data["role"] == "user"
+    assert "password" not in data
+    assert "password_hash" not in data
+
+async def test_login_wrong_password(client, registered_user):
+    payload = {**registered_user, "password": "wrongpass"}
+
+    resp = await client.post("/auth/login", json=payload)
+
+    assert resp.status_code == 401
+
+
+async def test_login_unknown_email(client, registered_user):
+    payload = {**registered_user, "email": "nobody@example.com"}
+
+    resp = await client.post("/auth/login", json=payload)
+
+    assert resp.status_code == 401
+
+
+async def test_login_invalid_email_format(client, registered_user):
+    payload = {**registered_user, "email": "not-an-email"}
+
+    resp = await client.post("/auth/login", json=payload)
+
+    assert resp.status_code == 422
+
+
+async def test_login_missing_password(client, registered_user):
+    payload = {k: v for k, v in registered_user.items() if k != "password"}
+
+    resp = await client.post("/auth/login", json=payload)
+
+    assert resp.status_code == 422
+
+
+async def test_login_error_does_not_leak(client, registered_user):
+    wrong_pass = await client.post(
+        "/auth/login", json={**registered_user, "password": "wrongpass"}
+    )
+    unknown_email = await client.post(
+        "/auth/login", json={**registered_user, "email": "nobody@example.com"}
+    )
+
+    assert wrong_pass.status_code == unknown_email.status_code == 401
+    assert wrong_pass.json() == unknown_email.json()
