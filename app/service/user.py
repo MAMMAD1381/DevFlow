@@ -33,9 +33,7 @@ async def login(db: AsyncSession, user: UserLogin):
         email=user.email,
     )
 
-    if existing_user is None:
+    if existing_user is None or not verify_password(user.password, existing_user.password_hash):
         raise InvalidCredentialsError()
 
-    if not verify_password(user.password, existing_user.password_hash):
-        raise InvalidCredentialsError()
-    return {'message': f'user{existing_user}'}
+    return existing_user

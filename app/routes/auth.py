@@ -16,7 +16,7 @@ async def signup(
     return await user.signup(db, user_details)
 
 
-@router.post("/login")
+@router.post("/login", response_model=UserResponse)
 async def login(
     user_credentials: Annotated[UserLogin, "user credentials"],
     db: AsyncSession = Depends(get_db),
