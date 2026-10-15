@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from app.schemas.token_schema import TokenResponse
 from app.schemas.user import UserCreate, UserLogin, UserResponse
 from typing import Annotated
 from app.database import get_db
@@ -8,7 +9,7 @@ from app.service import user
 router = APIRouter(prefix="/auth", tags=["user"])
 
 
-@router.post("/signup", response_model=UserResponse)
+@router.post("/signup", response_model=TokenResponse)
 async def signup(
     user_details: Annotated[UserCreate, "user details"],
     db: AsyncSession = Depends(get_db),
@@ -16,7 +17,7 @@ async def signup(
     return await user.signup(db, user_details)
 
 
-@router.post("/login", response_model=UserResponse)
+@router.post("/login", response_model=TokenResponse)
 async def login(
     user_credentials: Annotated[UserLogin, "user credentials"],
     db: AsyncSession = Depends(get_db),
