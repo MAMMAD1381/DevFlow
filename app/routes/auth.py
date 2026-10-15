@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from app.schemas.user import UserCreate, UserLogin
+from app.schemas.user import UserCreate, UserLogin, UserResponse
 from typing import Annotated
 from app.database import get_db
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +8,7 @@ from app.service import user
 router = APIRouter(prefix="/auth", tags=["user"])
 
 
-@router.post("/signup")
+@router.post("/signup", response_model=UserResponse)
 async def signup(
     user_details: Annotated[UserCreate, "user details"],
     db: AsyncSession = Depends(get_db),

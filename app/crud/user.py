@@ -7,12 +7,16 @@ from app.models.user import User
 async def create_user(
     db: AsyncSession,
     username: str,
+    role: str,
     email: str,
+    phone: str | None,
     password_hash: str,
 ) -> User:
     user = User(
         username=username,
+        role=role,
         email=email,
+        phone=phone,
         password_hash=password_hash,
     )
 
@@ -50,6 +54,17 @@ async def get_user_by_email(
     email: str,
 ) -> User | None:
     statement = select(User).where(User.email == email)
+
+    result = await db.execute(statement)
+
+    return result.scalar_one_or_none()
+
+
+async def get_user_by_phone(
+    db: AsyncSession,
+    phone: str,
+) -> User | None:
+    statement = select(User).where(User.phone == phone)
 
     result = await db.execute(statement)
 
