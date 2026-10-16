@@ -1,9 +1,13 @@
 class InvalidCredentialsError(Exception):
-    pass
+    def __init__(self, message: str="invalid credentials"):
+        self.message = message
+        self.status_code = 401
+        super().__init__(message)
 
 
 class IntegrityError(Exception):
     def __init__(self, message: str="value already exists"):
         self.message = message
+        self.status_code = 409
         super().__init__(message)
     pass

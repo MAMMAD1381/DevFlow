@@ -41,7 +41,7 @@ async def login(db: AsyncSession, user: UserLogin):
     )
 
     if existing_user is None or not verify_password(user.password, existing_user.password_hash):
-        raise InvalidCredentialsError()
+        raise InvalidCredentialsError('wrong email or password')
 
     token = create_access_token(sub=existing_user.id)
 

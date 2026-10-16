@@ -1,24 +1,10 @@
 from fastapi import FastAPI
 from app.schemas.user import UserCreate
 from app.routes import user, auth
-from app.exceptions.auth import InvalidCredentialsError, IntegrityError
-from fastapi.responses import JSONResponse
+from app.exceptions.handlers import register_exception_handlers
 
 app = FastAPI()
-
-@app.exception_handler(InvalidCredentialsError)
-async def invalid_credentials_handler(request, exc):
-    return JSONResponse(
-        status_code=401,
-        content={"detail": "Invalid email or password"},
-    )
-
-@app.exception_handler(IntegrityError)
-async def user_already_exists_handler(request, exc):
-    return JSONResponse(
-        status_code=409,
-        content={"detail": exc.message},
-    )
+register_exception_handlers(app)
 
 @app.get("/{id}")
 async def root(test: int, id: int, user: UserCreate):
