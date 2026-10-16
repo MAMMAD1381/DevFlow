@@ -8,7 +8,7 @@ from app.database import get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.service import user
 
-router = APIRouter(prefix="/auth", tags=["user"])
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/signup", response_model=TokenResponse)

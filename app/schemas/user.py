@@ -23,8 +23,16 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     username: str | None = None
-    email: EmailStr | None = None
+    phone: str | None = None
     password: str | None = None
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if not re.fullmatch(r"09\d{9}", v):
+            raise ValueError("phone must be Iranian format: 09xxxxxxxxx")
+        return v
 
 
 class UserResponse(BaseModel):

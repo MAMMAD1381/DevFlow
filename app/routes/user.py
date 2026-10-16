@@ -1,34 +1,28 @@
 from fastapi import APIRouter, Depends
 from typing import Annotated
-from app.schemas import user
+from app.models.user import User
+from app.schemas.user import UserUpdate, UserResponse
 from app.database import get_db
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.deps.auth import get_current_user
+from app.service import user
 
 
 
 router = APIRouter(prefix="/users", tags=["user"])
 
 
-@router.get("/me")
-async def get_current_user(db: AsyncSession = Depends(get_db)):
-    return {"message": "get current user"}
+@router.get("/me", response_model=UserResponse)
+async def me(current_user: User = Depends(get_current_user)):
+    return current_user
 
+@router.patch("/me", response_model=UserResponse)
+async def update_user(update_info: UserUpdate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await user.update_user(db, update_info, current_user)
 
-@router.get("/{user_id}")
-async def get_current_user(user_id: Annotated[int, "user id"], db: AsyncSession = Depends(get_db)):
-    return {"message": f"get user with id {id}"}
+# user/me delete role:user
 
+#users/ get all users role:admin
 
-@router.get("/")
-async def get_all_users(db: AsyncSession = Depends(get_db)):
-    return {"message": "get all users"}
+#users/{user_id} get user by id role:admin
 
-
-@router.patch("/me")
-async def update_user(update_info: user.UserUpdate, db: AsyncSession = Depends(get_db)):
-    return {"message": f"user getting updated with {update_info}"}
-
-
-@router.delete("/me")
-async def delete_user(db: AsyncSession = Depends(get_db)):
-    return {"message": "deleting user"}

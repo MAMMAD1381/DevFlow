@@ -1,9 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import user
-from app.schemas.user import UserCreate, UserLogin
+from app.models.user import User
+from app.schemas.user import UserCreate, UserLogin, UserUpdate
 from app.security.jwt import create_access_token
 from app.security.password import hash_password, verify_password
-from app.crud.user import create_user, get_user_by_email, get_user_by_phone, get_user_by_username
+from app.crud.user import create_user, find_conflicting_user, get_user_by_email, get_user_by_phone, get_user_by_username, update_user as update_user_crud
 from app.exceptions.auth import InvalidCredentialsError, IntegrityError
 
 
@@ -46,3 +46,18 @@ async def login(db: AsyncSession, user: UserLogin):
     token = create_access_token(sub=existing_user.id)
 
     return {"access_token": token, 'token_type':'bearer', "user": existing_user}
+
+async def update_user(db: AsyncSession, update_info: UserUpdate, current_user: User):
+    conflict = await find_conflicting_user(
+        db,
+        username=update_info.username,
+        phone=update_info.phone,
+        exclude_id=current_user.id,
+    )
+    if conflict:
+        raise IntegrityError("username or phone already taken")
+
+    if update_info.password is not None:
+        update_info.password = hash_password(update_info.password)
+
+    return await update_user_crud(db, current_user, update_info.username, update_info.phone, update_info.password)

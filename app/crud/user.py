@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -83,18 +83,34 @@ async def get_users(
     return list(result.scalars().all())
 
 
+async def find_conflicting_user(
+    db: AsyncSession, *, username: str | None, phone: str | None, exclude_id: int
+) -> User | None:
+    conditions = []
+    if username is not None:
+        conditions.append(User.username == username)
+    if phone is not None:
+        conditions.append(User.phone == phone)
+    if not conditions:
+        return None
+    result = await db.execute(
+        select(User).where(or_(*conditions)).where(User.id != exclude_id)
+    )
+    return result.scalar_one_or_none()
+
+
 async def update_user(
     db: AsyncSession,
     user: User,
     username: str | None = None,
-    email: str | None = None,
+    phone: str | None = None,
     password_hash: str | None = None,
 ) -> User:
     if username is not None:
         user.username = username
 
-    if email is not None:
-        user.email = email
+    if phone is not None:
+        user.phone = phone
 
     if password_hash is not None:
         user.password_hash = password_hash
