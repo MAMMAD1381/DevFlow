@@ -21,3 +21,10 @@ async def client():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.clear()
+
+VALID_PAYLOAD = {
+    "username": "ali",
+    "email": "ali@example.com",
+    "password": "secret123",
+    "phone": "09123456789",
+}

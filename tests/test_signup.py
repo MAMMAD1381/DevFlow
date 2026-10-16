@@ -1,19 +1,12 @@
-from tests.conftest import TestSession
+from tests.conftest import TestSession, VALID_PAYLOAD
 from app.crud.user import get_user_by_email
-
-VALID_PAYLOAD = {
-    "username": "ali",
-    "email": "ali@example.com",
-    "password": "secret123",
-    "phone": "09123456789",
-}
 
 
 async def test_valid_signup(client):
     resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
 
     assert resp.status_code == 200
-    data = resp.json()
+    data = resp.json()["user"]
     assert data["username"] == "ali"
     assert data["email"] == "ali@example.com"
     assert data["phone"] == "09123456789"
@@ -28,7 +21,7 @@ async def test_signup_without_phone(client):
     resp = await client.post("/auth/signup", json=payload)
 
     assert resp.status_code == 200
-    assert resp.json()["phone"] is None
+    assert resp.json()['user']["phone"] is None
 
 
 async def test_signup_omitting_phone_field(client):
@@ -37,7 +30,7 @@ async def test_signup_omitting_phone_field(client):
     resp = await client.post("/auth/signup", json=payload)
 
     assert resp.status_code == 200
-    assert resp.json()["phone"] is None
+    assert resp.json()["user"]["phone"] is None
 
 
 async def test_signup_with_bad_phone(client):
@@ -81,7 +74,7 @@ async def test_role_cannot_be_injected(client):
     resp = await client.post("/auth/signup", json=payload)
 
     assert resp.status_code == 200
-    assert resp.json()["role"] == "user"
+    assert resp.json()["user"]["role"] == "user"
 
 
 async def test_invalid_email(client):

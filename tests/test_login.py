@@ -1,12 +1,5 @@
-from tests.conftest import TestSession
+from tests.conftest import TestSession, VALID_PAYLOAD
 import pytest
-
-VALID_PAYLOAD = {
-    "username": "ali",
-    "email": "ali@example.com",
-    "password": "secret123",
-    "phone": "09123456789",
-}
 
 
 @pytest.fixture
@@ -18,7 +11,7 @@ async def test_login_success(client, registered_user):
     resp = await client.post("/auth/login", json=registered_user)
 
     assert resp.status_code == 200
-    data = resp.json()
+    data = resp.json()['user']
     assert "id" in data
     assert data['username'] == VALID_PAYLOAD['username']
     assert data['email'] == VALID_PAYLOAD['email']
