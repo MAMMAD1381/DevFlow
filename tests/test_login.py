@@ -63,3 +63,10 @@ async def test_login_error_does_not_leak(client, registered_user):
 
     assert wrong_pass.status_code == unknown_email.status_code == 401
     assert wrong_pass.json() == unknown_email.json()
+
+async def test_login_returns_token(client, registered_user):
+    resp = await client.post("/auth/login", json=registered_user)
+
+    assert resp.status_code == 200
+    assert resp.json()["access_token"]
+    assert resp.json()["token_type"] == "bearer"
