@@ -6,6 +6,7 @@ from app.crud.user import get_user_by_id
 from app.database import get_db
 from app.models.user import User
 from app.security.jwt import decode_access_token
+from app.exceptions.auth import InvalidCredentialsError
 
 security = HTTPBearer()
 
@@ -16,18 +17,10 @@ async def get_current_user(
 ) -> User:
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise InvalidCredentialsError('validating credentials failed')
 
     user = await get_user_by_id(db, user_id=user_id)
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise InvalidCredentialsError('validating credentials failed')
 
     return user
