@@ -25,7 +25,3 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     return await user.login(db, user_credentials)
-
-@router.get("/me", response_model=UserResponse)
-async def me(current_user: User = Depends(get_current_user)):
-    return current_user
