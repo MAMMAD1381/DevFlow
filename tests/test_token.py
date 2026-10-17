@@ -3,19 +3,6 @@ from datetime import timedelta
 from tests.conftest import TestSession, VALID_PAYLOAD
 from app.security.jwt import create_access_token
 
-@pytest.fixture
-async def token(client):
-    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
-    return resp.json()["access_token"]
-
-@pytest.fixture
-async def auth_headers(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
-    resp = await client.post(
-        "/auth/login",
-        json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
-    )
-    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
 async def test_signup_returns_token(client):

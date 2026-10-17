@@ -22,6 +22,20 @@ async def client():
         yield c
     app.dependency_overrides.clear()
 
+@pytest.fixture
+async def token(client):
+    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
+    return resp.json()["access_token"]
+
+@pytest.fixture
+async def auth_headers(client):
+    await client.post("/auth/signup", json=VALID_PAYLOAD)
+    resp = await client.post(
+        "/auth/login",
+        json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
+    )
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
 VALID_PAYLOAD = {
     "username": "ali",
     "email": "ali@example.com",
