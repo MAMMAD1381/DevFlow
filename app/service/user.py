@@ -14,8 +14,8 @@ async def signup(db: AsyncSession, user: UserCreate):
     if await get_user_by_username(db, username=user.username):
         raise IntegrityError('User with this username already exists')
 
-    if await get_user_by_phone(db, phone=user.phone):
-        raise IntegrityError('User with this phone number already exists')
+    if user.phone is not None and await get_user_by_phone(db, phone=user.phone):
+        raise IntegrityError("User with this phone number already exists")
     
     password_hash = hash_password(user.password)
 
@@ -58,6 +58,6 @@ async def update_user(db: AsyncSession, update_info: UserUpdate, current_user: U
         raise IntegrityError("username or phone already taken")
 
     if update_info.password is not None:
-        update_info.password = hash_password(update_info.password)
+        new_password_hash = hash_password(update_info.password)
 
-    return await update_user_crud(db, current_user, update_info.username, update_info.phone, update_info.password)
+    return await update_user_crud(db, current_user, update_info.username, update_info.phone, new_password_hash)
