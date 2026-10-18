@@ -1,5 +1,4 @@
 from fastapi import FastAPI
-from app.schemas.user import UserCreate
 from app.routes import user, auth
 from app.exceptions.handlers import register_exception_handlers
 

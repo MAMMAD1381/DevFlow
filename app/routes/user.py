@@ -17,12 +17,8 @@ async def me(current_user: User = Depends(get_current_user)):
     return current_user
 
 @router.patch("/me", response_model=UserResponse)
-async def update_user(update_info: UserUpdate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def update_user(update_info: Annotated[UserUpdate, "user details"], 
+                      current_user: User = Depends(get_current_user), 
+                      db: AsyncSession = Depends(get_db)):
     return await user.update_user(db, update_info, current_user)
-
-# user/me delete role:user
-
-#users/ get all users role:admin
-
-#users/{user_id} get user by id role:admin
 

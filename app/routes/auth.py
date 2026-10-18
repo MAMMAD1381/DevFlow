@@ -1,8 +1,6 @@
 from fastapi import APIRouter, Depends
-from app.deps.auth import get_current_user
-from app.models.user import User
 from app.schemas.token_schema import TokenResponse
-from app.schemas.user import UserCreate, UserLogin, UserResponse
+from app.schemas.user import UserCreate, UserLogin
 from typing import Annotated
 from app.database import get_db
 from sqlalchemy.ext.asyncio import AsyncSession
