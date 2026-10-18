@@ -1,11 +1,12 @@
 import os
 from datetime import UTC, datetime, timedelta
+from app.config import settings
 
 import jwt
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me-minimum-32-bytes!!")
+SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 30))
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes
 
 def create_access_token(sub: int, expires_delta: timedelta | None = None) -> str:
     expire = datetime.now(UTC) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))

@@ -4,15 +4,14 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
-
-DATABASE_URL = "sqlite+aiosqlite:///./app.db"
+from app.config import settings
 
 
 class Base(DeclarativeBase):
     pass
 
 
-engine = create_async_engine(DATABASE_URL)
+engine = create_async_engine(settings.database_url)
 
 SessionLocal = async_sessionmaker(
     bind=engine,
