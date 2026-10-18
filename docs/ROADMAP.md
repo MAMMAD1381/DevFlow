@@ -61,11 +61,11 @@ For each feature:
 
 ### 0.4 Testing and automation
 
-- [ ] Add tests for duplicate usernames and emails.
-- [ ] Add tests for invalid credentials and protected endpoints.
-- [ ] Test invalid, expired, and missing access tokens.
-- [ ] Ensure database state is isolated between tests.
-- [ ] Fix the existing Ruff violations so `ruff check .` passes.
+- [x] Add tests for duplicate usernames and emails.
+- [x] Add tests for invalid credentials and protected endpoints.
+- [x] Test invalid, expired, and missing access tokens.
+- [x] Ensure database state is isolated between tests.
+- [x] Fix the existing Ruff violations so `ruff check .` passes.
 - [ ] Add a GitHub Actions workflow that runs Ruff and pytest.
 - [ ] Understand the difference between unit tests and API integration tests.
 
