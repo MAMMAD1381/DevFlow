@@ -17,13 +17,13 @@ async def me(current_user: User = Depends(get_current_user)):
     return current_user
 
 @router.patch("/me", response_model=UserResponse)
-async def update_user(update_info: Annotated[UserUpdate, "user details"], 
+async def update_me(update_info: Annotated[UserUpdate, "user details"], 
                       current_user: User = Depends(get_current_user), 
                       db: AsyncSession = Depends(get_db)):
     return await user.update_user(db, update_info, current_user)
 
 @router.delete("/me", status_code=204)
-async def delete_user( current_user: User = Depends(get_current_user), 
+async def delete_me( current_user: User = Depends(get_current_user), 
                       db: AsyncSession = Depends(get_db)):
     await user.delete_user(db, current_user)
 

@@ -39,8 +39,8 @@ For each feature:
 - [x] JWT authentication and protected current-user endpoint.
 - [x] Test infrastructure and initial authentication tests.
 - [x] Custom exceptions and exception handlers.
-- [ ] Finish updating the current user's profile.
-- [ ] Implement account deletion with correct handling of dependent records.
+- [x] Finish updating the current user's profile.
+- [x] Implement account deletion with correct handling of dependent records.
 - [x] Consolidate current-user functionality around `/users/me`; avoid maintaining
       duplicate endpoints unnecessarily.
 
