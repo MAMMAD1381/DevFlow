@@ -66,7 +66,7 @@ For each feature:
 - [x] Test invalid, expired, and missing access tokens.
 - [x] Ensure database state is isolated between tests.
 - [x] Fix the existing Ruff violations so `ruff check .` passes.
-- [ ] Add a GitHub Actions workflow that runs Ruff and pytest.
+- [x] Add a GitHub Actions workflow that runs Ruff and pytest.
 - [ ] Understand the difference between unit tests and API integration tests.
 
 **Exit criteria:** Authentication and user management work reliably, configuration is
