@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Your Settings class has secret_key with NO default (fail-fast).
+      # The runner has no .env file — and you must never commit secrets —
+      # so CI provides it as an environment variable. This is exactly
+      # the 0.2 design doing its job.
+      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4        # get your code onto the VM
+      - uses: astral-sh/setup-uv@v5      # install the uv package manager
+      - run: uv sync --locked            # install deps exactly as uv.lock says
+      - run: uv run ruff check .         # lint (fast — fail first)
+      - run: uv run pytest -q            # then test
