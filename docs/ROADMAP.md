@@ -49,15 +49,15 @@ For each feature:
 - [x] Introduce centralized application settings.
 - [x] Load database URLs and secrets from environment variables.
 - [x] Add `.env.example` without real credentials.
-- [ ] Keep development and production configuration separate from application logic.
+- [x] Keep development and production configuration separate from application logic.
 - [x] Ensure secrets are not committed to Git.
 
 ### 0.3 Database and migrations
 
-- [ ] Configure Alembic to discover all SQLAlchemy models through `Base.metadata`.
-- [ ] Generate and apply the initial migration.
-- [ ] Verify that a fresh database can be created entirely from migrations.
-- [ ] Understand the difference between a model change and a database migration.
+- [x] Configure Alembic to discover all SQLAlchemy models through `Base.metadata`.
+- [x] Generate and apply the initial migration.
+- [x] Verify that a fresh database can be created entirely from migrations.
+- [x] Understand the difference between a model change and a database migration.
 
 ### 0.4 Testing and automation
 
