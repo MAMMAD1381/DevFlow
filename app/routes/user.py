@@ -22,3 +22,8 @@ async def update_user(update_info: Annotated[UserUpdate, "user details"],
                       db: AsyncSession = Depends(get_db)):
     return await user.update_user(db, update_info, current_user)
 
+@router.delete("/me", status_code=204)
+async def delete_user( current_user: User = Depends(get_current_user), 
+                      db: AsyncSession = Depends(get_db)):
+    await user.delete_user(db, current_user)
+

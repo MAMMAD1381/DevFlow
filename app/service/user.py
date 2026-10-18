@@ -62,3 +62,8 @@ async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, cur
         new_password_hash = hash_password(update_info.password)
 
     return await user_crud.update_user(db, current_user, update_info.username, update_info.phone, new_password_hash)
+
+
+async def delete_user(db: AsyncSession, current_user: User):
+
+    await user_crud.delete_user(db, current_user)
