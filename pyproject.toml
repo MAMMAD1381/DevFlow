@@ -40,3 +40,20 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 88          # ruff's default — now explicit, adjustable on purpose
+
+[tool.ruff.lint]
+select = [
+    "E4",   # pycodestyle — import-level errors (E402: import not at top of file)
+    "E7",   # pycodestyle — statement mistakes (bare except, comparison to True)
+    "E9",   # pycodestyle — runtime errors (E999 syntax errors) — critical
+    "F",    # pyflakes — unused/undefined names: the dead-import you almost deleted
+    "I",    # isort — import ordering (you just fixed 21 of these)
+    "UP",   # pyupgrade — modern syntax; targets your requires-python = ">=3.14"
+    "B",    # flake8-bugbear — footguns: mutable defaults, Depends-in-default (B008!)
+    "PIE",  # misc — stray `pass`, pointless statements
+    "PLW",  # pylint warnings — caught your int(os.getenv(..., 30)) bug (PLW1508)
+]
+
