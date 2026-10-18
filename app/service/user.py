@@ -1,25 +1,25 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
-from app.schemas.user import UserCreate, UserLogin, UserUpdate
+from app.schemas import user as user_schema
 from app.security.jwt import create_access_token
 from app.security.password import hash_password, verify_password
-from app.crud.user import create_user, find_conflicting_user, get_user_by_email, get_user_by_phone, get_user_by_username, update_user as update_user_crud
-from app.exceptions.auth import InvalidCredentialsError, IntegrityError
+from app.crud import user as user_crud
+from app.exceptions.auth import InvalidCredentialsError, DuplicateValueError
 
 
-async def signup(db: AsyncSession, user: UserCreate):
-    if await get_user_by_email(db, email=user.email):
-        raise IntegrityError('User with this email already exists')
+async def signup(db: AsyncSession, user: user_schema.UserCreate):
+    if await user_crud.get_user_by_email(db, email=user.email):
+        raise DuplicateValueError('User with this email already exists')
 
-    if await get_user_by_username(db, username=user.username):
-        raise IntegrityError('User with this username already exists')
+    if await user_crud.get_user_by_username(db, username=user.username):
+        raise DuplicateValueError('User with this username already exists')
 
-    if user.phone is not None and await get_user_by_phone(db, phone=user.phone):
-        raise IntegrityError("User with this phone number already exists")
+    if user.phone is not None and await user_crud.get_user_by_phone(db, phone=user.phone):
+        raise DuplicateValueError("User with this phone number already exists")
     
     password_hash = hash_password(user.password)
 
-    user = await create_user(
+    user = await user_crud.create_user(
         db,
         username=user.username,
         role="user",
@@ -33,9 +33,9 @@ async def signup(db: AsyncSession, user: UserCreate):
     return {"access_token": token, 'token_type':'bearer', "user": user}
 
 
-async def login(db: AsyncSession, user: UserLogin):
+async def login(db: AsyncSession, user: user_schema.UserLogin):
 
-    existing_user = await get_user_by_email(
+    existing_user = await user_crud.get_user_by_email(
         db,
         email=user.email,
     )
@@ -47,17 +47,18 @@ async def login(db: AsyncSession, user: UserLogin):
 
     return {"access_token": token, 'token_type':'bearer', "user": existing_user}
 
-async def update_user(db: AsyncSession, update_info: UserUpdate, current_user: User):
-    conflict = await find_conflicting_user(
+async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, current_user: User):
+    conflict = await user_crud.find_conflicting_user(
         db,
         username=update_info.username,
         phone=update_info.phone,
         exclude_id=current_user.id,
     )
     if conflict:
-        raise IntegrityError("username or phone already taken")
-
+        raise DuplicateValueError("username or phone already taken")
+    
+    new_password_hash = None
     if update_info.password is not None:
         new_password_hash = hash_password(update_info.password)
 
-    return await update_user_crud(db, current_user, update_info.username, update_info.phone, new_password_hash)
+    return await user_crud.update_user(db, current_user, update_info.username, update_info.phone, new_password_hash)

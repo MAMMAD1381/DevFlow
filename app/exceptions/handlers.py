@@ -2,7 +2,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.exceptions.auth import InvalidCredentialsError, IntegrityError
+from app.exceptions.auth import InvalidCredentialsError, DuplicateValueError
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -14,7 +14,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    @app.exception_handler(IntegrityError)
+    @app.exception_handler(DuplicateValueError)
     async def user_already_exists_handler(request, exc):
         return JSONResponse(
             status_code=exc.status_code,

@@ -5,7 +5,7 @@ class InvalidCredentialsError(Exception):
         super().__init__(message)
 
 
-class IntegrityError(Exception):
+class DuplicateValueError(Exception):
     def __init__(self, message: str="value already exists"):
         self.message = message
         self.status_code = 409
