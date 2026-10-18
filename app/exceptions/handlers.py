@@ -1,8 +1,8 @@
 # app/exceptions/handlers.py
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from app.exceptions.auth import InvalidCredentialsError, DuplicateValueError
+from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
 
 
 def register_exception_handlers(app: FastAPI) -> None:

@@ -10,4 +10,3 @@ class DuplicateValueError(Exception):
         self.message = message
         self.status_code = 409
         super().__init__(message)
-    pass

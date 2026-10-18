@@ -1,5 +1,5 @@
-from tests.conftest import TestSession, VALID_PAYLOAD
 from app.crud.user import get_user_by_email
+from tests.conftest import VALID_PAYLOAD, TestSession
 
 
 async def test_valid_signup(client):

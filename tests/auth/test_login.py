@@ -1,5 +1,6 @@
-from tests.conftest import TestSession, VALID_PAYLOAD
 import pytest
+
+from tests.conftest import VALID_PAYLOAD
 
 
 @pytest.fixture

@@ -1,8 +1,7 @@
-import pytest
 from datetime import timedelta
-from tests.conftest import TestSession, VALID_PAYLOAD
-from app.security.jwt import create_access_token
 
+from app.security.jwt import create_access_token
+from tests.conftest import VALID_PAYLOAD, TestSession
 
 
 async def test_signup_returns_token(client):

@@ -1,7 +1,8 @@
 from datetime import UTC, datetime, timedelta
-from app.config import settings
 
 import jwt
+
+from app.config import settings
 
 SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"

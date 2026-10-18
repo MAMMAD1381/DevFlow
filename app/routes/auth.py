@@ -1,9 +1,11 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
 from app.schemas.token_schema import TokenResponse
 from app.schemas.user import UserCreate, UserLogin
-from typing import Annotated
-from app.database import get_db
-from sqlalchemy.ext.asyncio import AsyncSession
 from app.service import user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -12,7 +14,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/signup", response_model=TokenResponse)
 async def signup(
     user_details: Annotated[UserCreate, "user details"],
-    db: AsyncSession = Depends(get_db),
+    db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await user.signup(db, user_details)
 
@@ -20,6 +22,6 @@ async def signup(
 @router.post("/login", response_model=TokenResponse)
 async def login(
     user_credentials: Annotated[UserLogin, "user credentials"],
-    db: AsyncSession = Depends(get_db),
+    db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await user.login(db, user_credentials)

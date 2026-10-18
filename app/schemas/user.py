@@ -1,8 +1,7 @@
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
-
-import re
 
 
 def validate_iranian_phone(v: str | None) -> str | None:

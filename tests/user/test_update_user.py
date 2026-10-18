@@ -1,6 +1,5 @@
 from tests.conftest import VALID_PAYLOAD
 
-
 SECOND_USER_PAYLOAD = {
     "username": "reza",
     "email": "reza@example.com",

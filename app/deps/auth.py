@@ -1,19 +1,21 @@
+from typing import Annotated
+
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.user import get_user_by_id
 from app.database import get_db
+from app.exceptions.auth import InvalidCredentialsError
 from app.models.user import User
 from app.security.jwt import decode_access_token
-from app.exceptions.auth import InvalidCredentialsError
 
 security = HTTPBearer()
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: AsyncSession = Depends(get_db),
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:

@@ -1,10 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.crud import user as user_crud
+from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
 from app.models.user import User
 from app.schemas import user as user_schema
 from app.security.jwt import create_access_token
 from app.security.password import hash_password, verify_password
-from app.crud import user as user_crud
-from app.exceptions.auth import InvalidCredentialsError, DuplicateValueError
 
 
 async def signup(db: AsyncSession, user: user_schema.UserCreate):
