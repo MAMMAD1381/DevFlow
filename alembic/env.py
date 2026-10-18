@@ -2,8 +2,14 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+import app.models  # noqa: F401  # side-effect import: registers models in Base.metadata
 from alembic import context
 from app.database import Base
+
+if not Base.metadata.tables:
+    raise RuntimeError(
+        "No models registered — the side-effect import (import app.models) is missing"
+    )
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
