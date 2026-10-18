@@ -67,7 +67,7 @@ For each feature:
 - [x] Ensure database state is isolated between tests.
 - [x] Fix the existing Ruff violations so `ruff check .` passes.
 - [x] Add a GitHub Actions workflow that runs Ruff and pytest.
-- [ ] Understand the difference between unit tests and API integration tests.
+- [x] Understand the difference between unit tests and API integration tests.
 
 **Exit criteria:** Authentication and user management work reliably, configuration is
 externalized, and tests run automatically.
