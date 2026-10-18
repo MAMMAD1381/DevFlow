@@ -46,11 +46,11 @@ For each feature:
 
 ### 0.2 Configuration
 
-- [ ] Introduce centralized application settings.
-- [ ] Load database URLs and secrets from environment variables.
-- [ ] Add `.env.example` without real credentials.
+- [x] Introduce centralized application settings.
+- [x] Load database URLs and secrets from environment variables.
+- [x] Add `.env.example` without real credentials.
 - [ ] Keep development and production configuration separate from application logic.
-- [ ] Ensure secrets are not committed to Git.
+- [x] Ensure secrets are not committed to Git.
 
 ### 0.3 Database and migrations
 
