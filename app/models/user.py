@@ -11,7 +11,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    role: Mapped[str] = mapped_column(String(10), nullable=False, default="user")
+    role: Mapped[str] = mapped_column(String(10), nullable=False, default="user", server_default="user")
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     phone: Mapped[str] = mapped_column(String(11), unique=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
