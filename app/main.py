@@ -1,8 +1,9 @@
 from fastapi import FastAPI
 from app.routes import user, auth
 from app.exceptions.handlers import register_exception_handlers
+from app.config import settings
 
-app = FastAPI()
+app = FastAPI(debug=settings.environment != "production")
 register_exception_handlers(app)
 
 
