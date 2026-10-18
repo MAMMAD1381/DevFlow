@@ -39,6 +39,8 @@ class UserResponse(BaseModel):
     phone: str | None
     role: str
 
+    _validate_phone = field_validator("phone")(validate_iranian_phone)
+
 
 class UserLogin(BaseModel):
     email: EmailStr
