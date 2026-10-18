@@ -41,7 +41,7 @@ For each feature:
 - [x] Custom exceptions and exception handlers.
 - [ ] Finish updating the current user's profile.
 - [ ] Implement account deletion with correct handling of dependent records.
-- [ ] Consolidate current-user functionality around `/users/me`; avoid maintaining
+- [x] Consolidate current-user functionality around `/users/me`; avoid maintaining
       duplicate endpoints unnecessarily.
 
 ### 0.2 Configuration
