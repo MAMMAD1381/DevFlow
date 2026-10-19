@@ -51,3 +51,9 @@ VALID_PAYLOAD = {
     "password": "secret123",
     "phone": "09123456789",
 }
+
+WORD_PAYLOAD = {
+    "word": "hello",
+    "meaning": "hello world",
+    "example_sentence": "hello world",
+}
