@@ -80,14 +80,14 @@ Build the smallest useful learning feature first. Add improvements one at a time
 
 ### 1.1 Basic vocabulary
 
-- [ ] Define the `Word` model: English word, meaning, example sentence, user ID,
+- [x] Define the `Word` model: English word, meaning, example sentence, user ID,
       creation timestamp.
-- [ ] Create the corresponding migration.
-- [ ] Implement database operations for creating and retrieving words.
-- [ ] Add `POST /words` to create a word.
-- [ ] Add `GET /words` to list the current user's words.
-- [ ] Validate requests and return appropriate error responses.
-- [ ] Add tests for creation, listing, validation, and authentication.
+- [x] Create the corresponding migration.
+- [x] Implement database operations for creating and retrieving words.
+- [x] Add `POST /words` to create a word.
+- [x] Add `GET /words` to list the current user's words.
+- [x] Validate requests and return appropriate error responses.
+- [x] Add tests for creation, listing, validation, and authentication.
 
 ### 1.2 Complete vocabulary CRUD
 
