@@ -57,7 +57,7 @@ async def get_user_words(
     skip: int = 0,
     limit: int = 100,
 ) -> list[Word_model]:
-    statement = select(Word_model).where(Word_model.user_id == user_id).offset(skip).limit(limit)
+    statement = select(Word_model).where(Word_model.user_id == user_id).offset(skip).limit(limit).order_by(Word_model.created_at.desc())
 
     result = await db.execute(statement)
 

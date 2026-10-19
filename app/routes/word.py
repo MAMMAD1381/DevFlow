@@ -18,3 +18,10 @@ async def create_word(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await word_service.create_word(db, current_user, data)
+
+@router.get("", response_model=list[WordResponse])
+async def get_words(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await word_service.get_my_words(db, current_user)

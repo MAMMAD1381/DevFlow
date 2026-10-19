@@ -11,3 +11,6 @@ async def create_word(db: AsyncSession, current_user: User, data: word_schema.Wo
         raise DuplicateValueError('Word with this word_field already exists for this user')
 
     return await word_crud.create_word(db, **data.model_dump(), user_id=current_user.id)
+
+async def get_my_words(db: AsyncSession, current_user: User):
+    return await word_crud.get_user_words(db, current_user.id)
