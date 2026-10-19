@@ -1,0 +1,20 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.deps.auth import get_current_user
+from app.models.user import User
+from app.schemas.word import WordCreate, WordResponse
+from app.service import word as word_service
+
+router = APIRouter(prefix="/words", tags=["word"])
+
+@router.post("", response_model=WordResponse, status_code=201)
+async def create_word(
+    data: Annotated[WordCreate, "word details"],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await word_service.create_word(db, current_user, data)

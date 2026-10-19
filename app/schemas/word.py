@@ -1,0 +1,24 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def strip_ws(value):
+    return value.strip() if isinstance(value, str) else value
+
+class WordCreate(BaseModel):
+    word: str = Field(min_length=1, max_length=100)
+    meaning: str = Field(min_length=1, max_length=1000)
+    example_sentence: str | None = Field(None, min_length=1, max_length=500)
+
+    _strip = field_validator("word", "meaning", "example_sentence",
+                             mode="before")(strip_ws)   # helper: s.strip() if str else s
+
+class WordResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    word: str
+    meaning: str
+    example_sentence: str | None
+    user_id: int
+    created_at: datetime
