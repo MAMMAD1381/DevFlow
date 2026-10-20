@@ -27,3 +27,9 @@ async def update_word(db, current_user, word_id, data):
     if word is None:
         raise NotFoundError("word not found")
     return await word_crud.update_word(db, word, data)
+
+async def delete_word(db, current_user, word_id):
+    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    if word is None:
+        raise NotFoundError("word not found")
+    return await word_crud.delete_word(db, word)

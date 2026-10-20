@@ -42,3 +42,10 @@ async def update_word(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await word_service.update_word(db, current_user, word_id, data)
+
+@router.delete("/{word_id}", status_code=204)
+async def delete_word( 
+    word_id: int,
+    current_user: Annotated[User, Depends(get_current_user)], 
+                      db: Annotated[AsyncSession, Depends(get_db)]):
+    await word_service.delete_word(db, current_user, word_id)

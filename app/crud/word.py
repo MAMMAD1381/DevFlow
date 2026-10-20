@@ -71,3 +71,7 @@ async def update_word(db: AsyncSession, word: Word_model, data: word_schema.Word
     await db.commit()
     await db.refresh(word)
     return word
+
+async def delete_word(db: AsyncSession, word: Word_model) -> None:
+    await db.delete(word)
+    await db.commit()
