@@ -63,7 +63,7 @@ async def test_persistence_word_create(client, auth_headers):
 
     async with TestSession() as session:
 
-        word = await get_word_by_id(session, data["id"])
+        word = await get_word_by_id(session,data["user_id"], data["id"])
         assert word is not None
         assert word.word == data["word"]
         assert word.meaning == data["meaning"]
