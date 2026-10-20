@@ -57,3 +57,16 @@ WORD_PAYLOAD = {
     "meaning": "hello world",
     "example_sentence": "hello world",
 }
+
+SECOND_PAYLOAD = {
+    "username": "reza",
+    "email": "reza@example.com",
+    "password": "secret456",
+    "phone": "09129998877",
+}
+
+
+@pytest.fixture
+async def second_auth_headers(client):
+    resp = await client.post("/auth/signup", json=SECOND_PAYLOAD)
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}

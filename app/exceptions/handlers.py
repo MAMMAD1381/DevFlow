@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
-from app.exceptions.common import NOT_FOUND
+from app.exceptions.common import NotFoundError
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -22,7 +22,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"detail": exc.message},
         )
 
-    @app.exception_handler(NOT_FOUND)
+    @app.exception_handler(NotFoundError)
     async def not_found_handler(request, exc):
         return JSONResponse(
             status_code=exc.status_code,

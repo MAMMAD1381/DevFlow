@@ -1,5 +1,3 @@
-import pytest
-
 from tests.conftest import WORD_PAYLOAD
 
 
@@ -30,17 +28,6 @@ async def test_two_words(client, auth_headers):
     assert word1["example_sentence"] == WORD_PAYLOAD["example_sentence"]
     assert word2["example_sentence"] == WORD_PAYLOAD_2["example_sentence"]
 
-SECOND_PAYLOAD = {
-    "username": "reza",
-    "email": "reza@example.com",
-    "password": "secret456",
-    "phone": "09129998877",
-}
-
-@pytest.fixture
-async def second_auth_headers(client):
-    resp = await client.post("/auth/signup", json=SECOND_PAYLOAD)
-    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 async def test_ownership_words(client, auth_headers, second_auth_headers):
     await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
