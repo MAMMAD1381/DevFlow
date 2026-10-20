@@ -99,11 +99,11 @@ Build the smallest useful learning feature first. Add improvements one at a time
 
 ### 1.3 Search and pagination
 
-- [ ] Add word search using a query parameter.
-- [ ] Add pagination using `limit` and `offset`.
-- [ ] Set reasonable maximum page sizes.
-- [ ] Add indexes only where the query patterns justify them.
-- [ ] Inspect generated SQL and understand how indexes affect queries.
+- [x] Add word search using a query parameter.
+- [x] Add pagination using `limit` and `offset`.
+- [x] Set reasonable maximum page sizes.
+- [x] Add indexes only where the query patterns justify them.
+- [x] Inspect generated SQL and understand how indexes affect queries.
 
 ### 1.4 Word review
 
