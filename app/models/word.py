@@ -15,7 +15,7 @@ class Word(Base):
     meaning: Mapped[str] = mapped_column(String(1000), nullable=False)
     example_sentence: Mapped[str | None] = mapped_column(String(500), nullable=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("users.id", ondelete="CASCADE"), index=True,nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(UTC), nullable=False
