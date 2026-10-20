@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -23,8 +23,11 @@ async def create_word(
 async def get_words(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    q: Annotated[str | None, Query(max_length=100), "query"] = None,
+    offset: Annotated[int, Query(ge=0), "offset"] = 0,
+    limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
-    return await word_service.get_my_words(db, current_user)
+    return await word_service.get_my_words(db, q, offset, limit, current_user)
 
 @router.get("/{word_id}", response_model=WordResponse)
 async def get_word(

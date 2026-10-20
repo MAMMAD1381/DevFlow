@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.word import Word as Word_model
@@ -54,10 +54,29 @@ async def get_word_by_word(
 async def get_user_words(
     db: AsyncSession,
     user_id: int,
-    skip: int = 0,
+    search: str | None = None,
+    offset: int = 0,
     limit: int = 100,
 ) -> list[Word_model]:
-    statement = select(Word_model).where(Word_model.user_id == user_id).offset(skip).limit(limit).order_by(Word_model.created_at.desc())
+    statement = select(Word_model).where(
+        Word_model.user_id == user_id
+    )
+
+    if search:
+        search_pattern = f"%{search}%"
+        statement = statement.where(
+            or_(
+                Word_model.word.ilike(search_pattern),
+                Word_model.meaning.ilike(search_pattern),
+            )
+        )
+
+    statement = (
+        statement
+        .order_by(Word_model.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+    )
 
     result = await db.execute(statement)
 
