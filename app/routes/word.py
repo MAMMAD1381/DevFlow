@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps.auth import get_current_user
 from app.models.user import User
-from app.schemas.word import WordCreate, WordResponse
+from app.schemas.word import WordCreate, WordResponse, WordUpdate
 from app.service import word as word_service
 
 router = APIRouter(prefix="/words", tags=["word"])
@@ -33,3 +33,12 @@ async def get_word(
     word_id: int
 ):
     return await word_service.get_word(db, current_user, word_id)
+
+@router.patch("/{word_id}", response_model=WordResponse)
+async def update_word(
+    word_id: int,
+    data: Annotated[WordUpdate, "updated word details"],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await word_service.update_word(db, current_user, word_id, data)

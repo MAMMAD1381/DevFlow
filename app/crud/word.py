@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.word import Word as Word_model
+from app.schemas import word as word_schema
 
 
 async def create_word(
@@ -63,13 +64,10 @@ async def get_user_words(
     return list(result.scalars().all())
 
 
-# async def get_user_word(
-#     db: AsyncSession,
-#     user_id: int,
-#     word_id: int,
-# ) -> Word_model | None:
-#     statement = select(Word_model).where(Word_model.user_id == user_id, Word_model.id == word_id)
+async def update_word(db: AsyncSession, word: Word_model, data: word_schema.WordUpdate) -> Word_model:
+    for field_name in data.model_fields_set:
+        setattr(word, field_name, getattr(data, field_name))
 
-#     result = await db.execute(statement)
-
-#     return result.scalar_one_or_none()
+    await db.commit()
+    await db.refresh(word)
+    return word

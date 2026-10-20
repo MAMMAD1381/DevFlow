@@ -21,3 +21,9 @@ async def get_word(db: AsyncSession, current_user: User, word_id: int):
     if word is None:
         raise NotFoundError('Word with this id does not exist')
     return word
+
+async def update_word(db, current_user, word_id, data):
+    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    if word is None:
+        raise NotFoundError("word not found")
+    return await word_crud.update_word(db, word, data)
