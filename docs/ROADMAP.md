@@ -91,11 +91,11 @@ Build the smallest useful learning feature first. Add improvements one at a time
 
 ### 1.2 Complete vocabulary CRUD
 
-- [ ] Add `GET /words/{word_id}`.
-- [ ] Add `PATCH /words/{word_id}`.
-- [ ] Add `DELETE /words/{word_id}`.
-- [ ] Ensure users cannot access or modify another user's words.
-- [ ] Add tests for missing words, invalid updates, and cross-user access.
+- [x] Add `GET /words/{word_id}`.
+- [x] Add `PATCH /words/{word_id}`.
+- [x] Add `DELETE /words/{word_id}`.
+- [x] Ensure users cannot access or modify another user's words.
+- [x] Add tests for missing words, invalid updates, and cross-user access.
 
 ### 1.3 Search and pagination
 
