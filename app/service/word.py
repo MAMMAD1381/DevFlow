@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import word as word_crud
 from app.exceptions.auth import DuplicateValueError
+from app.exceptions.common import NOT_FOUND
 from app.models.user import User
 from app.schemas import word as word_schema
 
@@ -14,3 +15,9 @@ async def create_word(db: AsyncSession, current_user: User, data: word_schema.Wo
 
 async def get_my_words(db: AsyncSession, current_user: User):
     return await word_crud.get_user_words(db, current_user.id)
+
+async def get_word(db: AsyncSession, current_user: User, word_id: int):
+    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    if not word:
+        raise NOT_FOUND('Word with this id does not exist')
+    return word

@@ -28,9 +28,10 @@ async def create_word(
 
 async def get_word_by_id(
     db: AsyncSession,
+    user_id: int,
     word_id: int,
 ) -> Word_model | None:
-    statement = select(Word_model).where(Word_model.id == word_id)
+    statement = select(Word_model).where(Word_model.user_id == user_id, Word_model.id == word_id)
 
     result = await db.execute(statement)
 
@@ -49,8 +50,6 @@ async def get_word_by_word(
     return result.scalar_one_or_none()
 
 
-
-
 async def get_user_words(
     db: AsyncSession,
     user_id: int,
@@ -63,3 +62,14 @@ async def get_user_words(
 
     return list(result.scalars().all())
 
+
+# async def get_user_word(
+#     db: AsyncSession,
+#     user_id: int,
+#     word_id: int,
+# ) -> Word_model | None:
+#     statement = select(Word_model).where(Word_model.user_id == user_id, Word_model.id == word_id)
+
+#     result = await db.execute(statement)
+
+#     return result.scalar_one_or_none()
