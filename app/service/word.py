@@ -39,6 +39,7 @@ async def delete_word(db, current_user, word_id):
         raise NotFoundError("word not found")
     return await word_crud.delete_word(db, word)
 
+
 async def review_word(
     db: AsyncSession,
     current_user: User,

@@ -107,12 +107,12 @@ Build the smallest useful learning feature first. Add improvements one at a time
 
 ### 1.4 Word review
 
-- [ ] Add a review endpoint, such as `POST /words/{word_id}/review`.
-- [ ] Define a clear review-rating scheme.
-- [ ] Store the review result and update the next review date.
-- [ ] Implement a simple spaced-repetition scheduling algorithm.
-- [ ] Add `GET /words/due` to retrieve words ready for review.
-- [ ] Test scheduling rules and boundary cases.
+- [x] Add a review endpoint, such as `POST /words/{word_id}/review`.
+- [x] Define a clear review-rating scheme.
+- [x] Store the review result and update the next review date.
+- [x] Implement a simple spaced-repetition scheduling algorithm.
+- [x] Add `GET /words/due` to retrieve words ready for review.
+- [x] Test scheduling rules and boundary cases.
 
 Keep vocabulary content separate from review logic where practical. Review history
 may later become its own table for statistics and progress analysis.

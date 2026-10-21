@@ -97,6 +97,7 @@ async def delete_word(db: AsyncSession, word: Word_model) -> None:
     await db.delete(word)
     await db.commit()
 
+
 async def update_review_state(
     db: AsyncSession,
     word: Word_model,
