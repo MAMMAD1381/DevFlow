@@ -2,11 +2,13 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 
-engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+engine = create_async_engine(settings.database_url, poolclass=NullPool)
 
 if engine.dialect.name == "sqlite":
     @event.listens_for(engine.sync_engine, "connect")
@@ -17,24 +19,28 @@ if engine.dialect.name == "sqlite":
 
 TestSession = async_sessionmaker(bind=engine, expire_on_commit=False)
 
-async def override_get_db():
-    async with TestSession() as session:
-        yield session
 
 @pytest.fixture
 async def client():
+    async def override_get_db():
+        async with TestSession() as session:
+            yield session
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+
     app.dependency_overrides[get_db] = override_get_db
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.clear()
 
+
 @pytest.fixture
 async def token(client):
     resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
     return resp.json()["access_token"]
+
 
 @pytest.fixture
 async def auth_headers(client):
@@ -44,6 +50,7 @@ async def auth_headers(client):
         json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
     )
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
 
 VALID_PAYLOAD = {
     "username": "ali",
