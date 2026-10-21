@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -94,3 +96,33 @@ async def update_word(db: AsyncSession, word: Word_model, data: word_schema.Word
 async def delete_word(db: AsyncSession, word: Word_model) -> None:
     await db.delete(word)
     await db.commit()
+
+async def update_review_state(
+    db: AsyncSession,
+    word: Word_model,
+    interval_days: int,
+    next_review_at: datetime | None,
+) -> Word_model:
+    word.interval_days = interval_days
+    word.next_review_at = next_review_at
+    await db.commit()
+    await db.refresh(word)
+    return word
+
+
+async def get_due_words(
+    db: AsyncSession,
+    user_id: int,
+    now: datetime,
+) -> list[Word_model]:
+    statement = (
+        select(Word_model)
+        .where(
+            Word_model.user_id == user_id,
+            (Word_model.next_review_at.is_(None)) | (Word_model.next_review_at <= now),
+        )
+        .order_by(Word_model.next_review_at.asc(), Word_model.created_at.desc())
+    )
+
+    result = await db.execute(statement)
+    return list(result.scalars().all())
