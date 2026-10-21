@@ -68,9 +68,12 @@ def run_migrations_online() -> None:
     PostgreSQL without editing the ini file.
     """
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = os.environ.get(
-        "DATABASE_URL", settings.database_url
-    )
+    database_url = os.environ.get("DATABASE_URL", settings.database_url)
+    # Alembic uses a synchronous engine, so asyncpg URLs must be converted
+    # to psycopg for migration runs.
+    if database_url.startswith("postgresql+asyncpg://"):
+        database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+    configuration["sqlalchemy.url"] = database_url
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",

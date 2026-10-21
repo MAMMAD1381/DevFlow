@@ -18,12 +18,12 @@ class Word(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True,nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=lambda: datetime.now(UTC), nullable=False
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
     interval_days: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="0", default=0
     )
     next_review_at: Mapped[datetime | None] = mapped_column(
-        DateTime, nullable=True
+        DateTime(timezone=True), nullable=True
     )
 
