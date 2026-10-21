@@ -1,0 +1,22 @@
+FROM python:3.14-slim
+
+WORKDIR /app
+
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Copy all project files so uv can resolve the local package
+COPY pyproject.toml uv.lock README.md ./
+COPY app ./app
+COPY src ./src
+COPY alembic ./alembic
+COPY alembic.ini ./
+
+# Install production dependencies only (no dev/test dependencies)
+RUN uv sync --frozen --no-cache --no-dev
+
+# Expose the application port
+EXPOSE 8000
+
+# Run the application
+CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
