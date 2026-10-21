@@ -1,7 +1,7 @@
 # app/models/word.py
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -20,3 +20,10 @@ class Word(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(UTC), nullable=False
     )
+    interval_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="0", default=0
+    )
+    next_review_at: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
+
