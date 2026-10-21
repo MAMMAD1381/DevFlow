@@ -1,9 +1,11 @@
+import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
 import app.models  # noqa: F401  # side-effect import: registers models in Base.metadata
 from alembic import context
+from app.config import settings
 from app.database import Base
 
 if not Base.metadata.tables:
@@ -61,10 +63,16 @@ def run_migrations_online() -> None:
 
     In this scenario we need to create an Engine
     and associate a connection with the context.
-
+    DATABASE_URL from the environment (loaded from .env by app.config) takes
+    precedence over sqlalchemy.url in alembic.ini, so migrations can target
+    PostgreSQL without editing the ini file.
     """
+    configuration = config.get_section(config.config_ini_section, {})
+    configuration["sqlalchemy.url"] = os.environ.get(
+        "DATABASE_URL", settings.database_url
+    )
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
