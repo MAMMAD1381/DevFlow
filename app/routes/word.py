@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps.auth import get_current_user
 from app.models.user import User
+from app.schemas.review import ReviewCreate, ReviewResponse
 from app.schemas.word import WordCreate, WordResponse, WordUpdate
 from app.service import word as word_service
 
@@ -28,6 +29,22 @@ async def get_words(
     limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
     return await word_service.get_my_words(db, q, offset, limit, current_user)
+
+@router.get("/due", response_model=list[WordResponse])
+async def get_due_words(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await word_service.get_due_words(db, current_user)
+
+@router.post("/{word_id}/review", response_model=ReviewResponse)
+async def review_word(
+    word_id: int,
+    data: Annotated[ReviewCreate, "review rating"],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await word_service.review_word(db, current_user, word_id, data.rating)
 
 @router.get("/{word_id}", response_model=WordResponse)
 async def get_word(
