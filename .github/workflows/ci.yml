@@ -6,17 +6,51 @@ on:
   pull_request:
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
-    env:
-      # Your Settings class has secret_key with NO default (fail-fast).
-      # The runner has no .env file — and you must never commit secrets —
-      # so CI provides it as an environment variable. This is exactly
-      # the 0.2 design doing its job.
-      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
       - run: uv sync --locked            # install deps exactly as uv.lock says
       - run: uv run ruff check .         # lint (fast — fail first)
-      - run: uv run pytest -q            # then test
+
+  test-sqlite:
+    runs-on: ubuntu-latest
+    env:
+      # Settings.secret_key has NO default (fail-fast).
+      # CI provides it as an env var; we never commit secrets.
+      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4        # get your code onto the VM
+      - uses: astral-sh/setup-uv@v5      # install the uv package manager
+      - run: uv sync --locked            # install deps exactly as uv.lock says
+      - run: uv run pytest -q            # tests run on SQLite via conftest fallback
+
+  test-postgresql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: devflow
+          POSTGRES_PASSWORD: devflow
+          POSTGRES_DB: devflow
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U devflow -d devflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Settings.secret_key has NO default (fail-fast).
+      # CI provides it as an env var; we never commit secrets.
+      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
+      # async app engine uses asyncpg driver to talk to PostgreSQL.
+      DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
+    steps:
+      - uses: actions/checkout@v4        # get your code onto the VM
+      - uses: astral-sh/setup-uv@v5      # install the uv package manager
+      - run: uv sync --locked            # install deps exactly as uv.lock says
+      - run: uv run alembic upgrade head # verify migrations apply on PostgreSQL
+      - run: uv run pytest -q            # run the same test suite against PostgreSQL
