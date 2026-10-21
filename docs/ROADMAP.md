@@ -128,11 +128,11 @@ Harden the working vocabulary application before introducing external AI service
 
 ### 2.1 PostgreSQL and Docker
 
-- [ ] Set up PostgreSQL using Docker Compose.
-- [ ] Configure the application to connect through `DATABASE_URL`.
-- [ ] Apply all Alembic migrations to a fresh PostgreSQL database.
-- [ ] Verify that tests work against PostgreSQL.
-- [ ] Dev and tests run on SQLite for the fast local loop; production and a dedicated
+- [x] Set up PostgreSQL using Docker Compose.
+- [x] Configure the application to connect through `DATABASE_URL`.
+- [x] Apply all Alembic migrations to a fresh PostgreSQL database.
+- [x] Verify that tests work against PostgreSQL.
+- [x] Dev and tests run on SQLite for the fast local loop; production and a dedicated
       CI job run the same test suite against PostgreSQL. Both must stay green, and in
       Phase 2 we decide whether tests permanently move to PostgreSQL.
 
