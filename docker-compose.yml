@@ -19,9 +19,10 @@ services:
   app:
     build: .
     container_name: devflow-app
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@postgres:5432/devflow
-      SECRET_KEY: devflow-secret-change-me-in-production
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
