@@ -4,6 +4,8 @@ from starlette.requests import Request
 
 from app.config import settings
 from app.exceptions.handlers import register_exception_handlers
+from app.logging import setup_logging
+from app.middleware.request_id import RequestIdMiddleware
 from app.routes import auth, health, user, word
 
 
@@ -17,8 +19,9 @@ class ProxyHeadersMiddleware(BaseHTTPMiddleware):
             request.scope["scheme"] = proto
         return await call_next(request)
 
-
+setup_logging()
 app = FastAPI(debug=settings.environment != "production")
+app.add_middleware(RequestIdMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
 register_exception_handlers(app)
 
