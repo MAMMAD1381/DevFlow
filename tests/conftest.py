@@ -7,6 +7,7 @@ from sqlalchemy.pool import NullPool
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
+from app.middleware.rate_limit import RateLimitMiddleware
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
 
@@ -19,6 +20,19 @@ if engine.dialect.name == "sqlite":
 
 TestSession = async_sessionmaker(bind=engine, expire_on_commit=False)
 
+def _find_rate_limit_middleware(app):
+    stack = app.middleware_stack
+    while hasattr(stack, "app"):
+        if isinstance(stack, RateLimitMiddleware):
+            return stack
+        stack = stack.app
+    return None
+
+@pytest.fixture(autouse=True)
+def clear_rate_limits():
+    mw = _find_rate_limit_middleware(app)
+    if mw is not None:
+        mw.clear()
 
 @pytest.fixture
 async def client():

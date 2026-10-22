@@ -46,6 +46,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         timestamps.append(now)
         return True, 0
 
+    def clear(self):
+        self._clients.clear()
+
+
     async def dispatch(self, request: Request, call_next):
         if not settings.rate_limit_enabled or self._is_exempt(request.url.path):
             return await call_next(request)
