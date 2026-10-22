@@ -54,3 +54,49 @@ jobs:
       - run: uv sync --locked            # install deps exactly as uv.lock says
       - run: uv run alembic upgrade head # verify migrations apply on PostgreSQL
       - run: uv run pytest -q            # run the same test suite against PostgreSQL
+
+  test-docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # .env is gitignored locally, so it won't exist after checkout.
+      # docker compose needs it because of env_file: - .env in docker-compose.yml.
+      - name: Create .env for CI
+        run: |
+          cat > .env <<EOF
+          ENVIRONMENT=development
+          ACCESS_TOKEN_EXPIRE_MINUTES=30
+          DATABASE_URL=sqlite+aiosqlite:///./app.db
+          SECRET_KEY=ci-only-not-a-real-secret-0123456789abcdef
+          EOF
+
+      - name: Build and start stack
+        run: docker compose up -d --build
+
+      - name: Wait for app to be ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health/ready > /dev/null; then
+              echo "App is ready"
+              exit 0
+            fi
+            echo "Waiting for app (attempt $i)..."
+            sleep 2
+          done
+          echo "App did not become ready"
+          docker compose logs app
+          exit 1
+
+      - name: Test health endpoints
+        run: |
+          echo "=== Liveness ==="
+          curl -sS http://localhost:8000/health/live
+          echo
+          echo "=== Readiness ==="
+          curl -sS http://localhost:8000/health/ready
+          echo
+
+      - name: Stop stack
+        run: docker compose down
+        if: always()
