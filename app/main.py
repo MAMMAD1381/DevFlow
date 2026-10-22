@@ -4,6 +4,7 @@ from app.config import settings
 from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
 from app.middleware.proxy_headers import ProxyHeadersMiddleware
+from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIdMiddleware
 from app.routes import auth, health, user, word
 
@@ -11,6 +12,7 @@ setup_logging()
 app = FastAPI(debug=settings.environment != "production")
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware)
 register_exception_handlers(app)
 
 
