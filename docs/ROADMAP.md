@@ -138,12 +138,12 @@ Harden the working vocabulary application before introducing external AI service
 
 ### 2.2 Production configuration and deployment
 
-- [ ] Create a production Docker image.
-- [ ] Configure secrets and environment variables outside the image.
+- [x] Create a production Docker image.
+- [x] Configure secrets and environment variables outside the image.
 - [ ] Deploy the API to a suitable server.
-- [ ] Configure a reverse proxy and HTTPS.
-- [ ] Add liveness and readiness health-check endpoints.
-- [ ] Verify that the application can restart without losing persistent database data.
+- [x] Configure a reverse proxy and HTTPS.
+- [x] Add liveness and readiness health-check endpoints.
+- [x] Verify that the application can restart without losing persistent database data.
 
 ### 2.3 Reliability and observability
 
