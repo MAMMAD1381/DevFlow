@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,12 +11,17 @@ from app.review.scheduler import next_interval
 from app.schemas import word as word_schema
 from app.schemas.review import Rating
 
+logger = logging.getLogger(__name__)
+
 
 async def create_word(db: AsyncSession, current_user: User, data: word_schema.WordCreate):
     if await word_crud.get_word_by_word(db, current_user.id, data.word):
+        logger.warning("user tried to add duplicate word", extra={"user_id": current_user.id, "word": data.word})
         raise DuplicateValueError('Word with this word_field already exists for this user')
 
-    return await word_crud.create_word(db, **data.model_dump(), user_id=current_user.id)
+    word = await word_crud.create_word(db, **data.model_dump(), user_id=current_user.id)
+    logger.info("word created", extra={"user_id": current_user.id, "word": data.word})
+    return word
 
 async def get_my_words(db: AsyncSession, query: str | None, offset: int, limit: int, current_user: User):
     search = (query or "").strip() or None
@@ -24,18 +30,21 @@ async def get_my_words(db: AsyncSession, query: str | None, offset: int, limit: 
 async def get_word(db: AsyncSession, current_user: User, word_id: int):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
+        logger.warning("user tried to get word that does not exist", extra={"user_id": current_user.id, "word_id": word_id})
         raise NotFoundError('Word with this id does not exist')
     return word
 
 async def update_word(db, current_user, word_id, data):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
+        logger.warning("user tried to update word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
         raise NotFoundError("word not found")
     return await word_crud.update_word(db, word, data)
 
 async def delete_word(db, current_user, word_id):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
+        logger.warning("user tried to delete word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
         raise NotFoundError("word not found")
     return await word_crud.delete_word(db, word)
 
@@ -48,12 +57,14 @@ async def review_word(
 ):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
+        logger.warning("user tried to review word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
         raise NotFoundError("Word with this id does not exist")
 
     new_interval = next_interval(word.interval_days, rating)
     next_review = datetime.now(UTC) + timedelta(days=new_interval)
 
     await word_crud.update_review_state(db, word, new_interval, next_review)
+    logger.info("word reviewed", extra={"user_id": current_user.id, "word_id": word_id, "rating": rating})
 
     return {
         "word_id": word.id,
