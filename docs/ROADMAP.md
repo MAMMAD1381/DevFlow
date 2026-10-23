@@ -147,14 +147,14 @@ Harden the working vocabulary application before introducing external AI service
 
 ### 2.3 Reliability and observability
 
-- [ ] Add structured application logging.
-- [ ] Include request identifiers to trace errors across requests.
-- [ ] Handle unexpected errors without exposing internal details to clients.
+- [x] Add structured application logging.
+- [x] Include request identifiers to trace errors across requests.
+- [x] Handle unexpected errors without exposing internal details to clients.
 - [ ] Add basic error monitoring.
 - [ ] Configure and test database backups.
-- [ ] Understand connection pooling and configure it appropriately.
-- [ ] Add rate limiting to sensitive endpoints.
-- [ ] Extend CI to test against PostgreSQL.
+- [x] Understand connection pooling and configure it appropriately.
+- [x] Add rate limiting to sensitive endpoints.
+- [x] Extend CI to test against PostgreSQL.
 
 ### 2.4 Security review
 
