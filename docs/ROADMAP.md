@@ -1,37 +1,43 @@
 # DevFlow Roadmap
 
-English-learning application focused on learning backend engineering through a
-real, expandable project.
+English-learning application used as a long-term, hands-on environment for learning real-world software engineering. The app may never reach production users; that does not limit the engineering concepts we can explore.
 
 ## Principles
 
 - Learning and understanding take priority over fast shipping and monetization.
+- Treat the project as a realistic engineering learning environment, not merely a list of product features.
+- Do not assume a concept is unnecessary because DevFlow has few or no users. Surface relevant options first, explain them, and let me decide what to implement.
 - Implement features incrementally. Do not implement every feature in a phase at once.
-- Each feature follows a vertical slice: model → migration → database operations →
-  service logic → API schema and route → tests → commit.
-- Routes handle HTTP concerns; services handle business logic; database operations
-  handle persistence.
+- Each feature follows a vertical slice where appropriate: model → migration → database operations → service logic → API schema and route → tests → commit.
+- Routes handle HTTP concerns; services handle business logic; database operations handle persistence.
 - Use explicit configuration, migrations, automated tests, and consistent error handling.
-- Introduce infrastructure when there is a concrete reason to understand and use it.
-- Avoid unnecessary abstractions and microservices.
-- Every completed feature should be understood, tested, and committed before moving
-  to the next one.
+- Before recommending a design, inspect the existing code and tests. Do not assume something is missing without verifying it.
+- Distinguish between: implemented, tested for a stated scope, understood, and production-hardened. These are different states.
+- For meaningful design decisions, compare reasonable alternatives, their trade-offs, failure modes, security implications, and scaling behavior.
+- Avoid unnecessary complexity, but do not hide advanced approaches merely because they may be overkill for a small app.
+- Do not introduce queues, caches, microservices, or abstractions without explaining their purpose and alternatives first. Educational experiments are allowed when clearly identified as experiments.
+- Every completed task should be understood, tested, and committed before moving to an unrelated task.
+- Do not modify files, write project code, or execute implementation changes unless I explicitly ask for implementation. Discussion, investigation, review, and planning are not implementation permission.
+- Consult `docs/ROADMAP.md` for the project roadmap and existing plans.
 
 ## Definition of done
 
-For each feature:
+For each implementation task, where relevant:
 
-- [ ] Database changes have an Alembic migration, if needed.
+- [ ] Database changes have an Alembic migration.
 - [ ] Input validation and expected error responses are implemented.
-- [ ] Authentication and resource ownership are checked where relevant.
+- [ ] Authentication and resource ownership are checked.
 - [ ] Automated tests cover normal behavior and important failure cases.
-- [ ] Ruff and the existing test suite pass.
-- [ ] The implementation and its design decisions are understood.
+- [ ] Ruff and the relevant test suite pass.
+- [ ] The implementation, alternatives, and important design decisions are understood.
+- [ ] Failure behavior and important limitations are documented.
 - [ ] Changes are committed separately from unrelated work.
+
+For infrastructure or architecture experiments, the definition of done should instead include a documented goal, comparison with alternatives, a reproducible experiment, test evidence, and a decision about whether the experiment belongs in DevFlow's main architecture.
 
 ---
 
-## Phase 0 — Foundation
+## Phase 0: Foundation
 
 ### 0.1 Finish user management
 
@@ -41,8 +47,7 @@ For each feature:
 - [x] Custom exceptions and exception handlers.
 - [x] Finish updating the current user's profile.
 - [x] Implement account deletion with correct handling of dependent records.
-- [x] Consolidate current-user functionality around `/users/me`; avoid maintaining
-      duplicate endpoints unnecessarily.
+- [x] Consolidate current-user functionality around `/users/me`; avoid maintaining duplicate endpoints unnecessarily.
 
 ### 0.2 Configuration
 
@@ -69,19 +74,17 @@ For each feature:
 - [x] Add a GitHub Actions workflow that runs Ruff and pytest.
 - [x] Understand the difference between unit tests and API integration tests.
 
-**Exit criteria:** Authentication and user management work reliably, configuration is
-externalized, and tests run automatically.
+**Exit criteria:** Authentication and user management work reliably, configuration is externalized, and tests run automatically.
 
 ---
 
-## Phase 1 — Vocabulary learning
+## Phase 1: Vocabulary learning
 
 Build the smallest useful learning feature first. Add improvements one at a time.
 
 ### 1.1 Basic vocabulary
 
-- [x] Define the `Word` model: English word, meaning, example sentence, user ID,
-      creation timestamp.
+- [x] Define the `Word` model: English word, meaning, example sentence, user ID, creation timestamp.
 - [x] Create the corresponding migration.
 - [x] Implement database operations for creating and retrieving words.
 - [x] Add `POST /words` to create a word.
@@ -114,15 +117,13 @@ Build the smallest useful learning feature first. Add improvements one at a time
 - [x] Add `GET /words/due` to retrieve words ready for review.
 - [x] Test scheduling rules and boundary cases.
 
-Keep vocabulary content separate from review logic where practical. Review history
-may later become its own table for statistics and progress analysis.
+Keep vocabulary content separate from review logic where practical. Review history may later become its own table for statistics and progress analysis.
 
-**Exit criteria:** A learner can maintain a vocabulary list, search it, review words,
-and retrieve words due for review.
+**Exit criteria:** A learner can maintain a vocabulary list, search it, review words, and retrieve words due for review.
 
 ---
 
-## Phase 2 — Production foundation
+## Phase 2: Production foundation
 
 Harden the working vocabulary application before introducing external AI services.
 
@@ -132,15 +133,12 @@ Harden the working vocabulary application before introducing external AI service
 - [x] Configure the application to connect through `DATABASE_URL`.
 - [x] Apply all Alembic migrations to a fresh PostgreSQL database.
 - [x] Verify that tests work against PostgreSQL.
-- [x] Dev and tests run on SQLite for the fast local loop; production and a dedicated
-      CI job run the same test suite against PostgreSQL. Both must stay green, and in
-      Phase 2 we decide whether tests permanently move to PostgreSQL.
+- [x] Dev and tests run on SQLite for the fast local loop; production and a dedicated CI job run the same test suite against PostgreSQL. Both must stay green, and in Phase 2 we decide whether tests permanently move to PostgreSQL.
 
 ### 2.2 Production configuration and deployment
 
 - [x] Create a production Docker image.
 - [x] Configure secrets and environment variables outside the image.
-- [ ] Deploy the API to a suitable server.
 - [x] Configure a reverse proxy and HTTPS.
 - [x] Add liveness and readiness health-check endpoints.
 - [x] Verify that the application can restart without losing persistent database data.
@@ -150,8 +148,6 @@ Harden the working vocabulary application before introducing external AI service
 - [x] Add structured application logging.
 - [x] Include request identifiers to trace errors across requests.
 - [x] Handle unexpected errors without exposing internal details to clients.
-- [ ] Add basic error monitoring.
-- [ ] Configure and test database backups.
 - [x] Understand connection pooling and configure it appropriately.
 - [x] Add rate limiting to sensitive endpoints.
 - [x] Extend CI to test against PostgreSQL.
@@ -163,16 +159,176 @@ Harden the working vocabulary application before introducing external AI service
 - [ ] Validate user input and request sizes.
 - [ ] Verify that logs do not contain passwords, tokens, or other secrets.
 
-**Exit criteria:** The core application is deployable, repeatable to set up, tested
-against its production database engine, and observable when things go wrong.
+**Exit criteria:** The core application is repeatable to set up and tested against its intended database engines. Further hardening and operations learning are explicit tasks below; do not interpret the existing completed checkboxes as proof of production readiness.
 
 ---
 
-## Phase 3 — AI-assisted word learning
+## Phase 3: Verify, harden, and understand the existing backend
 
-Add AI as an extension of the existing vocabulary feature.
+Purpose: close important correctness and security gaps in the current application before building the UI. Do one small checkpoint at a time. Do not mark a checkpoint complete merely because code exists; inspect behavior and tests.
 
-### 3.1 AI integration
+### 3.1 Establish an evidence-based baseline
+
+- [ ] Run the existing lint and test suites and record the results for SQLite and PostgreSQL.
+- [ ] Map routes → services → CRUD/database operations → models and identify unclear or duplicated responsibilities.
+- [ ] Check that every completed roadmap item has test evidence appropriate to its claim.
+- [ ] Review the middleware test fixture and replace fragile dependence on Starlette's internal middleware stack with a stable test seam.
+- [ ] Add missing tests for important negative paths, database failures, ownership boundaries, and state consistency.
+- [ ] Check which migration paths are actually exercised in CI, including creating a fresh database from migrations.
+- [ ] Produce a short architecture diagram and a list of known limitations.
+- [ ] Remove unused `get_users()` CRUD function from `app/crud/user.py` or document its intended future use.
+- [ ]decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
+
+### 3.2 Authorization and administrative roles
+
+- [ ] Verify whether the existing `role` field is used in authorization decisions or is currently only stored as data.
+- [ ] Define the initial role model and the exact actions regular users and administrators may perform.
+- [ ] Add an Alembic migration and model changes if the role model needs adjustment.
+- [ ] Implement a minimal admin-only operation that demonstrates role-based authorization (for example, listing safe user summary fields without exposing password hashes).
+- [ ] Define a safe way to bootstrap an administrator; public signup must never let a caller assign their own privileged role.
+- [ ] Add an admin route (e.g., `GET /admin/users` or similar) to justify the admin role's existence.
+- [ ] Add tests for unauthenticated access, ordinary users attempting admin actions, administrators accessing permitted actions, and attempts to escalate privileges.
+- [ ] Review authorization for every route involving user-owned resources, including nested resources.
+
+### 3.3 Authentication and token lifecycle upgrade
+
+- [ ] Compare authentication/session approaches: short-lived stateless access tokens, refresh tokens with rotation, database-backed sessions, access-token revocation lists, and external identity providers.
+- [ ] Document token expiry, logout semantics, password-change behavior, token compromise response, and relevant threat assumptions.
+- [ ] Implement short-lived access tokens with refresh token rotation.
+- [ ] Add refresh token storage, rotation, expiry, revocation, and reuse detection.
+- [ ] Add a `POST /auth/logout` endpoint that revokes the refresh token.
+- [ ] Add tests for token refresh, logout, expired refresh token, reused refresh token, and revoked token.
+- [ ] Ensure password change invalidates existing refresh tokens where appropriate.
+
+### 3.4 Review history table (data integrity for Phase 9)
+
+- [ ] Design a `WordReview` table: `word_id`, `user_id`, `rating`, `interval_before`, `interval_after`, `reviewed_at`.
+- [ ] Add Alembic migration to create the `WordReview` table.
+- [ ] Modify review flow to insert a `WordReview` row on each review while keeping `interval_days` and `next_review_at` as a materialized snapshot.
+- [ ] Add tests for review history creation and retrieval.
+- [ ] Document that this table is required for Phase 9 review dashboard and accuracy statistics.
+
+### 3.5 API usability and security hardening
+
+- [ ] Add pagination metadata (`total`, `offset`, `limit`) to `GET /words` response.
+- [ ] Add CORS middleware with explicitly configured allowed origins.
+- [ ] Add request body size limit to prevent payload-based DoS.
+- [ ] Make `debug` an explicit opt-in environment variable (not derived from `environment != "production"`).
+- [ ] Add tests for pagination metadata, CORS preflight, oversized request rejection, and debug mode behavior.
+
+### 3.6 Error monitoring, backups, and operational procedures
+
+- [ ] Add basic error monitoring SDK initialization (e.g., Sentry) gated by environment variable.
+- [ ] Implement database backup strategy using `pg_dump` or equivalent for the deployment target.
+- [ ] Document backup schedule, retention, and storage location.
+- [ ] Perform a documented restore/recovery exercise locally.
+- [ ] Add application startup/shutdown logging and connection pool metrics.
+- [ ] Document known limitations, operational procedures, and steps to take when the service is unhealthy.
+- [ ] Verify that secrets, personal data, tokens, and sensitive AI inputs are not unnecessarily exposed in logs or monitoring.
+
+**Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 9. Admin role and authorization are tested. Token lifecycle supports revocation.
+
+---
+
+## Phase 4: Functional UI
+
+Build a simple web frontend that matches the existing API. Not flashy; purpose is to exercise the API end-to-end.
+
+### 4.1 UI foundation
+
+- [ ] Explore what concepts you should deal and care and what concepts you should avoid or defer.
+- [ ] Choose a frontend framework or plain HTML/JS (keep it simple).
+- [ ] Set up frontend build/dev tooling if applicable.
+- [ ] Configure CORS to allow the frontend origin during development.
+
+### 4.2 Authentication UI
+
+- [ ] Signup page that calls `POST /auth/signup`.
+- [ ] Login page that calls `POST /auth/login` and stores the token.
+- [ ] Logout button that calls `POST /auth/logout`.
+- [ ] Protected route redirect when not authenticated.
+
+### 4.3 Vocabulary UI
+
+- [ ] Word list page that calls `GET /words` with search and pagination.
+- [ ] Word creation form that calls `POST /words`.
+- [ ] Word detail/edit page that calls `GET /words/{word_id}` and `PATCH /words/{word_id}`.
+- [ ] Word deletion that calls `DELETE /words/{word_id}`.
+
+### 4.4 Review UI
+
+- [ ] Due words page that calls `GET /words/due`.
+- [ ] Review submission form that calls `POST /words/{word_id}/review`.
+
+### 4.5 Profile UI
+
+- [ ] Profile page showing current user info from `GET /users/me`.
+- [ ] Profile edit form for username, phone, password via `PATCH /users/me`.
+- [ ] Account deletion via `DELETE /users/me`.
+
+### 4.6 Test the UI(expand this)
+
+**Exit criteria:** A user can complete the full vocabulary learning flow through the UI: signup, login, add words, review due words, view profile, and logout.
+
+---
+
+## Phase 5: Advanced architecture and system boundaries
+
+Explore architectural concepts without prematurely rewriting the working system.
+
+### 5.1 Modular monolith and system boundaries
+
+- [ ] Draw module boundaries for the current application (auth, user, word, review, health).
+- [ ] Identify cross-module imports and coupling that make testing or future change difficult.
+- [ ] Improve one boundary at a time, preserving behavior with tests; avoid a large folder-only refactor.
+- [ ] Document when an abstraction improves isolation/testability and when it merely adds indirection.
+
+### 5.2 Authentication and service separation
+
+- [ ] Compare keeping authentication inside the modular monolith, extracting it into a separately deployed service, and using an external identity provider.
+- [ ] Compare deployment independence, data ownership, network failure modes, authorization propagation, secret management, testing complexity, and operational cost.
+- [ ] Learn the difference between a Python module, a separate process, a separately deployed service, and a microservice.
+- [ ] Create a small architecture experiment or diagram that demonstrates a chosen boundary without prematurely rewriting the working authentication system.
+- [ ] Decide whether an actual separate service is justified for DevFlow or whether a clean module boundary teaches the relevant concept more safely.
+
+### 5.3 Background tasks, jobs, queues, and workers
+
+- [ ] Compare synchronous request processing, FastAPI `BackgroundTasks`, a separate worker process, a database-backed queue, Redis-backed queues, and broker-based systems.
+- [ ] Understand the difference between a job queue, a message broker, a consumer, a worker, and a scheduler.
+- [ ] Compare durability, delivery semantics, ordering, retries, backpressure, observability, and operational complexity.
+- [ ] Design a job lifecycle with explicit states such as pending, running, succeeded, and failed, plus timestamps and safe error information.
+- [ ] Learn idempotency and design how retries or duplicate deliveries avoid applying the same effect twice.
+- [ ] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
+- [ ] Select one small, meaningful workload or a clearly labelled educational prototype and implement it incrementally using the chosen queue/worker approach.
+- [ ] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
+- [ ] Document which parts would change with multiple workers or application instances.
+- [ ] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
+
+### 5.4 Shared infrastructure and multi-instance behavior
+
+- [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
+- [ ] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert.
+- [ ] Define trusted reverse-proxy/client-IP handling for the actual deployment topology.
+- [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
+- [ ] Learn how database pooling and connection limits interact with multiple application instances.
+- [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
+
+### 5.5 Architecture review and decision record
+
+- [ ] For each experiment, record the problem, alternatives, selected approach, trade-offs, tests, and what would make us revisit the decision.
+- [ ] Keep an engineering discovery/decision log (a separate `docs/ENGINEERING_DISCOVERY.md` can be created when explicitly requested).
+- [ ] Mark experiments as learning-only unless they have a clear reason to become part of DevFlow's normal execution path.
+
+**Exit criteria:** You can explain the system boundaries and the trade-offs between in-process code, separate processes, queues, brokers, and separately deployed services, and you have tested at least one meaningful worker/job flow.
+
+
+---
+
+## Phase 6: AI-assisted word learning
+
+Add AI as an extension of the existing vocabulary feature. Prefer a minimal vertical slice first; use the architecture and job-processing concepts already learned where the use case benefits from them.
+
+### 6.1 AI integration
 
 - [ ] Select one AI provider and implement a minimal working integration.
 - [ ] Store its API key in environment configuration.
@@ -180,8 +336,10 @@ Add AI as an extension of the existing vocabulary feature.
 - [ ] Create a focused AI service with typed inputs and outputs.
 - [ ] Configure request timeouts and handle provider failures.
 - [ ] Mock the AI provider in automated tests.
+- [ ] Define safe handling of provider data, sensitive information, cost/usage limits, and logging.
+- [ ] Decide which calls should be synchronous and which, if any, should become background jobs based on latency, retries, and user experience.
 
-### 3.2 Word assistance
+### 6.2 Word assistance
 
 - [ ] Generate example sentences for a saved word.
 - [ ] Explain word meanings at an appropriate learner level.
@@ -190,7 +348,7 @@ Add AI as an extension of the existing vocabulary feature.
 - [ ] Validate that requests refer to words the current user may access.
 - [ ] Store generated results only when persistence provides a clear benefit.
 
-### 3.3 Ask questions about a word
+### 6.3 Ask questions about a word
 
 - [ ] Add a question-and-answer endpoint scoped to a word.
 - [ ] Supply relevant word information as context to the AI.
@@ -198,21 +356,17 @@ Add AI as an extension of the existing vocabulary feature.
 - [ ] Add tests for provider errors and invalid requests.
 - [ ] Record basic AI request status, latency, and usage information.
 
-### Engineering concepts
+**Engineering concepts:** External API integration, provider boundaries, timeouts, failure handling, structured outputs, mocking, observability, responsible usage limits, and the choice between request-response and asynchronous processing.
 
-External API integration, provider boundaries, timeouts, failure handling, structured
-outputs, mocking, observability, and responsible usage limits.
-
-**Exit criteria:** A learner can request useful AI assistance for a word without
-disrupting the normal vocabulary features when the AI provider is unavailable.
+**Exit criteria:** A learner can request useful AI assistance for a word without disrupting normal vocabulary features when the AI provider is unavailable.
 
 ---
 
-## Phase 4 — Text-based AI tutor
+## Phase 7: Text-based AI tutor
 
 Expand from single-word questions into persistent learning conversations.
 
-### 4.1 Conversation persistence
+### 7.1 Conversation persistence
 
 - [ ] Create `Conversation` and `Message` models.
 - [ ] Define relationships between users, conversations, and messages.
@@ -222,7 +376,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Ensure users can access only their own conversations.
 - [ ] Add tests for ownership, ordering, and persistence.
 
-### 4.2 Text tutor
+### 7.2 Text tutor
 
 - [ ] Add an endpoint to send a message to a conversation.
 - [ ] Persist user messages and assistant responses.
@@ -230,11 +384,10 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Support grammar explanations and corrections.
 - [ ] Add writing-practice mode.
 - [ ] Add guided English conversation mode.
-- [ ] Support feedback settings, such as immediate correction versus feedback after
-      a response.
+- [ ] Support feedback settings, such as immediate correction versus feedback after a response.
 - [ ] Pass relevant learner and conversation context to the AI.
 
-### 4.3 Longer conversations and streaming
+### 7.3 Longer conversations and streaming
 
 - [ ] Control how much conversation history is sent to the model.
 - [ ] Learn when to summarize older conversation messages.
@@ -243,18 +396,15 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Test streaming behavior and provider failures.
 - [ ] Introduce prompt and response evaluations to detect regressions.
 
-**Exit criteria:** Learners can hold persistent conversations with the tutor, receive
-useful writing and grammar feedback, and use streaming without compromising message
-history.
+**Exit criteria:** Learners can hold persistent conversations with the tutor, receive useful writing and grammar feedback, and use streaming without compromising message history.
 
 ---
 
-## Phase 5 — Speech and pronunciation
+## Phase 8: Speech and pronunciation
 
-Implement this in separate, testable steps. Speech recognition, speech generation,
-pronunciation assessment, and real-time conversation are different capabilities.
+Implement this in separate, testable steps. Speech recognition, speech generation, pronunciation assessment, and real-time conversation are different capabilities.
 
-### 5.1 Speech recognition
+### 8.1 Speech recognition
 
 - [ ] Accept short audio recordings.
 - [ ] Validate file types, duration, and size.
@@ -263,7 +413,7 @@ pronunciation assessment, and real-time conversation are different capabilities.
 - [ ] Handle unsupported audio and provider errors.
 - [ ] Define whether audio is retained and when it is deleted.
 
-### 5.2 Spoken learning practice
+### 8.2 Spoken learning practice
 
 - [ ] Feed transcripts into existing grammar-feedback logic.
 - [ ] Compare a transcript against a target sentence where applicable.
@@ -271,23 +421,20 @@ pronunciation assessment, and real-time conversation are different capabilities.
 - [ ] Keep speech provider integration separate from tutoring logic.
 - [ ] Test audio-processing failures and transcription edge cases.
 
-### 5.3 Pronunciation feedback
+### 8.3 Pronunciation feedback
 
 - [ ] Integrate a provider that explicitly supports pronunciation assessment.
 - [ ] Return pronunciation results separately from grammar feedback.
 - [ ] Explain uncertainty instead of presenting inaccurate scores as facts.
 - [ ] Evaluate results against a set of representative test recordings.
 
-### 5.4 Longer-running audio processing — Optional, advanced
+### 8.4 Longer-running audio processing — Optional, advanced
 
-- [ ] Introduce a background job queue when audio processing is too long for a
-      normal request.
-- [ ] Run jobs in separate worker processes.
-- [ ] Track job states: pending, running, succeeded, and failed.
-- [ ] Add safe retry behavior and prevent duplicate processing.
+- [ ] Use the Phase 5 job/worker architecture if audio processing is too long or failure-prone for a normal request.
+- [ ] Track job states, retries, safe duplicate handling, and recovery.
 - [ ] Store larger audio objects in object storage when needed.
 
-### 5.5 Real-time voice tutor — Optional, advanced
+### 8.5 Real-time voice tutor — Optional, advanced
 
 - [ ] Design a voice-session lifecycle.
 - [ ] Learn WebSockets or an appropriate real-time streaming transport.
@@ -295,23 +442,22 @@ pronunciation assessment, and real-time conversation are different capabilities.
 - [ ] Handle interruptions, disconnects, and expired sessions.
 - [ ] Measure response latency and reliability.
 
-**Exit criteria:** Learners can practise speaking, receive transcripts and feedback,
-hear generated speech, and (if 5.5 is pursued) hold voice conversations.
+**Exit criteria:** Learners can practise speaking, receive transcripts and feedback, hear generated speech, and (if 8.5 is pursued) hold voice conversations.
 
 ---
 
-## Phase 6 — Review sessions and assessments
+## Phase 9: Review sessions and assessments
 
-Extend the existing learning records instead of building a disconnected exam system.
+Extend the existing learning records instead of building a disconnected exam system. Use review-history data from Phase 3.
 
-### 6.1 Review dashboard
+### 9.1 Review dashboard
 
 - [ ] Show vocabulary due for review.
-- [ ] Show review history and accuracy.
+- [ ] Show review history and accuracy (using `WordReview` table from Phase 3).
 - [ ] Identify words that are repeatedly answered incorrectly.
 - [ ] Recommend what to review next.
 
-### 6.2 Quiz sessions
+### 9.2 Quiz sessions
 
 - [ ] Define reusable exercise types and grading rules.
 - [ ] Implement vocabulary recall and multiple-choice questions.
@@ -320,49 +466,73 @@ Extend the existing learning records instead of building a disconnected exam sys
 - [ ] Show results and explanations after completion.
 - [ ] Add tests for scoring and incomplete attempts.
 
-### 6.3 Broader assessments — Optional, advanced
+### 9.3 Broader assessments — Optional, advanced
 
 - [ ] Add fill-in-the-blank and sentence-construction exercises.
 - [ ] Add grammar-focused question sets.
 - [ ] Add timed exams and randomized question selection.
 - [ ] Add writing assessment with a defined rubric.
-- [ ] Integrate speaking assessment with the Phase 5 speech features.
+- [ ] Integrate speaking assessment with the Phase 8 speech features.
 - [ ] Store assessment results so learner progress can be compared over time.
 
-**Exit criteria:** The app can measure vocabulary and grammar performance, track
-completed assessments, and direct learners toward areas that need improvement.
+**Exit criteria:** The app can measure vocabulary and grammar performance, track completed assessments, and direct learners toward areas that need improvement.
 
 ---
 
-## Cross-cutting engineering topics
+## Phase 10: Final deployment and release operations
 
-These concepts are introduced when the corresponding feature gives you a real reason
-to learn them.
+Operational concepts should already have been explored locally in Phase 3. This phase applies and verifies them in the actual deployment environment. Deployment is deliberately late in the learning sequence, but not the first time backups, observability, or recovery are practised.
 
-- **Database performance:** query plans, indexing, connection pooling, pagination,
-  and transaction boundaries.
-- **Security:** authentication, authorization, rate limiting, input validation,
-  secret management, and data retention.
-- **Testing:** unit tests, API integration tests, database integration tests, and
-  provider mocks.
-- **Background processing:** queues, workers, retry strategies, and idempotency.
-- **Caching:** cache invalidation, expiration, and deciding what is worth caching.
-- **Redis:** when rate limiting or caching outgrows a single process.
-- **Observability:** structured logs, request tracing, metrics, and error monitoring.
-- **Deployment:** Docker, reverse proxies, HTTPS, CI/CD, health checks, and backups.
-- **AI engineering:** provider failures, latency, structured outputs, context
-  management, evaluation, and usage tracking.
-- **Maintainability:** migrations, typed interfaces, code organization,
-  documentation, and meaningful commits.
+### 10.1 Choose and document the target
+
+- [ ] Compare appropriate server/hosting options and identify cost, access, persistence, network, and operational constraints.
+- [ ] Define required services, ports, DNS/TLS, secrets, persistent storage, and resource limits.
+- [ ] Document the intended architecture and recovery expectations.
+
+### 10.2 Release pipeline and deployment
+
+- [ ] Extend CI with the appropriate production-image build and checks.
+- [ ] Decide whether deployment should be automatic or require an explicit release action.
+- [ ] Deploy the API, frontend, PostgreSQL, reverse proxy, and required worker/queue components using the selected topology.
+- [ ] Configure production secrets outside images and source control.
+- [ ] Apply migrations safely and document rollback/recovery limitations.
+- [ ] Configure health checks, restart behavior, TLS, trusted proxy headers, and request-size/rate limits for the actual topology.
+- [ ] Mark the existing Phase 2.2 deployment checkbox complete only after the real deployment has been tested.
+
+### 10.3 Verify operation and recovery
+
+- [ ] Verify that logs, request IDs, error monitoring, and relevant metrics work in the deployed environment.
+- [ ] Verify backups are being created and are recoverable from the actual backup location.
+- [ ] Perform a documented restore/recovery exercise appropriate to the deployment target.
+- [ ] Verify behavior during application restart, database unavailability, worker failure, and external-provider failure where applicable.
+- [ ] Document known limitations, operational procedures, and steps to take when the service is unhealthy.
+- [ ] Verify that secrets, personal data, tokens, and sensitive AI inputs are not unnecessarily exposed in logs or monitoring.
+
+**Exit criteria:** The deployed system can be set up/released repeatably, monitored, and recovered using documented procedures. This phase applies skills learned earlier rather than introducing all operational practices for the first time.
+
+---
+## Cross-cutting engineering discovery checklist
+
+Revisit these concepts as relevant to each phase. This list is a discovery map, not a requirement to implement every technology.
+
+- **Architecture:** layered architecture, modular monoliths, domain boundaries, dependency direction, interfaces, coupling, cohesion, and service extraction.
+- **API design:** validation, error contracts, pagination, idempotency, versioning, compatibility, and documentation.
+- **Authentication and authorization:** token/session lifecycles, refresh and revocation, roles/permissions, password reset, secret management, and browser security.
+- **Data and transactions:** migrations, constraints, isolation levels, atomic updates, concurrency, indexing, query plans, connection pools, and recovery.
+- **Distributed systems:** process-local versus shared state, queues, brokers, workers, delivery semantics, retries, idempotency, backpressure, and partial failures.
+- **Performance:** measurement before optimization, caching, limits, load testing, and database/application bottlenecks.
+- **Reliability and operations:** logs, metrics, traces, error monitoring, health checks, timeouts, graceful shutdown, backups, restore tests, and incident recovery.
+- **Testing:** unit/integration/contract tests, test isolation, production-database testing, failure injection, concurrency tests, and end-to-end UI tests.
+- **Infrastructure and delivery:** Docker, Compose, reverse proxies, HTTPS, trusted headers, CI/CD, migrations in releases, configuration, and rollback plans.
+- **AI and external integrations:** provider boundaries, timeout/cost controls, structured outputs, privacy, evaluations, and failure isolation.
 
 ## Working rules
 
-- Do not start a phase merely because its predecessor has a heading marked complete;
-  verify the actual exit criteria.
+- Do not start a phase merely because its predecessor has a heading marked complete; verify the relevant exit criteria.
 - Within a phase, implement one small slice at a time.
-- A phase may contain optional or deferred features. Implement the ones that support
-  the current learning goal first.
-- Do not introduce a queue, cache, microservice, or abstraction without understanding
-  the problem it solves.
-- Revisit this roadmap when a design decision materially changes, and commit roadmap
-  changes with the related implementation.
+- For a feature or design decision, first discover meaningful approaches, compare trade-offs, and explain unfamiliar concepts that are relevant to the decision.
+- Do not turn every discovery into implementation. Decide whether to implement it, test it as an educational experiment, or defer it.
+- Preserve completed historical checkboxes. Track improvements in new upgrade checkpoints rather than rewriting completed work to imply it was always more mature than it was.
+- Do not remove an existing planned section or feature without explaining the reason and getting my approval.
+- Do not introduce a queue, cache, microservice, or abstraction without understanding the problem it solves and the alternatives.
+- Revisit the roadmap when a design decision materially changes, and commit roadmap changes with the related implementation.
