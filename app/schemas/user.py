@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 def validate_iranian_phone(v: str | None) -> str | None:
@@ -14,7 +14,7 @@ def validate_iranian_phone(v: str | None) -> str | None:
 class UserCreate(BaseModel):
     username: str
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8, max_length=128)
     phone: str | None = None
 
     _validate_phone = field_validator("phone")(validate_iranian_phone)
@@ -23,7 +23,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     username: str | None = None
     phone: str | None = None
-    password: str | None = None
+    password: str | None = Field(None, min_length=8, max_length=128)
 
     _validate_phone = field_validator("phone")(validate_iranian_phone)
 
