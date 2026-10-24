@@ -153,17 +153,17 @@ Harden the working vocabulary application before introducing external AI service
 - [x] Extend CI to test against PostgreSQL.
 - [ ] Add structured logging metadata contract (severity, service, environment, request_id, trace/span id, event/identity fields, and entity fields).
 - [ ] Add HTTP request/sec, error rate, and latency metrics, with a documented way to view them.
-- [ ] Add a health/readiness check set that bypasses rate limiting.
-- [ ] Document trusted reverse-proxy/client-IP extraction policy for rate limiting and logs.
+- [x] Add a health/readiness check set that bypasses rate limiting.
+- [x] Document trusted reverse-proxy/client-IP extraction policy for rate limiting and logs.
 - [ ] Validate connection pool behavior and database failover/readiness behavior under load.
 
 ### 2.4 Security review
 
 - [ ] Review authorization for every user-owned resource.
 - [ ] Check password handling, token expiry, and secret management.
-- [ ] Validate user input and request sizes.
+- [x] Validate user input and request sizes.
 - [ ] Verify that logs do not contain passwords, tokens, or other secrets.
-- [ ] Document and verify the trusted reverse proxy/client-IP extraction policy used for rate limiting and logging.
+- [x] Document and verify the trusted reverse proxy/client-IP extraction policy used for rate limiting and logging.
 - [ ] Verify that secrets, tokens, and personal data are not exposed in logs, error responses, or monitoring.
 
 **Exit criteria:** The core application is repeatable to set up and tested against its intended database engines. Further hardening and operations learning are explicit tasks below; do not interpret the existing completed checkboxes as proof of production readiness.
