@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./app.db"
     secret_key: str
     access_token_expire_minutes: int = 30
+    health_check_secret: str
 
     # DB configs
     db_pool_size: int = 5
