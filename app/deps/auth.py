@@ -40,6 +40,6 @@ async def get_admin_user(
         raise InvalidCredentialsError('validating credentials failed')
 
     if user.role != "admin":
-        raise NotAuthorizedError('use is not authorized for this endpoint')
+        raise NotAuthorizedError('not authorized')
 
     return user
