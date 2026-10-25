@@ -89,3 +89,12 @@ async def test_update_own_username_again_is_not_a_conflict(client, auth_headers)
 
     assert resp.status_code == 200
     assert resp.json()["username"] == VALID_PAYLOAD["username"]
+
+
+async def test_update_password_short_rejected(client, auth_headers):
+    resp = await client.patch(
+        "/users/me",
+        json={"password": "short"},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 422

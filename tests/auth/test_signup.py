@@ -103,3 +103,9 @@ async def test_password_is_hashed_in_db(client):
     assert user is not None
     assert user.password_hash != "secret123"
     assert "secret123" not in user.password_hash
+
+
+async def test_signup_short_password_rejected(client):
+    payload = {**VALID_PAYLOAD, "password": "short"}
+    resp = await client.post("/auth/signup", json=payload)
+    assert resp.status_code == 422
