@@ -44,21 +44,21 @@ async def client():
 
 @pytest.fixture
 async def token(client):
-    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
     return resp.json()["access_token"]
 
 
 @pytest.fixture
 async def auth_headers(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
+    await client.post("/auth/signup", json=USER_PAYLOAD)
     resp = await client.post(
         "/auth/login",
-        json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
+        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
     )
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
-VALID_PAYLOAD = {
+USER_PAYLOAD = {
     "username": "ali",
     "email": "ali@example.com",
     "password": "secret123",
@@ -71,7 +71,7 @@ WORD_PAYLOAD = {
     "example_sentence": "hello world",
 }
 
-SECOND_PAYLOAD = {
+USER_PAYLOAD_2 = {
     "username": "reza",
     "email": "reza@example.com",
     "password": "secret456",
@@ -81,5 +81,5 @@ SECOND_PAYLOAD = {
 
 @pytest.fixture
 async def second_auth_headers(client):
-    resp = await client.post("/auth/signup", json=SECOND_PAYLOAD)
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD_2)
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}

@@ -1,4 +1,4 @@
-from tests.conftest import VALID_PAYLOAD
+from tests.conftest import USER_PAYLOAD
 
 
 async def test_delete_account(client, auth_headers):
@@ -20,7 +20,7 @@ async def test_login_after_delete_returns_401(client, auth_headers):
 
     resp = await client.post(
         "/auth/login",
-        json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
+        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
     )
 
     assert resp.status_code == 401
@@ -43,6 +43,6 @@ async def test_delete_twice_returns_401(client, auth_headers):
 async def test_signup_again_after_delete(client, auth_headers):
     await client.delete("/users/me", headers=auth_headers)
 
-    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
 
     assert resp.status_code == 200

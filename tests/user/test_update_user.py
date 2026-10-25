@@ -1,4 +1,4 @@
-from tests.conftest import VALID_PAYLOAD
+from tests.conftest import USER_PAYLOAD
 
 SECOND_USER_PAYLOAD = {
     "username": "reza",
@@ -34,14 +34,14 @@ async def test_update_password_then_login_with_new_one(client, auth_headers):
 
     new_login = await client.post(
         "/auth/login",
-        json={"email": VALID_PAYLOAD["email"], "password": "newpass456"},
+        json={"email": USER_PAYLOAD["email"], "password": "newpass456"},
     )
     assert new_login.status_code == 200
     assert new_login.json()["access_token"]
 
     old_login = await client.post(
         "/auth/login",
-        json={"email": VALID_PAYLOAD["email"], "password": VALID_PAYLOAD["password"]},
+        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
     )
     assert old_login.status_code == 401
 
@@ -52,8 +52,8 @@ async def test_update_with_empty_body_changes_nothing(client, auth_headers):
 
     me = await client.get("/users/me", headers=auth_headers)
     data = me.json()
-    assert data["username"] == VALID_PAYLOAD["username"]
-    assert data["phone"] == VALID_PAYLOAD["phone"]
+    assert data["username"] == USER_PAYLOAD["username"]
+    assert data["phone"] == USER_PAYLOAD["phone"]
 
 
 async def test_update_without_token(client):
@@ -85,10 +85,10 @@ async def test_update_to_duplicate_phone(client, auth_headers):
 
 
 async def test_update_own_username_again_is_not_a_conflict(client, auth_headers):
-    resp = await client.patch("/users/me", json={"username": VALID_PAYLOAD["username"]}, headers=auth_headers)
+    resp = await client.patch("/users/me", json={"username": USER_PAYLOAD["username"]}, headers=auth_headers)
 
     assert resp.status_code == 200
-    assert resp.json()["username"] == VALID_PAYLOAD["username"]
+    assert resp.json()["username"] == USER_PAYLOAD["username"]
 
 
 async def test_update_password_short_rejected(client, auth_headers):

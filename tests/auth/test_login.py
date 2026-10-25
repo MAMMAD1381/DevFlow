@@ -1,12 +1,12 @@
 import pytest
 
-from tests.conftest import VALID_PAYLOAD
+from tests.conftest import USER_PAYLOAD
 
 
 @pytest.fixture
 async def registered_user(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
-    return VALID_PAYLOAD
+    await client.post("/auth/signup", json=USER_PAYLOAD)
+    return USER_PAYLOAD
 
 async def test_login_success(client, registered_user):
     resp = await client.post("/auth/login", json=registered_user)
@@ -14,10 +14,10 @@ async def test_login_success(client, registered_user):
     assert resp.status_code == 200
     data = resp.json()['user']
     assert "id" in data
-    assert data['username'] == VALID_PAYLOAD['username']
-    assert data['email'] == VALID_PAYLOAD['email']
+    assert data['username'] == USER_PAYLOAD['username']
+    assert data['email'] == USER_PAYLOAD['email']
     assert "created_at" in data
-    assert data["phone"]  == VALID_PAYLOAD["phone"]
+    assert data["phone"]  == USER_PAYLOAD["phone"]
     assert data["role"] == "user"
     assert "password" not in data
     assert "password_hash" not in data

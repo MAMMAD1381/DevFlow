@@ -1,9 +1,9 @@
 from app.crud.user import get_user_by_email
-from tests.conftest import VALID_PAYLOAD, TestSession
+from tests.conftest import USER_PAYLOAD, TestSession
 
 
 async def test_valid_signup(client):
-    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
 
     assert resp.status_code == 200
     data = resp.json()["user"]
@@ -16,7 +16,7 @@ async def test_valid_signup(client):
 
 
 async def test_signup_without_phone(client):
-    payload = {**VALID_PAYLOAD, "phone": None}
+    payload = {**USER_PAYLOAD, "phone": None}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -25,7 +25,7 @@ async def test_signup_without_phone(client):
 
 
 async def test_signup_omitting_phone_field(client):
-    payload = {k: v for k, v in VALID_PAYLOAD.items() if k != "phone"}
+    payload = {k: v for k, v in USER_PAYLOAD.items() if k != "phone"}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -34,7 +34,7 @@ async def test_signup_omitting_phone_field(client):
 
 
 async def test_signup_with_bad_phone(client):
-    payload = {**VALID_PAYLOAD, "phone": "123"}
+    payload = {**USER_PAYLOAD, "phone": "123"}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -42,8 +42,8 @@ async def test_signup_with_bad_phone(client):
 
 
 async def test_duplicate_email(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
-    second = {**VALID_PAYLOAD, "username": "reza"}
+    await client.post("/auth/signup", json=USER_PAYLOAD)
+    second = {**USER_PAYLOAD, "username": "reza"}
 
     resp = await client.post("/auth/signup", json=second)
 
@@ -51,8 +51,8 @@ async def test_duplicate_email(client):
 
 
 async def test_duplicate_username(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
-    second = {**VALID_PAYLOAD, "email": "reza@example.com"}
+    await client.post("/auth/signup", json=USER_PAYLOAD)
+    second = {**USER_PAYLOAD, "email": "reza@example.com"}
 
     resp = await client.post("/auth/signup", json=second)
 
@@ -60,8 +60,8 @@ async def test_duplicate_username(client):
 
 
 async def test_duplicate_phone(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
-    second = {**VALID_PAYLOAD, "email": "reza@example.com", "username": "reza"}
+    await client.post("/auth/signup", json=USER_PAYLOAD)
+    second = {**USER_PAYLOAD, "email": "reza@example.com", "username": "reza"}
 
     resp = await client.post("/auth/signup", json=second)
 
@@ -69,7 +69,7 @@ async def test_duplicate_phone(client):
 
 
 async def test_role_cannot_be_injected(client):
-    payload = {**VALID_PAYLOAD, "role": "admin"}
+    payload = {**USER_PAYLOAD, "role": "admin"}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -78,7 +78,7 @@ async def test_role_cannot_be_injected(client):
 
 
 async def test_invalid_email(client):
-    payload = {**VALID_PAYLOAD, "email": "not-an-email"}
+    payload = {**USER_PAYLOAD, "email": "not-an-email"}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -86,7 +86,7 @@ async def test_invalid_email(client):
 
 
 async def test_missing_username(client):
-    payload = {k: v for k, v in VALID_PAYLOAD.items() if k != "username"}
+    payload = {k: v for k, v in USER_PAYLOAD.items() if k != "username"}
 
     resp = await client.post("/auth/signup", json=payload)
 
@@ -94,11 +94,11 @@ async def test_missing_username(client):
 
 
 async def test_password_is_hashed_in_db(client):
-    await client.post("/auth/signup", json=VALID_PAYLOAD)
+    await client.post("/auth/signup", json=USER_PAYLOAD)
 
     async with TestSession() as session:
 
-        user = await get_user_by_email(session, email=VALID_PAYLOAD["email"])
+        user = await get_user_by_email(session, email=USER_PAYLOAD["email"])
 
     assert user is not None
     assert user.password_hash != "secret123"
@@ -106,6 +106,6 @@ async def test_password_is_hashed_in_db(client):
 
 
 async def test_signup_short_password_rejected(client):
-    payload = {**VALID_PAYLOAD, "password": "short"}
+    payload = {**USER_PAYLOAD, "password": "short"}
     resp = await client.post("/auth/signup", json=payload)
     assert resp.status_code == 422

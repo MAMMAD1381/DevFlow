@@ -1,11 +1,11 @@
 from datetime import timedelta
 
 from app.security.jwt import create_access_token
-from tests.conftest import VALID_PAYLOAD, TestSession
+from tests.conftest import USER_PAYLOAD, TestSession
 
 
 async def test_signup_returns_token(client):
-    resp = await client.post("/auth/signup", json=VALID_PAYLOAD)
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
 
     assert resp.status_code == 200
     assert resp.json()["access_token"]  # non-empty string
@@ -15,7 +15,7 @@ async def test_me_with_valid_token(client, token):
     resp = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
 
     assert resp.status_code == 200
-    assert resp.json()["email"] == VALID_PAYLOAD["email"]
+    assert resp.json()["email"] == USER_PAYLOAD["email"]
     assert "password_hash" not in resp.json()
 
 
@@ -36,7 +36,7 @@ async def test_expired_token(client, token):
     from app.crud.user import get_user_by_email
 
     async with TestSession() as session:
-        user = await get_user_by_email(session, email=VALID_PAYLOAD["email"])
+        user = await get_user_by_email(session, email=USER_PAYLOAD["email"])
 
     expired = create_access_token(sub=user.id, expires_delta=timedelta(seconds=-1))
     resp = await client.get("/users/me", headers={"Authorization": f"Bearer {expired}"})
@@ -56,6 +56,6 @@ async def test_me_returns_full_profile(client, token):
 
     assert resp.status_code == 200
     data = resp.json()
-    assert data["username"] == VALID_PAYLOAD["username"]
-    assert data["phone"] == VALID_PAYLOAD["phone"]
+    assert data["username"] == USER_PAYLOAD["username"]
+    assert data["phone"] == USER_PAYLOAD["phone"]
     assert data["role"] == "user"
