@@ -10,9 +10,12 @@ from app.config import settings
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
+    _instance: RateLimitMiddleware | None = None
+
     def __init__(self, app: Callable):
         super().__init__(app)
         self._clients: dict[str, list[float]] = defaultdict(list)
+        RateLimitMiddleware._instance = self 
 
     def _get_client_ip(self, request: Request) -> str:
         return request.client.host if request.client else "unknown"

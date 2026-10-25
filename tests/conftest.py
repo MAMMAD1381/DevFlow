@@ -20,19 +20,11 @@ if engine.dialect.name == "sqlite":
 
 TestSession = async_sessionmaker(bind=engine, expire_on_commit=False)
 
-def _find_rate_limit_middleware(app):
-    stack = app.middleware_stack
-    while hasattr(stack, "app"):
-        if isinstance(stack, RateLimitMiddleware):
-            return stack
-        stack = stack.app
-    return None
 
 @pytest.fixture(autouse=True)
 def clear_rate_limits():
-    mw = _find_rate_limit_middleware(app)
-    if mw is not None:
-        mw.clear()
+    if RateLimitMiddleware._instance is not None:
+        RateLimitMiddleware._instance.clear()
 
 @pytest.fixture
 async def client():
