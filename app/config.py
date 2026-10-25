@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     health_check_secret: str
     max_request_body_size: int = 1_048_576
+    admin_email: str
 
     # DB configs
     db_pool_size: int = 5

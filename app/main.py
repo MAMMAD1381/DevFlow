@@ -7,7 +7,7 @@ from app.middleware.body_size import LimitBodySizeMiddleware
 from app.middleware.proxy_headers import ProxyHeadersMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIdMiddleware
-from app.routes import auth, health, user, word
+from app.routes import admin, auth, health, user, word
 
 setup_logging()
 app = FastAPI(debug=settings.environment != "production")
@@ -22,3 +22,4 @@ app.include_router(user.router)
 app.include_router(auth.router)
 app.include_router(word.router)
 app.include_router(health.router)
+app.include_router(admin.router)
