@@ -176,16 +176,16 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.1 Establish an evidence-based baseline
 
-- [ ] Run the existing lint and test suites and record the results for SQLite and PostgreSQL.
-- [ ] Map routes → services → CRUD/database operations → models and identify unclear or duplicated responsibilities.
-- [ ] Check that every completed roadmap item has test evidence appropriate to its claim.
-- [ ] Review the middleware test fixture and replace fragile dependence on Starlette's internal middleware stack with a stable test seam.
-- [ ] Add missing tests for important negative paths, database failures, ownership boundaries, and state consistency.
-- [ ] Check which migration paths are actually exercised in CI, including creating a fresh database from migrations.
+- [x] Run the existing lint and test suites and record the results for SQLite and PostgreSQL.
+- [x] Map routes → services → CRUD/database operations → models and identify unclear or duplicated responsibilities.
+- [x] Check that every completed roadmap item has test evidence appropriate to its claim.
+- [x] Review the middleware test fixture and replace fragile dependence on Starlette's internal middleware stack with a stable test seam.
+- [x] Add missing tests for important negative paths, database failures, ownership boundaries, and state consistency.
+- [x] Check which migration paths are actually exercised in CI, including creating a fresh database from migrations.
 - [ ] Produce a short architecture diagram and a list of known limitations.
-- [ ] Remove unused `get_users()` CRUD function from `app/crud/user.py` or document its intended future use.
-- [ ]decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
-- [ ] Record the current CI test results and stable test-seam status for both SQLite and PostgreSQL.
+- [x] Remove unused `get_users()` CRUD function from `app/crud/user.py` or document its intended future use.
+- [x]decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
+- [x] Record the current CI test results and stable test-seam status for both SQLite and PostgreSQL.
 
 ### 3.2 Authorization and administrative roles
 
