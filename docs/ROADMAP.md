@@ -189,14 +189,14 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.2 Authorization and administrative roles
 
-- [ ] Verify whether the existing `role` field is used in authorization decisions or is currently only stored as data.
-- [ ] Define the initial role model and the exact actions regular users and administrators may perform.
-- [ ] Add an Alembic migration and model changes if the role model needs adjustment.
-- [ ] Implement a minimal admin-only operation that demonstrates role-based authorization (for example, listing safe user summary fields without exposing password hashes).
-- [ ] Define a safe way to bootstrap an administrator; public signup must never let a caller assign their own privileged role.
-- [ ] Add an admin route (e.g., `GET /admin/users` or similar) to justify the admin role's existence.
-- [ ] Add tests for unauthenticated access, ordinary users attempting admin actions, administrators accessing permitted actions, and attempts to escalate privileges.
-- [ ] Review authorization for every route involving user-owned resources, including nested resources.
+- [x] Verify whether the existing `role` field is used in authorization decisions or is currently only stored as data.
+- [x] Define the initial role model and the exact actions regular users and administrators may perform.
+- [x] Add an Alembic migration and model changes if the role model needs adjustment.
+- [x] Implement a minimal admin-only operation that demonstrates role-based authorization (for example, listing safe user summary fields without exposing password hashes).
+- [x] Define a safe way to bootstrap an administrator; public signup must never let a caller assign their own privileged role.
+- [x] Add an admin route (e.g., `GET /admin/users` or similar) to justify the admin role's existence.
+- [x] Add tests for unauthenticated access, ordinary users attempting admin actions, administrators accessing permitted actions, and attempts to escalate privileges.
+- [x] Review authorization for every route involving user-owned resources, including nested resources.
 
 ### 3.3 Authentication and token lifecycle upgrade
 
