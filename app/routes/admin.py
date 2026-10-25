@@ -19,4 +19,4 @@ async def get_users(
     offset: Annotated[int, Query(ge=0), "offset"] = 0,
     limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
-    return await admin_service.get_users(db, offset, limit)
+    return await admin_service.get_users(db, admin_user, offset, limit)
