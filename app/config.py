@@ -10,7 +10,8 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "development" 
     database_url: str = "sqlite+aiosqlite:///./app.db"
     secret_key: str
-    access_token_expire_minutes: int = 30
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 7
     health_check_secret: str
     max_request_body_size: int = 1_048_576
     admin_email: str

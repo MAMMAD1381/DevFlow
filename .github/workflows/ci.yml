@@ -70,7 +70,8 @@ jobs:
         run: |
           cat > .env <<EOF
           ENVIRONMENT=development
-          ACCESS_TOKEN_EXPIRE_MINUTES=30
+          ACCESS_TOKEN_EXPIRE_MINUTES=15
+          REFRESH_TOKEN_EXPIRE_DAYS=7
           DATABASE_URL=sqlite+aiosqlite:///./app.db
           SECRET_KEY=ci-only-not-a-real-secret-0123456789abcdef
           HEALTH_CHECK_SECRET=ci-health-check-secret-0123456789abcdef
