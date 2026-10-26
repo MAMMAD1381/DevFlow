@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.schemas.token_schema import TokenResponse
+from app.schemas.token_schema import RefreshRequest, TokenResponse
 from app.schemas.user import UserCreate, UserLogin
-from app.service import user
+from app.service import auth, user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -25,3 +25,19 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await user.login(db, user_credentials)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh(
+    refresh_request: RefreshRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await auth.refresh_tokens(db, refresh_request.refresh_token)
+
+
+@router.post("/logout", status_code=204)
+async def logout(
+    refresh_request: RefreshRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    await auth.logout(db, refresh_request.refresh_token)
