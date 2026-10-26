@@ -200,13 +200,13 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.3 Authentication and token lifecycle upgrade
 
-- [ ] Compare authentication/session approaches: short-lived stateless access tokens, refresh tokens with rotation, database-backed sessions, access-token revocation lists, and external identity providers.
-- [ ] Document token expiry, logout semantics, password-change behavior, token compromise response, and relevant threat assumptions.
-- [ ] Implement short-lived access tokens with refresh token rotation.
-- [ ] Add refresh token storage, rotation, expiry, revocation, and reuse detection.
-- [ ] Add a `POST /auth/logout` endpoint that revokes the refresh token.
-- [ ] Add tests for token refresh, logout, expired refresh token, reused refresh token, and revoked token.
-- [ ] Ensure password change invalidates existing refresh tokens where appropriate.
+- [x] Compare authentication/session approaches: short-lived stateless access tokens, refresh tokens with rotation, database-backed sessions, access-token revocation lists, and external identity providers.
+- [x] Document token expiry, logout semantics, password-change behavior, token compromise response, and relevant threat assumptions.
+- [x] Implement short-lived access tokens with refresh token rotation.
+- [x] Add refresh token storage, rotation, expiry, revocation, and reuse detection.
+- [x] Add a `POST /auth/logout` endpoint that revokes the refresh token.
+- [x] Add tests for token refresh, logout, expired refresh token, reused refresh token, and revoked token.
+- [x] Ensure password change invalidates existing refresh tokens where appropriate.
 
 ### 3.4 Review history table (data integrity for Phase 9)
 
