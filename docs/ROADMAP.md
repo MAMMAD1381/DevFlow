@@ -210,11 +210,11 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.4 Review history table (data integrity for Phase 9)
 
-- [ ] Design a `WordReview` table: `word_id`, `user_id`, `rating`, `interval_before`, `interval_after`, `reviewed_at`.
-- [ ] Add Alembic migration to create the `WordReview` table.
-- [ ] Modify review flow to insert a `WordReview` row on each review while keeping `interval_days` and `next_review_at` as a materialized snapshot.
-- [ ] Add tests for review history creation and retrieval.
-- [ ] Document that this table is required for Phase 9 review dashboard and accuracy statistics.
+- [x] Design a `WordReview` table: `word_id`, `user_id`, `rating`, `interval_before`, `interval_after`, `reviewed_at`.
+- [x] Add Alembic migration to create the `WordReview` table.
+- [x] Modify review flow to insert a `WordReview` row on each review while keeping `interval_days` and `next_review_at` as a materialized snapshot.
+- [x] Add tests for review history creation and retrieval.
+- [x] Document that this table is required for Phase 9 review dashboard and accuracy statistics.
 
 ### 3.5 API usability and security hardening
 

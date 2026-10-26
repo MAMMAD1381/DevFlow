@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.review_word import WordReview as WordReview_model
 from app.models.word import Word as Word_model
 from app.schemas import word as word_schema
 
@@ -127,3 +128,38 @@ async def get_due_words(
 
     result = await db.execute(statement)
     return list(result.scalars().all())
+async def get_reviews_for_word(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    word_id: int,
+) -> list[WordReview_model]:
+    statement = (
+        select(WordReview_model)
+        .where(WordReview_model.user_id == user_id, WordReview_model.word_id == word_id)
+        .order_by(WordReview_model.reviewed_at.desc())
+    )
+    result = await db.execute(statement)
+    return list(result.scalars().all())
+
+
+async def create_review(
+    db: AsyncSession,
+    *,
+    word_id: int,
+    user_id: int,
+    rating: str,
+    interval_before: int,
+    interval_after: int,
+) -> WordReview_model:
+    review = WordReview_model(
+        word_id=word_id,
+        user_id=user_id,
+        rating=rating,
+        interval_before=interval_before,
+        interval_after=interval_after,
+    )
+    db.add(review)
+    await db.commit()
+    await db.refresh(review)
+    return review

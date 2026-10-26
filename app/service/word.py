@@ -63,7 +63,17 @@ async def review_word(
     new_interval = next_interval(word.interval_days, rating)
     next_review = datetime.now(UTC) + timedelta(days=new_interval)
 
+    interval_before = word.interval_days
+
     await word_crud.update_review_state(db, word, new_interval, next_review)
+    await word_crud.create_review(
+        db,
+        word_id=word.id,
+        user_id=current_user.id,
+        rating=rating,
+        interval_before=interval_before,
+        interval_after=new_interval,
+    )
     logger.info("word reviewed", extra={"user_id": current_user.id, "word_id": word_id, "rating": rating})
 
     return {
@@ -77,3 +87,11 @@ async def review_word(
 async def get_due_words(db: AsyncSession, current_user: User):
     now = datetime.now(UTC)
     return await word_crud.get_due_words(db, current_user.id, now)
+
+
+async def get_review_history(db: AsyncSession, current_user: User, word_id: int):
+    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    if word is None:
+        logger.warning("user tried to get review history for non-existent word", extra={"user_id": current_user.id, "word_id": word_id})
+        raise NotFoundError("Word with this id does not exist")
+    return await word_crud.get_reviews_for_word(db, user_id=current_user.id, word_id=word_id)

@@ -15,3 +15,12 @@ class ReviewResponse(BaseModel):
     rating: Rating
     new_interval_days: int
     next_review_at: datetime | None
+
+
+class ReviewHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    word_id: int
+    rating: Rating
+    interval_before: int
+    interval_after: int
+    reviewed_at: datetime
