@@ -65,7 +65,12 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> dict:
 
     now = datetime.now(UTC)
 
-    if stored.expires_at < now:
+    # SQLite strips timezone info on read; normalize to aware for comparison
+    stored_expires = stored.expires_at
+    if stored_expires.tzinfo is None:
+        stored_expires = stored_expires.replace(tzinfo=UTC)
+
+    if stored_expires < now:
         logger.warning("refresh token expired", extra={"user_id": stored.user_id})
         raise InvalidCredentialsError("refresh token expired")
 
