@@ -11,11 +11,11 @@ from app.middleware.request_id import RequestIdMiddleware
 from app.routes import admin, auth, health, user, word
 
 setup_logging()
-app = FastAPI(debug=settings.environment != "production")
+app = FastAPI(debug=settings.debug)
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)
-app.add_middleware(LimitBodySizeMiddleware, max_size=1_048_576)  # 1 MB
+app.add_middleware(LimitBodySizeMiddleware, max_size=settings.max_request_body_size)  # 1 MB
 app.add_middleware(
     CORSMiddleware, 
     allow_origins = list(settings.cors_origins.split(',')), 
