@@ -1,7 +1,11 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.database import engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
 from app.middleware.body_size import LimitBodySizeMiddleware
@@ -11,7 +15,31 @@ from app.middleware.request_id import RequestIdMiddleware
 from app.routes import admin, auth, health, user, word
 
 setup_logging()
-app = FastAPI(debug=settings.debug)
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info(
+        "application starting",
+        extra={
+            "environment": settings.environment,
+            "debug": settings.debug,
+            "database_url": settings.database_url,
+            "db_pool_size": settings.db_pool_size,
+            "db_max_overflow": settings.db_max_overflow,
+            "db_pool_timeout": settings.db_pool_timeout,
+            "db_pool_recycle": settings.db_pool_recycle,
+        },
+    )
+    log_pool_stats()
+    yield
+    await engine.dispose()
+    logger.info("application shutting down")
+
+
+app = FastAPI(debug=settings.debug, lifespan=lifespan)
 app.add_middleware(RequestIdMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)

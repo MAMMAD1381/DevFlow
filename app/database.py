@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -35,6 +37,24 @@ SessionLocal = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+def log_pool_stats() -> None:
+    """Log current connection pool statistics."""
+    try:
+        pool = engine.pool
+        logger.info(
+            "database pool stats: size=%d, checkedin=%d, checkedout=%d, overflow=%d",
+            pool.size(),
+            pool.checkedin(),
+            pool.checkedout(),
+            pool.overflow(),
+        )
+    except Exception:
+        logger.warning("could not retrieve database pool stats", exc_info=True)
 
 
 async def get_db():
