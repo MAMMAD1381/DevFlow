@@ -7,7 +7,7 @@ from app.database import get_db
 from app.deps.auth import get_current_user
 from app.models.user import User
 from app.schemas.review import ReviewCreate, ReviewHistoryResponse, ReviewResponse
-from app.schemas.word import WordCreate, WordResponse, WordUpdate
+from app.schemas.word import WordCreate, WordPaginatedResponse, WordResponse, WordUpdate
 from app.service import word as word_service
 
 router = APIRouter(prefix="/words", tags=["word"])
@@ -20,7 +20,7 @@ async def create_word(
 ):
     return await word_service.create_word(db, current_user, data)
 
-@router.get("", response_model=list[WordResponse])
+@router.get("", response_model=WordPaginatedResponse)
 async def get_words(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],

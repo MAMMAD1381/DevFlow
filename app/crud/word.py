@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.review_word import WordReview as WordReview_model
@@ -84,6 +84,28 @@ async def get_user_words(
     result = await db.execute(statement)
 
     return list(result.scalars().all())
+
+
+async def count_user_words(
+    db: AsyncSession,
+    user_id: int,
+    search: str | None = None,
+) -> int:
+    statement = select(func.count(Word_model.id)).where(
+        Word_model.user_id == user_id
+    )
+
+    if search:
+        search_pattern = f"%{search}%"
+        statement = statement.where(
+            or_(
+                Word_model.word.ilike(search_pattern),
+                Word_model.meaning.ilike(search_pattern),
+            )
+        )
+
+    result = await db.execute(statement)
+    return result.scalar_one()
 
 
 async def update_word(db: AsyncSession, word: Word_model, data: word_schema.WordUpdate) -> Word_model:

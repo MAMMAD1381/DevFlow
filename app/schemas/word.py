@@ -37,3 +37,11 @@ class WordUpdate(BaseModel):
     _strip = field_validator("word", "meaning", "example_sentence",
                              mode="before")(strip_ws)
     _no_explicit_null = field_validator("word", "meaning")(reject_none)
+
+class WordPaginatedResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    items: list[WordResponse]
+    total: int
+    offset: int
+    limit: int
+

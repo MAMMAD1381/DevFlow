@@ -25,7 +25,9 @@ async def create_word(db: AsyncSession, current_user: User, data: word_schema.Wo
 
 async def get_my_words(db: AsyncSession, query: str | None, offset: int, limit: int, current_user: User):
     search = (query or "").strip() or None
-    return await word_crud.get_user_words(db, current_user.id, search, offset, limit)
+    words = await word_crud.get_user_words(db, current_user.id, search, offset, limit)
+    total = await word_crud.count_user_words(db, current_user.id, search)
+    return {"items": words, "total": total, "offset": offset, "limit": limit}
 
 async def get_word(db: AsyncSession, current_user: User, word_id: int):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
