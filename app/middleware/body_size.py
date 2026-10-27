@@ -21,7 +21,7 @@ class LimitBodySizeMiddleware(BaseHTTPMiddleware):
                 )
             if size > self.max_size:
                 return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     content={"detail": "request body too large"},
                 )
         return await call_next(request)
