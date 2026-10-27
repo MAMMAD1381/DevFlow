@@ -218,11 +218,11 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.5 API usability and security hardening
 
-- [ ] Add pagination metadata (`total`, `offset`, `limit`) to `GET /words` response.
-- [ ] Add CORS middleware with explicitly configured allowed origins.
-- [ ] Add request body size limit to prevent payload-based DoS.
-- [ ] Make `debug` an explicit opt-in environment variable (not derived from `environment != "production"`).
-- [ ] Add tests for pagination metadata, CORS preflight, oversized request rejection, and debug mode behavior.
+- [x] Add pagination metadata (`total`, `offset`, `limit`) to `GET /words` response.
+- [x] Add CORS middleware with explicitly configured allowed origins.
+- [x] Add request body size limit to prevent payload-based DoS.
+- [x] Make `debug` an explicit opt-in environment variable (not derived from `environment != "production"`).
+- [x] Add tests for pagination metadata, CORS preflight, oversized request rejection, and debug mode behavior.
 
 ### 3.6 Error monitoring, backups, and operational procedures
 
