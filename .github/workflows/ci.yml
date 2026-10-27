@@ -22,6 +22,7 @@ jobs:
       SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
       HEALTH_CHECK_SECRET: ci-health-check-secret-0123456789abcdef
       ADMIN_EMAIL: user@example.com
+      CORS_ORIGINS: http://localhost:3000,something.something
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
@@ -52,6 +53,7 @@ jobs:
       # async app engine uses asyncpg driver to talk to PostgreSQL.
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
       ADMIN_EMAIL: user@example.com
+      CORS_ORIGINS: http://localhost:3000,something.something
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
@@ -76,6 +78,7 @@ jobs:
           SECRET_KEY=ci-only-not-a-real-secret-0123456789abcdef
           HEALTH_CHECK_SECRET=ci-health-check-secret-0123456789abcdef
           ADMIN_EMAIL=user@example.com
+          CORS_ORIGINS=http://localhost:3000,something.something
           EOF
 
       - name: Build and start stack
