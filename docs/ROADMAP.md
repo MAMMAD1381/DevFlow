@@ -234,6 +234,18 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [ ] Document known limitations, operational procedures, and steps to take when the service is unhealthy.
 - [ ] Verify that secrets, personal data, tokens, and sensitive AI inputs are not unnecessarily exposed in logs or monitoring.
 
+### 3.7 Advanced observability: metrics collection and visualization
+
+- [ ] Instrument app with `prometheus_client` (connection pool stats, request counts, error rates, request duration).
+- [ ] Expose `/metrics` endpoint in Prometheus text format.
+- [ ] Add Docker Compose service for Prometheus (local dev).
+- [ ] Add Docker Compose service for Grafana (local dev).
+- [ ] Configure Prometheus to scrape the `/metrics` endpoint.
+- [ ] Create Grafana dashboard for pool stats, request rate, error rate.
+- [ ] Document alerting thresholds (pool exhaustion, high error rate, slow requests).
+- [ ] Add tests for `/metrics` endpoint.
+
+
 **Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 9. Admin role and authorization are tested. Token lifecycle supports revocation.
 
 ---
