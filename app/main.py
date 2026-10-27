@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.exceptions.handlers import register_exception_handlers
@@ -15,6 +16,13 @@ app.add_middleware(RequestIdMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(LimitBodySizeMiddleware, max_size=1_048_576)  # 1 MB
+app.add_middleware(
+    CORSMiddleware, 
+    allow_origins = list(settings.cors_origins.split(',')), 
+    allow_credentials=True, 
+    allow_methods=["*"], 
+    allow_headers=["*"]
+)
 register_exception_handlers(app)
 
 

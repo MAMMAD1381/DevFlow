@@ -29,5 +29,6 @@ class Settings(BaseSettings):
     rate_limit_api_requests: int = 60      # per minute
     rate_limit_api_window: int = 60        # seconds
 
+    cors_origins: str
 
 settings = Settings()
