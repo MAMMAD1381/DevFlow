@@ -34,6 +34,11 @@ class Settings(BaseSettings):
 
     sentry_dsn: str | None = None
 
+    # Backup
+    backup_enabled: bool = False
+    backup_dir: str = "./backups"
+    backup_retention_count: int = 5
+
 settings = Settings()
 
 
