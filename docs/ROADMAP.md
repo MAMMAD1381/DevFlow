@@ -236,14 +236,14 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.7 Advanced observability: metrics collection and visualization
 
-- [ ] Instrument app with `prometheus_client` (connection pool stats, request counts, error rates, request duration).
-- [ ] Expose `/metrics` endpoint in Prometheus text format (explore more security options later).
-- [ ] Add Docker Compose service for Prometheus (local dev).
-- [ ] Add Docker Compose service for Grafana (local dev).
-- [ ] Configure Prometheus to scrape the `/metrics` endpoint.
-- [ ] Create Grafana dashboard for pool stats, request rate, error rate.
-- [ ] Document alerting thresholds (pool exhaustion, high error rate, slow requests).
-- [ ] Add tests for `/metrics` endpoint.
+- [x] Instrument app with `prometheus_client` (connection pool stats, request counts, error rates, request duration).
+- [x] Expose `/metrics` endpoint in Prometheus text format (explore more security options later).
+- [x] Add Docker Compose service for Prometheus (local dev).
+- [x] Add Docker Compose service for Grafana (local dev).
+- [x] Configure Prometheus to scrape the `/metrics` endpoint.
+- [x] Create Grafana dashboard for pool stats, request rate, error rate.
+- [ ] Document alerting thresholds (pool exhaustion, high error rate, slow requests). Deferred
+- [x] Add tests for `/metrics` endpoint.
 
 
 **Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 9. Admin role and authorization are tested. Token lifecycle supports revocation.
