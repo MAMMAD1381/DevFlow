@@ -30,6 +30,19 @@ async def lifespan(app: FastAPI):
         },
     )
     log_pool_stats()
+
+    if settings.sentry_dsn:
+        import sentry_sdk
+
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            traces_sample_rate=0.1,
+            environment=settings.environment,
+        )
+        logger.info("sentry error monitoring enabled")
+    else:
+        logger.info("sentry error monitoring disabled (SENTRY_DSN not set)")
+
     yield
     await engine.dispose()
     logger.info("application shutting down")

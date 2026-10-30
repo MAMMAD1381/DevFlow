@@ -32,4 +32,6 @@ class Settings(BaseSettings):
 
     cors_origins: str
 
+    sentry_dsn: str | None = None
+
 settings = Settings()
