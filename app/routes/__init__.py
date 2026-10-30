@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routes import admin, auth, health, user, word
+from app.routes import admin, auth, health, metrics, user, word
 
 
 def include_routers(app: FastAPI) -> None:
@@ -10,3 +10,4 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(word.router)
     app.include_router(health.router)
     app.include_router(admin.router)
+    app.include_router(metrics.router)

@@ -7,6 +7,7 @@ from app.config import sanitize_database_url, settings
 from app.database import engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
+from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
 from app.routes import include_routers
 
@@ -30,6 +31,10 @@ async def lifespan(app: FastAPI):
         },
     )
     log_pool_stats()
+    
+    pool = engine.pool
+    DB_POOL_CHECKEDOUT.set(pool.checkedout())
+    DB_POOL_SIZE.set(pool.size())
 
     if settings.sentry_dsn:
         import sentry_sdk

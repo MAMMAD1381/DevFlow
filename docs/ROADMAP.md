@@ -237,7 +237,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 ### 3.7 Advanced observability: metrics collection and visualization
 
 - [ ] Instrument app with `prometheus_client` (connection pool stats, request counts, error rates, request duration).
-- [ ] Expose `/metrics` endpoint in Prometheus text format.
+- [ ] Expose `/metrics` endpoint in Prometheus text format (explore more security options later).
 - [ ] Add Docker Compose service for Prometheus (local dev).
 - [ ] Add Docker Compose service for Grafana (local dev).
 - [ ] Configure Prometheus to scrape the `/metrics` endpoint.

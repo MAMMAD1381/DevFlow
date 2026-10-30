@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
     health_check_secret: str
+    metrics_secret: str | None = None
     max_request_body_size: int = 1_048_576
     admin_email: str
 
