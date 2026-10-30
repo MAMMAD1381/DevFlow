@@ -151,20 +151,20 @@ Harden the working vocabulary application before introducing external AI service
 - [x] Understand connection pooling and configure it appropriately.
 - [x] Add rate limiting to sensitive endpoints.
 - [x] Extend CI to test against PostgreSQL.
-- [ ] Add structured logging metadata contract (severity, service, environment, request_id, trace/span id, event/identity fields, and entity fields).
-- [ ] Add HTTP request/sec, error rate, and latency metrics, with a documented way to view them.
+- [ ] Add structured logging metadata contract (severity, service, environment, request_id, trace/span id, event/identity fields, and entity fields). DEFERRED
+- [ ] Add HTTP request/sec, error rate, and latency metrics, with a documented way to view them. DEFERRED
 - [x] Add a health/readiness check set that bypasses rate limiting.
 - [x] Document trusted reverse-proxy/client-IP extraction policy for rate limiting and logs.
-- [ ] Validate connection pool behavior and database failover/readiness behavior under load.
+- [ ] Validate connection pool behavior and database failover/readiness behavior under load. DEFERRED
 
 ### 2.4 Security review
 
-- [ ] Review authorization for every user-owned resource.
-- [ ] Check password handling, token expiry, and secret management.
+- [ ] Review authorization for every user-owned resource. DEFERRED
+- [ ] Check password handling, token expiry, and secret management. DEFERRED
 - [x] Validate user input and request sizes.
-- [ ] Verify that logs do not contain passwords, tokens, or other secrets.
+- [ ] Verify that logs do not contain passwords, tokens, or other secrets. DEFERRED
 - [x] Document and verify the trusted reverse proxy/client-IP extraction policy used for rate limiting and logging.
-- [ ] Verify that secrets, tokens, and personal data are not exposed in logs, error responses, or monitoring.
+- [ ] Verify that secrets, tokens, and personal data are not exposed in logs, error responses, or monitoring. DEFERRED
 
 **Exit criteria:** The core application is repeatable to set up and tested against its intended database engines. Further hardening and operations learning are explicit tasks below; do not interpret the existing completed checkboxes as proof of production readiness.
 
@@ -182,7 +182,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Review the middleware test fixture and replace fragile dependence on Starlette's internal middleware stack with a stable test seam.
 - [x] Add missing tests for important negative paths, database failures, ownership boundaries, and state consistency.
 - [x] Check which migration paths are actually exercised in CI, including creating a fresh database from migrations.
-- [ ] Produce a short architecture diagram and a list of known limitations.
+- [ ] Produce a short architecture diagram and a list of known limitations. DEFERRED
 - [x] Remove unused `get_users()` CRUD function from `app/crud/user.py` or document its intended future use.
 - [x]decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
 - [x] Record the current CI test results and stable test-seam status for both SQLite and PostgreSQL.
@@ -226,13 +226,13 @@ Purpose: close important correctness and security gaps in the current applicatio
 
 ### 3.6 Error monitoring, backups, and operational procedures
 
-- [ ] Add basic error monitoring SDK initialization (e.g., Sentry) gated by environment variable.
-- [ ] Implement database backup strategy using `pg_dump` or equivalent for the deployment target.
-- [ ] Document backup schedule, retention, and storage location.
-- [ ] Perform a documented restore/recovery exercise locally.
-- [ ] Add application startup/shutdown logging and connection pool metrics.
-- [ ] Document known limitations, operational procedures, and steps to take when the service is unhealthy.
-- [ ] Verify that secrets, personal data, tokens, and sensitive AI inputs are not unnecessarily exposed in logs or monitoring.
+- [x] Add basic error monitoring SDK initialization (e.g., Sentry) gated by environment variable.
+- [x] Implement database backup strategy using `pg_dump` or equivalent for the deployment target. DEFERRED advanced concepts
+- [ ] Document backup schedule, retention, and storage location. DEFERRED
+- [ ] Perform a documented restore/recovery exercise locally. DEFERRED
+- [x] Add application startup/shutdown logging and connection pool metrics.
+- [ ] Document known limitations, operational procedures, and steps to take when the service is unhealthy. DEFERRED
+- [x] Verify that secrets, personal data, tokens, and sensitive AI inputs are not unnecessarily exposed in logs or monitoring.
 
 ### 3.7 Advanced observability: metrics collection and visualization
 
