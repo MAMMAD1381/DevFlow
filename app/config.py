@@ -35,3 +35,21 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
 
 settings = Settings()
+
+
+def sanitize_database_url(database_url: str) -> str:
+    """Return a copy of database_url with the password (if any) removed.
+
+    Prevents credentials from leaking into logs. Returns the input unchanged
+    if no userinfo/password is present.
+    """
+    from urllib.parse import urlparse, urlunparse
+
+    parsed = urlparse(database_url)
+    if parsed.password is None:
+        return database_url
+    netloc = parsed.hostname
+    if parsed.port:
+        netloc = f"{netloc}:{parsed.port}"
+    sanitized = parsed._replace(netloc=netloc)
+    return urlunparse(sanitized)

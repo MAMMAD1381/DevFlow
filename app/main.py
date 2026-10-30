@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.config import settings
+from app.config import sanitize_database_url, settings
 from app.database import engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
         extra={
             "environment": settings.environment,
             "debug": settings.debug,
-            "database_url": settings.database_url,
+            "database_url": sanitize_database_url(settings.database_url),
             "db_pool_size": settings.db_pool_size,
             "db_max_overflow": settings.db_max_overflow,
             "db_pool_timeout": settings.db_pool_timeout,
