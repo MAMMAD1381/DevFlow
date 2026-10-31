@@ -92,7 +92,7 @@ jobs:
       - name: Wait for app to be ready
         run: |
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:8000/health/ready -H "X-Health-Token: ci-health-check-secret-0123456789abcdef" > /dev/null; then
+            if curl -sf http://localhost:80/health/ready -H "X-Health-Token: ci-health-check-secret-0123456789abcdef" > /dev/null; then
               echo "App is ready"
               exit 0
             fi
@@ -101,24 +101,32 @@ jobs:
           done
           echo "App did not become ready"
           docker compose logs app
+          docker compose logs frontend
+          docker compose logs nginx
           exit 1
           
+      - name: Test frontend is served
+        run: |
+          echo "=== Frontend root (expect 200) ==="
+          curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/
+          echo
+
       - name: Test metrics endpoint
         run: |
           echo "=== Metrics with valid token (expect 200) ==="
-          curl -sS -o /dev/null -w "%{http_code}" http://localhost:8000/metrics -H "Authorization: Bearer ci-metrics-secret-0123456789abcdef"
+          curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/metrics -H "Authorization: Bearer ci-metrics-secret-0123456789abcdef"
           echo
           echo "=== Metrics without token (expect 404) ==="
-          curl -sS -o /dev/null -w "%{http_code}" http://localhost:8000/metrics
+          curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/metrics
           echo
 
       - name: Test health endpoints
         run: |
           echo "=== Liveness ==="
-          curl -sS http://localhost:8000/health/live
+          curl -sS http://localhost:80/health/live
           echo
           echo "=== Readiness ==="
-          curl -sS http://localhost:8000/health/ready
+          curl -sS http://localhost:80/health/ready
           echo
 
       - name: Stop stack
