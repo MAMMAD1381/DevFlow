@@ -7,7 +7,7 @@ from sqlalchemy.pool import NullPool
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.middleware.rate_limit import RateLimitMiddleware
+from app.redis import _redis_state
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
 
@@ -18,13 +18,73 @@ if engine.dialect.name == "sqlite":
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
+
 TestSession = async_sessionmaker(bind=engine, expire_on_commit=False)
 
 
+class _FakeRedisSortedSet:
+    """Minimal fake Redis sorted set for rate limiting tests."""
+
+    def __init__(self):
+        self._data: dict[str, dict[float, str]] = {}
+        self._expiry: dict[str, float] = {}
+
+    async def ping(self):
+        return True
+
+    async def zremrangebyscore(self, key: str, min_score: float, max_score: float):
+        if key not in self._data:
+            return 0
+        removed = 0
+        to_remove = [s for s in self._data[key] if min_score <= s <= max_score]
+        for s in to_remove:
+            del self._data[key][s]
+            removed += 1
+        if not self._data[key]:
+            del self._data[key]
+        return removed
+
+    async def zcard(self, key: str) -> int:
+        if key not in self._data:
+            return 0
+        return len(self._data[key])
+
+    async def zrange(self, key: str, start: int, stop: int, withscores: bool = False):
+        if key not in self._data:
+            return [] if not withscores else []
+        items = sorted(self._data[key].items())
+        if withscores:
+            return [(member, score) for score, member in items]
+        return [member for score, member in items]
+
+    async def zadd(self, key: str, mapping: dict[str, float]):
+        if key not in self._data:
+            self._data[key] = {}
+        for member, score in mapping.items():
+            self._data[key][score] = member
+
+    async def expire(self, key: str, seconds: int):
+        self._expiry[key] = seconds
+
+    async def flushdb(self):
+        self._data.clear()
+        self._expiry.clear()
+
+    async def close(self):
+        pass
+
+
 @pytest.fixture(autouse=True)
-def clear_rate_limits():
-    if RateLimitMiddleware._instance is not None:
-        RateLimitMiddleware._instance.clear()
+async def redis_setup():
+    """Initialize a fake Redis for tests and flush all rate-limit keys before each test."""
+    fake = _FakeRedisSortedSet()
+    await fake.ping()
+    _redis_state["client"] = fake
+    yield
+    await fake.flushdb()
+    await fake.close()
+    _redis_state["client"] = None
+
 
 @pytest.fixture
 async def client():

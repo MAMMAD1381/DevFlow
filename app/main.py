@@ -12,6 +12,7 @@ from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
 from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
+from app.redis import close_redis, init_redis
 from app.routes import include_routers
 
 setup_logging()
@@ -31,10 +32,14 @@ async def lifespan(app: FastAPI):
             "db_max_overflow": settings.db_max_overflow,
             "db_pool_timeout": settings.db_pool_timeout,
             "db_pool_recycle": settings.db_pool_recycle,
+            "redis_host": settings.redis_host,
+            "redis_port": settings.redis_port,
         },
     )
     log_pool_stats()
-    
+
+    await init_redis()
+
     pool = engine.pool
     DB_POOL_CHECKEDOUT.set(pool.checkedout())
     DB_POOL_SIZE.set(pool.size())
@@ -52,6 +57,8 @@ async def lifespan(app: FastAPI):
         logger.info("sentry error monitoring disabled (SENTRY_DSN not set)")
 
     yield
+
+    await close_redis()
     await engine.dispose()
     logger.info("application shutting down")
 

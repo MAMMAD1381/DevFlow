@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     rate_limit_api_requests: int = 60      # per minute
     rate_limit_api_window: int = 60        # seconds
 
+    # Redis (shared state for rate limiting across instances)
+    redis_host: str = "localhost"
+    redis_port: int = 6379
+    redis_db: int = 0
+
     cors_origins: str
 
     sentry_dsn: str | None = None
