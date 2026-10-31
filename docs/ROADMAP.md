@@ -256,35 +256,35 @@ Build a simple web frontend that matches the existing API. Not flashy; purpose i
 
 ### 4.1 UI foundation
 
-- [ ] Explore what concepts you should deal and care and what concepts you should avoid or defer.
-- [ ] Choose a frontend framework or plain HTML/JS (keep it simple).
-- [ ] Set up frontend build/dev tooling if applicable.
-- [ ] Configure CORS to allow the frontend origin during development.
+- [x] Explore what concepts you should deal and care and what concepts you should avoid or defer.
+- [x] Choose a frontend framework or plain HTML/JS (keep it simple).
+- [x] Set up frontend build/dev tooling if applicable.
+- [x] Configure CORS to allow the frontend origin during development.
 
 ### 4.2 Authentication UI
 
-- [ ] Signup page that calls `POST /auth/signup`.
-- [ ] Login page that calls `POST /auth/login` and stores the token.
-- [ ] Logout button that calls `POST /auth/logout`.
-- [ ] Protected route redirect when not authenticated.
+- [x] Signup page that calls `POST /auth/signup`.
+- [x] Login page that calls `POST /auth/login` and stores the token.
+- [x] Logout button that calls `POST /auth/logout`.
+- [x] Protected route redirect when not authenticated.
 
 ### 4.3 Vocabulary UI
 
-- [ ] Word list page that calls `GET /words` with search and pagination.
-- [ ] Word creation form that calls `POST /words`.
-- [ ] Word detail/edit page that calls `GET /words/{word_id}` and `PATCH /words/{word_id}`.
-- [ ] Word deletion that calls `DELETE /words/{word_id}`.
+- [x] Word list page that calls `GET /words` with search and pagination.
+- [x] Word creation form that calls `POST /words`.
+- [x] Word detail/edit page that calls `GET /words/{word_id}` and `PATCH /words/{word_id}`.
+- [x] Word deletion that calls `DELETE /words/{word_id}`.
 
 ### 4.4 Review UI
 
-- [ ] Due words page that calls `GET /words/due`.
-- [ ] Review submission form that calls `POST /words/{word_id}/review`.
+- [x] Due words page that calls `GET /words/due`.
+- [x] Review submission form that calls `POST /words/{word_id}/review`.
 
 ### 4.5 Profile UI
 
-- [ ] Profile page showing current user info from `GET /users/me`.
-- [ ] Profile edit form for username, phone, password via `PATCH /users/me`.
-- [ ] Account deletion via `DELETE /users/me`.
+- [x] Profile page showing current user info from `GET /users/me`.
+- [x] Profile edit form for username, phone, password via `PATCH /users/me`.
+- [x] Account deletion via `DELETE /users/me`.
 
 ### 4.6 Test the UI(expand this)
 
