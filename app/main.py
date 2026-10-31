@@ -1,7 +1,10 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from starlette.staticfiles import StaticFiles
 
 from app.config import sanitize_database_url, settings
 from app.database import engine, log_pool_stats
@@ -58,3 +61,20 @@ app = FastAPI(debug=settings.debug, lifespan=lifespan)
 setup_middleware(app)
 register_exception_handlers(app)
 include_routers(app)
+
+# Serve the React frontend (built with Vite) from the same origin
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+DIST_DIR = FRONTEND_DIR / "dist"
+
+if DIST_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
+
+API_PREFIXES = ("auth", "words", "admin", "users", "health", "metrics", "docs", "openapi.json")
+
+
+@app.get("/{full_path:path}")
+async def serve_frontend(full_path: str):
+    if full_path.startswith(API_PREFIXES):
+        raise HTTPException(status_code=404)
+    index_path = DIST_DIR / "index.html" if DIST_DIR.exists() else FRONTEND_DIR / "index.html"
+    return FileResponse(str(index_path))
