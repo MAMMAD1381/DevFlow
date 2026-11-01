@@ -291,19 +291,47 @@ Build a simple web frontend that matches the existing API. Not flashy; purpose i
 **Exit criteria:** A user can complete the full vocabulary learning flow through the UI: signup, login, add words, review due words, view profile, and logout.
 
 ---
+## Phase 5: Notification Systems
 
-## Phase 5: Advanced architecture and system boundaries
+### 5.1 Welcome Email Notification
+
+
+- [ ] Create `app/service/notification.py` — `send_welcome_email(email, username)` function that `print()` logs `"Welcome email to {username} ({email})"`
+- [ ] Verify function is importable from `app.service.notification`
+- [ ] Modify `app/service/user.py` — `signup()` invokes `send_welcome_email(user.email, user.username)` before returning JWT tokens
+- [ ] Test signup via `POST /auth/signup` — console outputs the log line
+- [ ] Signup via curl or browser — check console output confirms email function ran
+- [ ] Signup response time unaffected (email is synchronous, blocking)
+
+---
+
+### 5.2 WebSocket Notifications
+
+
+- [ ] Add `@app.websocket("/ws/notifications")` endpoint to `app/main.py`
+- [ ] Accept connection, receive text, keep alive, close on `WebSocketDisconnect`
+- [ ] No auth, no user tracking yet — basic WS connection only
+- [ ] Add to `frontend/src/api.js` — `connectWebSocket()` function
+- [ ] Open `ws://localhost:8000/ws/notifications`
+- [ ] On message: update notification state component
+- [ ] Auto-reconnect on close
+- [ ] Create `frontend/src/components/NotificationBell.jsx`
+- [ ] Bell icon component showing unread count from WS state
+- [ ] Dropdown list of notifications on click
+- [ ] Auto-dismiss toast notifications after 5 seconds
+
+## Phase 6: Advanced architecture and system boundaries
 
 Explore architectural concepts without prematurely rewriting the working system.
 
-### 5.1 Modular monolith and system boundaries
+### 6.1 Modular monolith and system boundaries
 
 - [ ] Draw module boundaries for the current application (auth, user, word, review, health).
 - [ ] Identify cross-module imports and coupling that make testing or future change difficult.
 - [ ] Improve one boundary at a time, preserving behavior with tests; avoid a large folder-only refactor.
 - [ ] Document when an abstraction improves isolation/testability and when it merely adds indirection.
 
-### 5.2 Authentication and service separation
+### 6.2 Authentication and service separation
 
 - [ ] Compare keeping authentication inside the modular monolith, extracting it into a separately deployed service, and using an external identity provider.
 - [ ] Compare deployment independence, data ownership, network failure modes, authorization propagation, secret management, testing complexity, and operational cost.
@@ -311,7 +339,7 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Create a small architecture experiment or diagram that demonstrates a chosen boundary without prematurely rewriting the working authentication system.
 - [ ] Decide whether an actual separate service is justified for DevFlow or whether a clean module boundary teaches the relevant concept more safely.
 
-### 5.3 Background tasks, jobs, queues, and workers
+### 6.3 Background tasks, jobs, queues, and workers
 
 - [ ] Compare synchronous request processing, FastAPI `BackgroundTasks`, a separate worker process, a database-backed queue, Redis-backed queues, and broker-based systems.
 - [ ] Understand the difference between a job queue, a message broker, a consumer, a worker, and a scheduler.
@@ -324,7 +352,7 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Document which parts would change with multiple workers or application instances.
 - [ ] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
 
-### 5.4 Shared infrastructure and multi-instance behavior
+### 6.4 Shared infrastructure and multi-instance behavior
 
 - [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
 - [ ] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert.
@@ -333,7 +361,7 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
 - [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
 
-### 5.5 Architecture review and decision record
+### 6.5 Architecture review and decision record
 
 - [ ] For each experiment, record the problem, alternatives, selected approach, trade-offs, tests, and what would make us revisit the decision.
 - [ ] Keep an engineering discovery/decision log (a separate `docs/ENGINEERING_DISCOVERY.md` can be created when explicitly requested).
@@ -344,11 +372,11 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ---
 
-## Phase 6: AI-assisted word learning
+## Phase 7: AI-assisted word learning
 
 Add AI as an extension of the existing vocabulary feature. Prefer a minimal vertical slice first; use the architecture and job-processing concepts already learned where the use case benefits from them.
 
-### 6.1 AI integration
+### 7.1 AI integration
 
 - [ ] Select one AI provider and implement a minimal working integration.
 - [ ] Store its API key in environment configuration.
@@ -359,7 +387,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Define safe handling of provider data, sensitive information, cost/usage limits, and logging.
 - [ ] Decide which calls should be synchronous and which, if any, should become background jobs based on latency, retries, and user experience.
 
-### 6.2 Word assistance
+### 7.2 Word assistance
 
 - [ ] Generate example sentences for a saved word.
 - [ ] Explain word meanings at an appropriate learner level.
@@ -368,7 +396,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Validate that requests refer to words the current user may access.
 - [ ] Store generated results only when persistence provides a clear benefit.
 
-### 6.3 Ask questions about a word
+### 7.3 Ask questions about a word
 
 - [ ] Add a question-and-answer endpoint scoped to a word.
 - [ ] Supply relevant word information as context to the AI.
@@ -382,11 +410,11 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 
 ---
 
-## Phase 7: Text-based AI tutor
+## Phase 8: Text-based AI tutor
 
 Expand from single-word questions into persistent learning conversations.
 
-### 7.1 Conversation persistence
+### 8.1 Conversation persistence
 
 - [ ] Create `Conversation` and `Message` models.
 - [ ] Define relationships between users, conversations, and messages.
@@ -396,7 +424,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Ensure users can access only their own conversations.
 - [ ] Add tests for ownership, ordering, and persistence.
 
-### 7.2 Text tutor
+### 8.2 Text tutor
 
 - [ ] Add an endpoint to send a message to a conversation.
 - [ ] Persist user messages and assistant responses.
@@ -407,7 +435,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Support feedback settings, such as immediate correction versus feedback after a response.
 - [ ] Pass relevant learner and conversation context to the AI.
 
-### 7.3 Longer conversations and streaming
+### 8.3 Longer conversations and streaming
 
 - [ ] Control how much conversation history is sent to the model.
 - [ ] Learn when to summarize older conversation messages.
@@ -420,11 +448,11 @@ Expand from single-word questions into persistent learning conversations.
 
 ---
 
-## Phase 8: Speech and pronunciation
+## Phase 9: Speech and pronunciation
 
 Implement this in separate, testable steps. Speech recognition, speech generation, pronunciation assessment, and real-time conversation are different capabilities.
 
-### 8.1 Speech recognition
+### 9.1 Speech recognition
 
 - [ ] Accept short audio recordings.
 - [ ] Validate file types, duration, and size.
@@ -433,7 +461,7 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Handle unsupported audio and provider errors.
 - [ ] Define whether audio is retained and when it is deleted.
 
-### 8.2 Spoken learning practice
+### 9.2 Spoken learning practice
 
 - [ ] Feed transcripts into existing grammar-feedback logic.
 - [ ] Compare a transcript against a target sentence where applicable.
@@ -441,20 +469,20 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Keep speech provider integration separate from tutoring logic.
 - [ ] Test audio-processing failures and transcription edge cases.
 
-### 8.3 Pronunciation feedback
+### 9.3 Pronunciation feedback
 
 - [ ] Integrate a provider that explicitly supports pronunciation assessment.
 - [ ] Return pronunciation results separately from grammar feedback.
 - [ ] Explain uncertainty instead of presenting inaccurate scores as facts.
 - [ ] Evaluate results against a set of representative test recordings.
 
-### 8.4 Longer-running audio processing — Optional, advanced
+### 9.4 Longer-running audio processing — Optional, advanced
 
 - [ ] Use the Phase 5 job/worker architecture if audio processing is too long or failure-prone for a normal request.
 - [ ] Track job states, retries, safe duplicate handling, and recovery.
 - [ ] Store larger audio objects in object storage when needed.
 
-### 8.5 Real-time voice tutor — Optional, advanced
+### 9.5 Real-time voice tutor — Optional, advanced
 
 - [ ] Design a voice-session lifecycle.
 - [ ] Learn WebSockets or an appropriate real-time streaming transport.
@@ -466,18 +494,18 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 
 ---
 
-## Phase 9: Review sessions and assessments
+## Phase 10: Review sessions and assessments
 
 Extend the existing learning records instead of building a disconnected exam system. Use review-history data from Phase 3.
 
-### 9.1 Review dashboard
+### 10.1 Review dashboard
 
 - [ ] Show vocabulary due for review.
 - [ ] Show review history and accuracy (using `WordReview` table from Phase 3).
 - [ ] Identify words that are repeatedly answered incorrectly.
 - [ ] Recommend what to review next.
 
-### 9.2 Quiz sessions
+### 10.2 Quiz sessions
 
 - [ ] Define reusable exercise types and grading rules.
 - [ ] Implement vocabulary recall and multiple-choice questions.
@@ -486,7 +514,7 @@ Extend the existing learning records instead of building a disconnected exam sys
 - [ ] Show results and explanations after completion.
 - [ ] Add tests for scoring and incomplete attempts.
 
-### 9.3 Broader assessments — Optional, advanced
+### 10.3 Broader assessments — Optional, advanced
 
 - [ ] Add fill-in-the-blank and sentence-construction exercises.
 - [ ] Add grammar-focused question sets.
@@ -499,17 +527,17 @@ Extend the existing learning records instead of building a disconnected exam sys
 
 ---
 
-## Phase 10: Final deployment and release operations
+## Phase 11: Final deployment and release operations
 
 Operational concepts should already have been explored locally in Phase 3. This phase applies and verifies them in the actual deployment environment. Deployment is deliberately late in the learning sequence, but not the first time backups, observability, or recovery are practised.
 
-### 10.1 Choose and document the target
+### 11.1 Choose and document the target
 
 - [ ] Compare appropriate server/hosting options and identify cost, access, persistence, network, and operational constraints.
 - [ ] Define required services, ports, DNS/TLS, secrets, persistent storage, and resource limits.
 - [ ] Document the intended architecture and recovery expectations.
 
-### 10.2 Release pipeline and deployment
+### 11.2 Release pipeline and deployment
 
 - [ ] Extend CI with the appropriate production-image build and checks.
 - [ ] Decide whether deployment should be automatic or require an explicit release action.
@@ -519,7 +547,7 @@ Operational concepts should already have been explored locally in Phase 3. This 
 - [ ] Configure health checks, restart behavior, TLS, trusted proxy headers, and request-size/rate limits for the actual topology.
 - [ ] Mark the existing Phase 2.2 deployment checkbox complete only after the real deployment has been tested.
 
-### 10.3 Verify operation and recovery
+### 11.3 Verify operation and recovery
 
 - [ ] Verify that logs, request IDs, error monitoring, and relevant metrics work in the deployed environment.
 - [ ] Verify backups are being created and are recoverable from the actual backup location.
