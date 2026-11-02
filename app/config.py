@@ -16,7 +16,11 @@ class Settings(BaseSettings):
     health_check_secret: str
     metrics_secret: str | None = None
     max_request_body_size: int = 1_048_576
+
+    # admin credentials
     admin_email: str
+    admin_username: str
+    admin_password: str
 
     # DB configs
     db_pool_size: int = 5
