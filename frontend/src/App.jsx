@@ -8,6 +8,8 @@ import Words from './components/Words'
 import EditWord from './components/EditWord'
 import Review from './components/Review'
 import Profile from './components/Profile'
+import Admin from './components/Admin'
+import ProtectedRoute from './components/ProtectedRoute'
 
 function App() {
   return (
@@ -19,10 +21,12 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/words" element={<Words />} />
-            <Route path="/words/:id/edit" element={<EditWord />} />
-            <Route path="/review" element={<Review />} />
-            <Route path="/profile" element={<Profile />} />
+            <Route path="/words" element={<ProtectedRoute><Words /></ProtectedRoute>} />
+            <Route path="/words/:id/edit" element={<ProtectedRoute><EditWord /></ProtectedRoute>} />
+            <Route path="/words/:id/reviews" element={<ProtectedRoute><EditWord /></ProtectedRoute>} />
+            <Route path="/review" element={<ProtectedRoute><Review /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
           </Routes>
         </main>
       </Router>

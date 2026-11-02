@@ -45,7 +45,8 @@ export default function Review() {
         setSelectedRating(next)
         await loadDueWords()
       } else {
-        setError('Failed to submit review')
+        const err = await res.json()
+        setError(normalizeError(err.detail) || 'Failed to submit review')
       }
     } catch (e) {
       setError(e.message)
@@ -95,4 +96,10 @@ export default function Review() {
       )}
     </div>
   )
+}
+
+function normalizeError(detail) {
+  if (Array.isArray(detail)) return detail.map((d) => d.msg || JSON.stringify(d)).join(', ')
+  if (typeof detail === 'object' && detail !== null) return JSON.stringify(detail)
+  return detail
 }

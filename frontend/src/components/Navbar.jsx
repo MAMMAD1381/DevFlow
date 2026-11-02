@@ -1,22 +1,32 @@
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
+import { getRefreshToken } from '../api'
+import { apiRequest } from '../api'
 
 export default function Navbar() {
-  const { token, logout } = useAuth()
+  const { token, user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   const isAuthPage = location.pathname === '/signup' || location.pathname === '/login'
 
-  const handleLogout = (e) => {
+  const handleLogout = async (e) => {
     e.preventDefault()
-    fetch('/auth/logout', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    }).finally(() => {
+    try {
+      const rt = getRefreshToken()
+      if (rt) {
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: rt }),
+        })
+      }
+    } catch (e) {
+      // ignore
+    } finally {
       logout()
       navigate('/login')
-    })
+    }
   }
 
   return (
@@ -32,12 +42,13 @@ export default function Navbar() {
         DevFlow
       </h1>
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-        <a href="/" style={{ color: '#93c5fd', textDecoration: 'none' }}>Home</a>
-        {!token && <a href="/signup" style={{ color: '#93c5fd', textDecoration: 'none' }}>Signup</a>}
-        {!token && <a href="/login" style={{ color: '#93c5fd', textDecoration: 'none' }}>Login</a>}
-        {token && <a href="/words" style={{ color: '#93c5fd', textDecoration: 'none' }}>Words</a>}
-        {token && <a href="/review" style={{ color: '#93c5fd', textDecoration: 'none' }}>Review</a>}
-        {token && <a href="/profile" style={{ color: '#93c5fd', textDecoration: 'none' }}>Profile</a>}
+        <Link to="/" style={{ color: '#93c5fd', textDecoration: 'none' }}>Home</Link>
+        {!token && <Link to="/signup" style={{ color: '#93c5fd', textDecoration: 'none' }}>Signup</Link>}
+        {!token && <Link to="/login" style={{ color: '#93c5fd', textDecoration: 'none' }}>Login</Link>}
+        {token && <Link to="/words" style={{ color: '#93c5fd', textDecoration: 'none' }}>Words</Link>}
+        {token && <Link to="/review" style={{ color: '#93c5fd', textDecoration: 'none' }}>Review</Link>}
+        {token && <Link to="/profile" style={{ color: '#93c5fd', textDecoration: 'none' }}>Profile</Link>}
+        {token && user && user.role === 'admin' && <Link to="/admin" style={{ color: '#93c5fd', textDecoration: 'none' }}>Admin</Link>}
         {token && (
           <a
             href="#"
@@ -50,7 +61,7 @@ export default function Navbar() {
       </div>
       {!isAuthPage && token && (
         <p style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: '#9ca3af' }}>
-          Logged in
+          Logged in{user ? ` as ${user.username}` : ''}
         </p>
       )}
     </nav>

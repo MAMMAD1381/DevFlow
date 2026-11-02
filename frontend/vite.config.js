@@ -5,5 +5,13 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    proxy: {
+      '/auth': 'http://localhost:8000',
+      '/words': 'http://localhost:8000',
+      '/users': 'http://localhost:8000',
+      '/admin': 'http://localhost:8000',
+      '/health': 'http://localhost:8000',
+      '/metrics': 'http://localhost:8000',
+    },
   },
 })

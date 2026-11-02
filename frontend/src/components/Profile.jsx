@@ -33,10 +33,12 @@ export default function Profile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setError('')
     try {
       const body = {}
       if (profileForm.username) body.username = profileForm.username
       if (profileForm.phone) body.phone = profileForm.phone
+      else body.phone = null
       if (profileForm.password) body.password = profileForm.password
       const res = await apiRequest('/users/me', {
         method: 'PATCH',
@@ -44,10 +46,10 @@ export default function Profile() {
         body: JSON.stringify(body),
       })
       if (res.ok) {
-        setError('')
         await loadProfile()
       } else {
-        setError('Failed to update profile')
+        const err = await res.json()
+        setError(normalizeError(err.detail) || 'Failed to update profile')
       }
     } catch (e) {
       setError(e.message)
@@ -85,7 +87,7 @@ export default function Profile() {
         <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: '500' }}>Username</label>
         <input name="username" value={profileForm.username} onChange={handleChange} required style={{ width: '100%', padding: '0.6rem', marginBottom: '1rem', border: '1px solid #d1d5db', borderRadius: '6px' }} />
         <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: '500' }}>Phone</label>
-        <input name="phone" value={profileForm.phone} onChange={handleChange} required style={{ width: '100%', padding: '0.6rem', marginBottom: '1rem', border: '1px solid #d1d5db', borderRadius: '6px' }} />
+        <input name="phone" value={profileForm.phone} onChange={handleChange} style={{ width: '100%', padding: '0.6rem', marginBottom: '1rem', border: '1px solid #d1d5db', borderRadius: '6px' }} />
         <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: '500' }}>New Password (optional)</label>
         <input name="password" value={profileForm.password} onChange={handleChange} type="password" style={{ width: '100%', padding: '0.6rem', marginBottom: '1rem', border: '1px solid #d1d5db', borderRadius: '6px' }} placeholder="leave blank to keep current" />
         <button type="submit" style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>Save Changes</button>
@@ -93,4 +95,10 @@ export default function Profile() {
       <button onClick={handleDeleteAccount} style={{ marginTop: '1rem', padding: '0.6rem 1.2rem', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>Delete Account</button>
     </div>
   )
+}
+
+function normalizeError(detail) {
+  if (Array.isArray(detail)) return detail.map((d) => d.msg || JSON.stringify(d)).join(', ')
+  if (typeof detail === 'object' && detail !== null) return JSON.stringify(detail)
+  return detail
 }
