@@ -9,6 +9,7 @@ from app.models.user import User
 from app.schemas import user as user_schema
 from app.security.password import hash_password, verify_password
 from app.service import auth as auth_service
+from app.service.notification import send_login_email, send_welcome_email
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,8 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
         )
     logger.info("user signed up", extra={"user_id": user.id, "role": user.role, "email": user.email, "username": user.username, "phone": user.phone})
 
+    await send_welcome_email(user.email, user.username)
+
     return await auth_service.issue_tokens(db, user)
 
 
@@ -62,6 +65,8 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
         raise InvalidCredentialsError('wrong email or password')
 
     logger.info("user logged in", extra={"user_id": existing_user.id, "email": user.email})
+
+    await send_login_email(existing_user.email, existing_user.username, 'ip', 'device')
 
     return await auth_service.issue_tokens(db, existing_user)
 
