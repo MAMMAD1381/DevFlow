@@ -158,6 +158,7 @@ activemq-data/
 *.sage.py
 
 # Environments
+.env.seeder
 .env
 .envrc
 .venv

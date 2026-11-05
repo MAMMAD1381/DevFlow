@@ -17,11 +17,6 @@ class Settings(BaseSettings):
     metrics_secret: str | None = None
     max_request_body_size: int = 1_048_576
 
-    # admin credentials
-    admin_email: str | None = None
-    admin_username: str | None = None
-    admin_password: str | None = None
-
     # DB configs
     db_pool_size: int = 5
     db_max_overflow: int = 10

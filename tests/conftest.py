@@ -5,9 +5,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
+from app.crud import user as user_crud
 from app.database import Base, get_db
 from app.main import app
 from app.redis import _redis_state
+from app.security.password import hash_password
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
 
@@ -143,3 +145,42 @@ USER_PAYLOAD_2 = {
 async def second_auth_headers(client):
     resp = await client.post("/auth/signup", json=USER_PAYLOAD_2)
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+ADMIN_USER_PAYLOAD = {
+    "username": "admin_seed",
+    "email": "admin@example.com",
+    "password": "secret123",
+}
+
+
+@pytest.fixture
+async def admin_user(client):
+    """Create an admin user directly in the test DB."""
+    async with TestSession() as session:
+        user = await user_crud.create_user(
+            db=session,
+            username=ADMIN_USER_PAYLOAD["username"],
+            role="admin",
+            email=ADMIN_USER_PAYLOAD["email"],
+            phone=None,
+            password_hash=hash_password(ADMIN_USER_PAYLOAD["password"]),
+        )
+        await session.commit()
+        await session.refresh(user)
+        return user
+
+
+@pytest.fixture
+async def admin_headers(client, admin_user):
+    """Log in as the admin and return auth headers."""
+    resp = await client.post(
+        "/auth/login",
+        json={
+            "email": ADMIN_USER_PAYLOAD["email"],
+            "password": ADMIN_USER_PAYLOAD["password"],
+        },
+    )
+    assert resp.status_code == 200
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}

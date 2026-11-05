@@ -39,6 +39,10 @@ services:
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@postgres:5432/devflow
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      # Optional admin seeder — set these in your shell or .env to seed on startup
+      SEEDER_ADMIN_EMAIL: ${SEEDER_ADMIN_EMAIL}
+      SEEDER_ADMIN_USERNAME: ${SEEDER_ADMIN_USERNAME}
+      SEEDER_ADMIN_PASSWORD: ${SEEDER_ADMIN_PASSWORD}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

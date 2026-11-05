@@ -1,10 +1,12 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.cli import create_admin
 from app.config import sanitize_database_url, settings
-from app.database import engine, log_pool_stats
+from app.database import SessionLocal, engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
 from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
@@ -36,6 +38,24 @@ async def lifespan(app: FastAPI):
     log_pool_stats()
 
     await init_redis()
+
+    # Seed admin user if credentials are provided via environment variables.
+    # Safe to run on every startup — create_admin is idempotent.
+    admin_email = os.environ.get("SEEDER_ADMIN_EMAIL")
+    admin_username = os.environ.get("SEEDER_ADMIN_USERNAME")
+    admin_password = os.environ.get("SEEDER_ADMIN_PASSWORD")
+    if all([admin_email, admin_username, admin_password]):
+        async with SessionLocal() as db:
+            await create_admin(
+                db,
+                email=admin_email,
+                username=admin_username,
+                password=admin_password,
+            )
+    else:
+        logger.info(
+            "admin seeder skipped: SEEDER_ADMIN_EMAIL/USERNAME/PASSWORD not set"
+        )
 
     pool = engine.pool
     DB_POOL_CHECKEDOUT.set(pool.checkedout())

@@ -22,7 +22,6 @@ jobs:
       SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
       HEALTH_CHECK_SECRET: ci-health-check-secret-0123456789abcdef
       METRICS_SECRET: ci-metrics-secret-0123456789abcdef
-      ADMIN_EMAIL: user@example.com
       CORS_ORIGINS: http://localhost:3000,something.something
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
@@ -54,7 +53,6 @@ jobs:
       METRICS_SECRET: ci-metrics-secret-0123456789abcdef
       # async app engine uses asyncpg driver to talk to PostgreSQL.
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
-      ADMIN_EMAIL: user@example.com
       CORS_ORIGINS: http://localhost:3000,something.something
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
@@ -80,7 +78,6 @@ jobs:
           SECRET_KEY=ci-only-not-a-real-secret-0123456789abcdef
           HEALTH_CHECK_SECRET=ci-health-check-secret-0123456789abcdef
           METRICS_SECRET=ci-metrics-secret-0123456789abcdef
-          ADMIN_EMAIL=user@example.com
           CORS_ORIGINS=http://localhost:3000,something.something
           REDIS_HOST=redis
           REDIS_PORT=6379

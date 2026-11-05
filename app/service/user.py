@@ -2,7 +2,6 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.crud import user as user_crud
 from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
 from app.models.user import User
@@ -28,25 +27,14 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
         raise DuplicateValueError("User with this phone number already exists")
 
     password_hash = hash_password(user.password)
-
-    if user.email == settings.admin_email:
-        user = await user_crud.create_user(
-            db,
-            username=user.username,
-            role="admin",
-            email=user.email,
-            phone=user.phone,
-            password_hash=password_hash,
-        )
-    else:
-        user = await user_crud.create_user(
-            db,
-            username=user.username,
-            role="user",
-            email=user.email,
-            phone=user.phone,
-            password_hash=password_hash,
-        )
+    user = await user_crud.create_user(
+        db,
+        username=user.username,
+        role="user",
+        email=user.email,
+        phone=user.phone,
+        password_hash=password_hash,
+    )
     logger.info("user signed up", extra={"user_id": user.id, "role": user.role, "email": user.email, "username": user.username, "phone": user.phone})
 
     await send_welcome_email(user.email, user.username)
