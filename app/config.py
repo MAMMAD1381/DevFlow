@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     max_request_body_size: int = 1_048_576
 
     # admin credentials
-    admin_email: str
-    admin_username: str
-    admin_password: str
+    admin_email: str | None = None
+    admin_username: str | None = None
+    admin_password: str | None = None
 
     # DB configs
     db_pool_size: int = 5
