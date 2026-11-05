@@ -296,12 +296,12 @@ Build a simple web frontend that matches the existing API. Not flashy; purpose i
 ### 5.1 Welcome Email Notification
 
 
-- [ ] Create `app/service/notification.py` — `send_welcome_email(email, username)` function that `print()` logs `"Welcome email to {username} ({email})"`
-- [ ] Verify function is importable from `app.service.notification`
-- [ ] Modify `app/service/user.py` — `signup()` invokes `send_welcome_email(user.email, user.username)` before returning JWT tokens
-- [ ] Test signup via `POST /auth/signup` — console outputs the log line
-- [ ] Signup via curl or browser — check console output confirms email function ran
-- [ ] Signup response time unaffected (email is synchronous, blocking)
+- [x] Create `app/service/notification.py` — `send_welcome_email(email, username)` function that `print()` logs `"Welcome email to {username} ({email})"`
+- [x] Verify function is importable from `app.service.notification`
+- [x] Modify `app/service/user.py` — `signup()` invokes `send_welcome_email(user.email, user.username)` before returning JWT tokens
+- [x] Test signup via `POST /auth/signup` — console outputs the log line
+- [x] Signup via curl or browser — check console output confirms email function ran
+- [x] Signup response time unaffected (email is synchronous, blocking)
 
 ---
 
