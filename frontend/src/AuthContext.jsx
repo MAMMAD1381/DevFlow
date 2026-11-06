@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { connectWebSocket } from './api'
 
 const AuthContext = createContext(null)
 
@@ -13,6 +14,8 @@ export function AuthProvider({ children }) {
     const raw = localStorage.getItem(USER_KEY)
     try { return raw ? JSON.parse(raw) : null } catch { return null }
   })
+  const [notifications, setNotifications] = useState([])
+  const wsRef = useRef(null)
 
   useEffect(() => {
     const handleStorage = () => {
@@ -24,6 +27,21 @@ export function AuthProvider({ children }) {
     window.addEventListener('storage', handleStorage)
     return () => window.removeEventListener('storage', handleStorage)
   }, [])
+
+  useEffect(() => {
+    if (!token) return
+
+    wsRef.current = connectWebSocket(token, (notification) => {
+      setNotifications((prev) => [notification, ...prev])
+    })
+
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close()
+        wsRef.current = null
+      }
+    }
+  }, [token])
 
   const login = (newToken, newRefreshToken, newUser = null) => {
     localStorage.setItem(ACCESS_KEY, newToken)
@@ -40,6 +58,11 @@ export function AuthProvider({ children }) {
   }
 
   const logout = () => {
+    if (wsRef.current) {
+      wsRef.current.close()
+      wsRef.current = null
+    }
+    setNotifications([])
     localStorage.removeItem(ACCESS_KEY)
     localStorage.removeItem(REFRESH_KEY)
     localStorage.removeItem(USER_KEY)
@@ -49,7 +72,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ token, refreshToken, user, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ token, refreshToken, user, notifications, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

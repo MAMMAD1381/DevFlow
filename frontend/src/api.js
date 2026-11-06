@@ -1,4 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_BASE || ''
+const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000'
 
 const ACCESS_KEY = 'access_token'
 const REFRESH_KEY = 'refresh_token'
@@ -37,6 +38,33 @@ export function clearAuthToken() {
 function authHeaders() {
   const token = getAccessToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+export function connectWebSocket(token, onMessage) {
+  const ws = new WebSocket(`${WS_URL}/ws/notifications?token=${token}`)
+
+  ws.onopen = () => {
+    console.log('WebSocket connected')
+  }
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+      if (onMessage) onMessage(data)
+    } catch (e) {
+      console.error('Failed to parse WebSocket message', e)
+    }
+  }
+
+  ws.onclose = () => {
+    console.log('WebSocket disconnected')
+  }
+
+  ws.onerror = (error) => {
+    console.error('WebSocket error', error)
+  }
+
+  return ws
 }
 
 let refreshPromise = null
