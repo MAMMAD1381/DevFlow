@@ -16,6 +16,7 @@ export function AuthProvider({ children }) {
   })
   const [notifications, setNotifications] = useState([])
   const wsRef = useRef(null)
+  const timeoutRefs = useRef({})
 
   useEffect(() => {
     const handleStorage = () => {
@@ -32,10 +33,23 @@ export function AuthProvider({ children }) {
     if (!token) return
 
     wsRef.current = connectWebSocket(token, (notification) => {
-      setNotifications((prev) => [notification, ...prev])
+      const id = Date.now() + Math.random()
+      const message = typeof notification === 'string' ? notification : notification.message || JSON.stringify(notification)
+      setNotifications((prev) => [{ id, message }, ...prev])
+
+      // Auto-dismiss after 5 seconds
+      const timeout = setTimeout(() => {
+        setNotifications((prev) => prev.filter((n) => n.id !== id))
+        delete timeoutRefs.current[id]
+      }, 5000)
+      timeoutRefs.current[id] = timeout
     })
 
     return () => {
+      // Clear all pending timeouts
+      Object.values(timeoutRefs.current).forEach((t) => clearTimeout(t))
+      timeoutRefs.current = {}
+
       if (wsRef.current) {
         wsRef.current.close()
         wsRef.current = null

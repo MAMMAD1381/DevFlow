@@ -2,6 +2,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { getRefreshToken } from '../api'
 import { apiRequest } from '../api'
+import NotificationBell from './NotificationBell'
 
 export default function Navbar() {
   const { token, user, logout } = useAuth()
@@ -58,6 +59,7 @@ export default function Navbar() {
             Logout
           </a>
         )}
+        {token && <NotificationBell />}
       </div>
       {!isAuthPage && token && (
         <p style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: '#9ca3af' }}>
