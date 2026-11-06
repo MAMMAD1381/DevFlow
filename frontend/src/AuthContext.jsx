@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
       timeoutRefs.current = {}
 
       if (wsRef.current) {
-        wsRef.current.close()
+        wsRef.current.disconnect()
         wsRef.current = null
       }
     }
@@ -73,7 +73,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     if (wsRef.current) {
-      wsRef.current.close()
+      wsRef.current.disconnect()
       wsRef.current = null
     }
     setNotifications([])

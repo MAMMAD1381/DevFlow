@@ -41,30 +41,71 @@ function authHeaders() {
 }
 
 export function connectWebSocket(token, onMessage) {
-  const ws = new WebSocket(`${WS_URL}/ws/notifications?token=${token}`)
+  let reconnectAttempts = 0
+  const maxReconnectAttempts = 5
+  let reconnectTimeout = null
+  let shouldReconnect = true
+  let ws = null
 
-  ws.onopen = () => {
-    console.log('WebSocket connected')
-  }
+  function createConnection() {
+    ws = new WebSocket(`${WS_URL}/ws/notifications?token=${token}`)
 
-  ws.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data)
-      if (onMessage) onMessage(data)
-    } catch (e) {
-      console.error('Failed to parse WebSocket message', e)
+    ws.onopen = () => {
+      console.log('WebSocket connected')
+      reconnectAttempts = 0
+    }
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (onMessage) onMessage(data)
+      } catch (e) {
+        console.error('Failed to parse WebSocket message', e)
+      }
+    }
+
+    ws.onclose = () => {
+      console.log('WebSocket disconnected')
+      if (shouldReconnect && reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000)
+        console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts}/${maxReconnectAttempts})`)
+        reconnectTimeout = setTimeout(createConnection, delay)
+      }
+    }
+
+    ws.onerror = (error) => {
+      console.error('WebSocket error', error)
     }
   }
 
-  ws.onclose = () => {
-    console.log('WebSocket disconnected')
-  }
+  createConnection()
 
-  ws.onerror = (error) => {
-    console.error('WebSocket error', error)
+  return {
+    ws,
+    disconnect: () => {
+      shouldReconnect = false
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout)
+        reconnectTimeout = null
+      }
+      if (ws) {
+        ws.close()
+      }
+    },
+    reconnect: () => {
+      shouldReconnect = true
+      reconnectAttempts = 0
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout)
+        reconnectTimeout = null
+      }
+      if (ws) {
+        ws.close()
+      }
+      createConnection()
+    },
   }
-
-  return ws
 }
 
 let refreshPromise = null
