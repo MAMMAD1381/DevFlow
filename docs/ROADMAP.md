@@ -304,21 +304,28 @@ Build a simple web frontend that matches the existing API. Not flashy; purpose i
 - [x] Signup response time unaffected (email is synchronous, blocking)
 
 ---
-
 ### 5.2 WebSocket Notifications
 
+#### Backend
+- [x] `@app.websocket("/ws/notifications")` endpoint in `app/routes/notification.py`
+- [x] JWT auth via query param (`?token=...`) — validated once at connect, rejected with code 4001 if invalid
+- [x] Accept connection, register in `ConnectionManager`, close on `WebSocketDisconnect`
+- [x] Ping/pong keep-alive loop (`ping_interval` 30s, `pong_timeout` 10s)
+- [x] `ConnectionManager` in `app/websockets/manager.py` — tracks connections per `user_id`, pushes notifications
+- [x] `send_notification_to_user(user_id, message)` in `app/service/notification.py`
+- [x] Nginx `/ws` location with `Upgrade`/`Connection: upgrade` headers
+- [x] Component tests for auth, connect, routing, disconnect cleanup
 
-- [ ] Add `@app.websocket("/ws/notifications")` endpoint to `app/main.py`
-- [ ] Accept connection, receive text, keep alive, close on `WebSocketDisconnect`
-- [ ] No auth, no user tracking yet — basic WS connection only
-- [ ] Add to `frontend/src/api.js` — `connectWebSocket()` function
-- [ ] Open `ws://localhost:8000/ws/notifications`
-- [ ] On message: update notification state component
-- [ ] Auto-reconnect on close
-- [ ] Create `frontend/src/components/NotificationBell.jsx`
-- [ ] Bell icon component showing unread count from WS state
-- [ ] Dropdown list of notifications on click
-- [ ] Auto-dismiss toast notifications after 5 seconds
+#### Frontend
+- [x] `connectWebSocket(token, onMessage)` in `frontend/src/api.js` with `VITE_WS_URL`
+- [x] Auto-reconnect on close with exponential backoff (max 5 attempts, up to 30s)
+- [x] `disconnect()` / `reconnect()` methods on connection object
+- [x] Wire WebSocket into `AuthContext.jsx` — connects on login, closes on logout
+- [x] Notification state with auto-dismiss after 5 seconds
+- [x] `NotificationBell.jsx` — bell icon with unread badge, dropdown on click
+- [x] Integrate `<NotificationBell />` into `Navbar.jsx`
+- [x] `VITE_WS_URL` in `frontend/.env.example`
+- [x] `/ws` proxy in `frontend/vite.config.js`
 
 ## Phase 6: Advanced architecture and system boundaries
 
