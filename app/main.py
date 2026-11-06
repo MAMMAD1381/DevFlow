@@ -13,6 +13,7 @@ from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
 from app.redis import close_redis, init_redis
 from app.routes import include_routers
+from app.websockets.manager import ConnectionManager
 
 setup_logging()
 
@@ -21,6 +22,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Initialize WebSocket connection manager and attach to app state
+    app.state.manager = ConnectionManager()
+
     logger.info(
         "application starting",
         extra={

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -22,3 +22,6 @@ class WordReview(Base):
     reviewed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
+
+    user: Mapped["User"] = relationship(back_populates="reviews")  # noqa: UP037, F821
+    word: Mapped["Word"] = relationship(back_populates="reviews")  # noqa: UP037, F821

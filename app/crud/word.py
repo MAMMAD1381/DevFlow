@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.review_word import WordReview as WordReview_model
 from app.models.word import Word as Word_model
-from app.schemas import word as word_schema
 
 
 async def create_word(
@@ -108,9 +107,13 @@ async def count_user_words(
     return result.scalar_one()
 
 
-async def update_word(db: AsyncSession, word: Word_model, data: word_schema.WordUpdate) -> Word_model:
-    for field_name in data.model_fields_set:
-        setattr(word, field_name, getattr(data, field_name))
+async def update_word(
+    db: AsyncSession,
+    word: Word_model,
+    updates: dict,
+) -> Word_model:
+    for field_name, value in updates.items():
+        setattr(word, field_name, value)
 
     await db.commit()
     await db.refresh(word)

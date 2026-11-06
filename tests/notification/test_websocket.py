@@ -99,15 +99,8 @@ def test_send_notification_to_user_calls_manager():
     ws = MockWebSocket()
     asyncio.run(test_mgr.connect(ws, user_id=7))
 
-    # Temporarily replace the global manager
-    import app.service.notification as notif_module
-    original_manager = notif_module.manager
-    notif_module.manager = test_mgr
-    try:
-        asyncio.run(send_notification_to_user(7, {"type": "test", "message": "hi"}))
-        assert ws.sent_messages == [{"type": "test", "message": "hi"}]
-    finally:
-        notif_module.manager = original_manager
+    asyncio.run(send_notification_to_user(test_mgr, 7, {"type": "test", "message": "hi"}))
+    assert ws.sent_messages == [{"type": "test", "message": "hi"}]
 
 
 # --- Route-level auth tests (HTTP, not WebSocket) ---

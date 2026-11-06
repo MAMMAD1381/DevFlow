@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.security.jwt import decode_access_token
-from app.websockets.manager import manager
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +28,7 @@ async def websocket_notifications(
         return
 
     # 2. Accept and register connection
+    manager = websocket.app.state.manager
     await manager.connect(websocket, user_id)
 
     # 3. Ping/pong keep-alive loop

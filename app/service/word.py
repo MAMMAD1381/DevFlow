@@ -41,7 +41,12 @@ async def update_word(db, current_user, word_id, data):
     if word is None:
         logger.warning("user tried to update word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
         raise NotFoundError("word not found")
-    return await word_crud.update_word(db, word, data)
+    
+    updates = {}
+    for field in data.model_fields_set:
+        updates[field] = getattr(data, field)
+    
+    return await word_crud.update_word(db, word, updates)
 
 async def delete_word(db, current_user, word_id):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)

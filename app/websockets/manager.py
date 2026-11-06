@@ -42,6 +42,3 @@ class ConnectionManager:
     async def broadcast_notification(self, message: dict):
         for user_id in list(self.active_connections.keys()):
             await self.push_notification(user_id, message)
-
-
-manager = ConnectionManager()

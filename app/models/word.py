@@ -2,7 +2,7 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -15,7 +15,7 @@ class Word(Base):
     meaning: Mapped[str] = mapped_column(String(1000), nullable=False)
     example_sentence: Mapped[str | None] = mapped_column(String(500), nullable=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True,nullable=False
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
@@ -26,4 +26,7 @@ class Word(Base):
     next_review_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    user: Mapped["User"] = relationship(back_populates="words")  # noqa: UP037, F821
+    reviews: Mapped[list["WordReview"]] = relationship(back_populates="word", passive_deletes=True)  # noqa: UP037, F821
 

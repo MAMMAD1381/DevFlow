@@ -333,10 +333,10 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ### 6.1 Modular monolith and system boundaries
 
-- [ ] Draw module boundaries for the current application (auth, user, word, review, health).
-- [ ] Identify cross-module imports and coupling that make testing or future change difficult.
-- [ ] Improve one boundary at a time, preserving behavior with tests; avoid a large folder-only refactor.
-- [ ] Document when an abstraction improves isolation/testability and when it merely adds indirection.
+- [x] Draw module boundaries for the current application (auth, user, word, review, health).
+- [x] Identify cross-module imports and coupling that make testing or future change difficult.
+- [x] Improve one boundary at a time, preserving behavior with tests; avoid a large folder-only refactor.
+- [x] Document when an abstraction improves isolation/testability and when it merely adds indirection.
 
 ### 6.2 Authentication and service separation
 
