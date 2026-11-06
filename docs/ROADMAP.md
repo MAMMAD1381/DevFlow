@@ -340,11 +340,11 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ### 6.2 Authentication and service separation
 
-- [ ] Compare keeping authentication inside the modular monolith, extracting it into a separately deployed service, and using an external identity provider.
-- [ ] Compare deployment independence, data ownership, network failure modes, authorization propagation, secret management, testing complexity, and operational cost.
-- [ ] Learn the difference between a Python module, a separate process, a separately deployed service, and a microservice.
-- [ ] Create a small architecture experiment or diagram that demonstrates a chosen boundary without prematurely rewriting the working authentication system.
-- [ ] Decide whether an actual separate service is justified for DevFlow or whether a clean module boundary teaches the relevant concept more safely.
+- [x] Compare keeping authentication inside the modular monolith, extracting it into a separately deployed service, and using an external identity provider.
+- [x] Compare deployment independence, data ownership, network failure modes, authorization propagation, secret management, testing complexity, and operational cost.
+- [x] Learn the difference between a Python module, a separate process, a separately deployed service, and a microservice.
+- [x] Create a small architecture experiment or diagram that demonstrates a chosen boundary without prematurely rewriting the working authentication system.
+- [x] Decide whether an actual separate service is justified for DevFlow or whether a clean module boundary teaches the relevant concept more safely. (keeping current state)
 
 ### 6.3 Background tasks, jobs, queues, and workers
 
