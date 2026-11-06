@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     db_pool_timeout: int = 30
     db_pool_recycle: int = 1800
 
+    # websocket configs
+    ping_interval: int = 30
+    pong_timeout: int = 10
+
     # Rate limiting
     rate_limit_enabled: bool = True
     rate_limit_auth_requests: int = 5      # per minute

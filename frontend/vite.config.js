@@ -12,6 +12,7 @@ export default defineConfig({
       '/admin': 'http://localhost:8000',
       '/health': 'http://localhost:8000',
       '/metrics': 'http://localhost:8000',
+      '/ws': 'http://localhost:8000'
     },
   },
 })
