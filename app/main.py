@@ -11,6 +11,7 @@ from app.exceptions.handlers import register_exception_handlers
 from app.logging import setup_logging
 from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
+from app.rabbitmq import RabbitMQ
 from app.redis import close_redis, init_redis
 from app.routes import include_routers
 from app.websockets.manager import ConnectionManager
@@ -42,6 +43,7 @@ async def lifespan(app: FastAPI):
     log_pool_stats()
 
     await init_redis()
+    await RabbitMQ.init()
 
     # Seed admin user if credentials are provided via environment variables.
     # Safe to run on every startup — create_admin is idempotent.
@@ -79,6 +81,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    await RabbitMQ.close()
     await close_redis()
     await engine.dispose()
     logger.info("application shutting down")
