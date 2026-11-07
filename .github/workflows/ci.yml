@@ -45,6 +45,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: devflow
+          RABBITMQ_DEFAULT_PASSWORD: devflow
+        ports:
+          - "5672:5672"
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       # Settings.secret_key has NO default (fail-fast).
       # CI provides it as an env var; we never commit secrets.
@@ -81,6 +94,10 @@ jobs:
           CORS_ORIGINS=http://localhost:3000,something.something
           REDIS_HOST=redis
           REDIS_PORT=6379
+          RABBITMQ_HOST=rabbitmq
+          RABBITMQ_PORT=5672
+          RABBITMQ_USER=devflow
+          RABBITMQ_PASSWORD=devflow
           EOF
 
       - name: Build and start stack
@@ -126,6 +143,71 @@ jobs:
           curl -sS http://localhost:80/health/ready
           echo
 
+      - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)
+        run: |
+          # Start worker in background inside the app container
+          docker compose exec -d app sh -c "python app/worker.py > /tmp/worker.log 2>&1 &"
+
+          # Wait for worker to be ready
+          sleep 5
+
+          # Sign up a user — this enqueues a welcome_email job via RabbitMQ
+          HTTP_CODE=$(curl -sS -w "%{http_code}" -o /dev/null -X POST http://localhost:80/auth/signup \
+            -H "Content-Type: application/json" \
+            -d '{"username":"ciuser","email":"ciuser@example.com","password":"secret123","phone":"09120000000"}')
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Signup failed with HTTP $HTTP_CODE"
+            docker compose logs app
+            exit 1
+          fi
+          echo "Signup succeeded"
+
+          # Wait for worker to process the job (up to 30 seconds)
+          for i in $(seq 1 15); do
+            STATUS=$(docker compose exec -T app python -c "
+          import asyncio
+          from app.database import SessionLocal
+          from sqlalchemy import select
+          from app.models.job import Job
+          async def main():
+              async with SessionLocal() as s:
+                  result = await s.execute(select(Job).where(Job.payload.like('%ciuser@example.com%')))
+                  job = result.scalar_one_or_none()
+                  print(job.status if job else 'not_found')
+          asyncio.run(main())
+          " 2>/dev/null || echo "query_failed")
+                      if [ "$STATUS" = "succeeded" ]; then
+                        echo "Job processed successfully"
+                        break
+                      elif [ "$STATUS" = "failed" ]; then
+                        echo "Job failed"
+                        docker compose logs app
+                        docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+                        exit 1
+                      fi
+                      echo "Waiting for job (attempt $i, status: $STATUS)..."
+                      sleep 2
+                    done
+
+                    # Final check
+                    FINAL_STATUS=$(docker compose exec -T app python -c "
+          import asyncio
+          from app.database import SessionLocal
+          from sqlalchemy import select
+          from app.models.job import Job
+          async def main():
+              async with SessionLocal() as s:
+                  result = await s.execute(select(Job).where(Job.payload.like('%ciuser@example.com%')))
+                  job = result.scalar_one_or_none()
+                  print(job.status if job else 'not_found')
+          asyncio.run(main())
+          " 2>/dev/null || echo "query_failed")
+                    if [ "$FINAL_STATUS" != "succeeded" ]; then
+                      echo "Job did not succeed. Final status: $FINAL_STATUS"
+                      docker compose logs app
+                      docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+                      exit 1
+                    fi
       - name: Stop stack
         run: docker compose down
         if: always()
