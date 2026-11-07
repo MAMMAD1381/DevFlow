@@ -26,10 +26,22 @@ async def create_job(
     return job
 
 
-async def claim_job(db: AsyncSession) -> Job | None:
-    """Atomically claim a pending job: mark it running and return it."""
+async def get_job(db: AsyncSession, job_id: str) -> Job | None:
+    """Get a job by ID."""
+    result = await db.execute(select(Job).where(Job.id == job_id))
+    return result.scalar_one_or_none()
+
+
+async def claim_job(db: AsyncSession, job_id: str) -> Job | None:
+    """Atomically claim a specific pending job: mark it running and return it.
+    
+    Returns None if job doesn't exist or is not pending (already claimed by another worker).
+    """
     result = await db.execute(
-        select(Job).where(Job.status == "pending").order_by(Job.created_at).limit(1)
+        select(Job)
+        .where(Job.id == job_id)
+        .where(Job.status == "pending")
+        .with_for_update(skip_locked=True)
     )
     job = result.scalar_one_or_none()
     if job is None:
