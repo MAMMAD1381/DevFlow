@@ -348,16 +348,25 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ### 6.3 Background tasks, jobs, queues, and workers
 
-- [ ] Compare synchronous request processing, FastAPI `BackgroundTasks`, a separate worker process, a database-backed queue, Redis-backed queues, and broker-based systems.
-- [ ] Understand the difference between a job queue, a message broker, a consumer, a worker, and a scheduler.
-- [ ] Compare durability, delivery semantics, ordering, retries, backpressure, observability, and operational complexity.
-- [ ] Design a job lifecycle with explicit states such as pending, running, succeeded, and failed, plus timestamps and safe error information.
-- [ ] Learn idempotency and design how retries or duplicate deliveries avoid applying the same effect twice.
-- [ ] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
-- [ ] Select one small, meaningful workload or a clearly labelled educational prototype and implement it incrementally using the chosen queue/worker approach.
+- [x] Compare synchronous request processing, FastAPI `BackgroundTasks`, a separate worker process, a database-backed queue, Redis-backed queues, and broker-based systems.
+- [x] Understand the difference between a job queue, a message broker, a consumer, a worker, and a scheduler.
+- [x] Compare durability, delivery semantics, ordering, retries, backpressure, observability, and operational complexity.
+- [x] Design a job lifecycle with explicit states such as pending, running, succeeded, and failed, plus timestamps and safe error information.
+- [x] Learn idempotency and design how retries or duplicate deliveries avoid applying the same effect twice.
+- [x] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
+- [ ] Select one small, meaningful workload (welcome/login email jobs) and implement it incrementally using PostgreSQL + RabbitMQ.
 - [ ] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
 - [ ] Document which parts would change with multiple workers or application instances.
-- [ ] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
+- [x] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
+
+### Decisions recorded (Phase 6.3)
+- Queue backend: PostgreSQL + RabbitMQ
+- Delivery semantics: at-least-once and at-most-once as options, mapped per task type
+- Job lifecycle: pending → running → succeeded/failed (cancelled skipped)
+- Idempotency: skipped (duplicate welcome emails acceptable)
+- Retry: max_retries field, configurable per job
+- Error message: stored on failed jobs
+- Backpressure threshold: 100 pending jobs
 
 ### 6.4 Shared infrastructure and multi-instance behavior
 
@@ -367,12 +376,14 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
 - [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
+- [ ] Test RabbitMQ worker scaling with multiple application instances.
 
 ### 6.5 Architecture review and decision record
 
 - [ ] For each experiment, record the problem, alternatives, selected approach, trade-offs, tests, and what would make us revisit the decision.
 - [ ] Keep an engineering discovery/decision log (a separate `docs/ENGINEERING_DISCOVERY.md` can be created when explicitly requested).
 - [ ] Mark experiments as learning-only unless they have a clear reason to become part of DevFlow's normal execution path.
+- [x] Record Phase 6.3 decision log: PostgreSQL + RabbitMQ choice, delivery semantics mapping, idempotency skip rationale.
 
 **Exit criteria:** You can explain the system boundaries and the trade-offs between in-process code, separate processes, queues, brokers, and separately deployed services, and you have tested at least one meaningful worker/job flow.
 
