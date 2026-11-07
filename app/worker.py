@@ -2,8 +2,11 @@ import asyncio
 import json
 import logging
 
+from sqlalchemy import update
+
 from app.crud.job import claim_job, complete_job, fail_job, increment_retry
 from app.database import SessionLocal
+from app.models.job import Job
 from app.rabbitmq import RabbitMQ
 from app.service.notification import send_login_email, send_welcome_email
 
@@ -70,6 +73,13 @@ async def process_job(db, payload: dict) -> bool:
             await fail_job(db, job_id, str(e))
             return True  # ack, don't retry again
 
+        # Reset to pending for retry
+        await db.execute(
+            update(Job)
+            .where(Job.id == job_id)
+            .values(status="pending", started_at=None)
+        )
+        await db.commit()
         return False  # Don't ack, will be requeued by RabbitMQ
 
 
