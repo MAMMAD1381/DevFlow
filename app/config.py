@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     backup_dir: str = "./backups"
     backup_retention_count: int = 5
 
+    # Rabbit MQ
+    rabbitmq_host: str
+    rabbitmq_port: str
+    rabbitmq_user: str
+    rabbitmq_password: str
+
 settings = Settings()
 
 
