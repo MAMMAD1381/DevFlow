@@ -23,6 +23,10 @@ jobs:
       HEALTH_CHECK_SECRET: ci-health-check-secret-0123456789abcdef
       METRICS_SECRET: ci-metrics-secret-0123456789abcdef
       CORS_ORIGINS: http://localhost:3000,something.something
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: devflow
+      RABBITMQ_PASSWORD: devflow
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
@@ -67,6 +71,10 @@ jobs:
       # async app engine uses asyncpg driver to talk to PostgreSQL.
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
       CORS_ORIGINS: http://localhost:3000,something.something
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: devflow
+      RABBITMQ_PASSWORD: devflow
     steps:
       - uses: actions/checkout@v4        # get your code onto the VM
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
@@ -103,6 +111,9 @@ jobs:
       - name: Build and start stack
         run: docker compose up -d --build
 
+      - name: Run database migrations
+        run: docker compose exec -T app uv run alembic upgrade head
+        
       - name: Wait for app to be ready
         run: |
           for i in $(seq 1 30); do
