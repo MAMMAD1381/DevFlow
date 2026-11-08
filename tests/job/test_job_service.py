@@ -1,7 +1,15 @@
 import json
 
-from app.database import Base, SessionLocal, engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.config import settings
+from app.crud.job import list_pending
+from app.database import Base
 from app.service.job import enqueue_login_email, enqueue_welcome_email
+
+engine = create_async_engine(settings.database_url, poolclass=NullPool)
+SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
 
 async def _clean_db():
@@ -15,7 +23,6 @@ async def test_enqueue_welcome_email_creates_job():
     async with SessionLocal() as session:
         await enqueue_welcome_email(session, email="ali@example.com", username="ali")
 
-        from app.crud.job import list_pending
         pending = await list_pending(session)
         assert len(pending) == 1
         job = pending[0]
@@ -34,7 +41,6 @@ async def test_enqueue_login_email_creates_job():
     async with SessionLocal() as session:
         await enqueue_login_email(session, email="ali@example.com", username="ali")
 
-        from app.crud.job import list_pending
         pending = await list_pending(session)
         assert len(pending) == 1
         job = pending[0]

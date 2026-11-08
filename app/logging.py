@@ -1,5 +1,5 @@
 import json
-import logging
+import logging as stdlib_logging
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -7,14 +7,14 @@ from datetime import UTC, datetime
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
-class RequestIdFilter(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
+class RequestIdFilter(stdlib_logging.Filter):
+    def filter(self, record: stdlib_logging.LogRecord) -> bool:
         record.request_id = request_id_var.get() or "-"
         return True
 
 
-class JsonFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
+class JsonFormatter(stdlib_logging.Formatter):
+    def format(self, record: stdlib_logging.LogRecord) -> str:
         payload = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
@@ -28,11 +28,11 @@ class JsonFormatter(logging.Formatter):
 
 
 def setup_logging() -> None:
-    handler = logging.StreamHandler(sys.stdout)
+    handler = stdlib_logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
     handler.addFilter(RequestIdFilter())
 
-    root = logging.getLogger()
+    root = stdlib_logging.getLogger()
     root.handlers.clear()
     root.addHandler(handler)
-    root.setLevel(logging.INFO)
+    root.setLevel(stdlib_logging.INFO)
