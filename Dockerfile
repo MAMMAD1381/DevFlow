@@ -5,6 +5,12 @@ WORKDIR /app
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Install libpq-dev for PostgreSQL client library (needed by psycopg/asyncpg)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy all project files so uv can resolve the local package
 COPY pyproject.toml uv.lock README.md ./
 COPY app ./app

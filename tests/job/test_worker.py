@@ -1,11 +1,17 @@
 import json
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from app.config import settings
 from app.crud.job import create_job
-from app.database import Base, SessionLocal, engine
+from app.database import Base
 from app.models.job import Job
 from app.worker import process_job
+
+engine = create_async_engine(settings.database_url, poolclass=NullPool)
+SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
 
 async def _clean_db():
