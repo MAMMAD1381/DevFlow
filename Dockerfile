@@ -24,5 +24,5 @@ RUN uv sync --frozen --no-cache --no-dev
 # Expose the application port
 EXPOSE 8000
 
-# Run the application
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application — apply DB migrations first, then start the server
+CMD ["sh", "-c", "uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"]

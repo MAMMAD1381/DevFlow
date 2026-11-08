@@ -21,7 +21,7 @@ async def _clean_db():
 async def test_enqueue_welcome_email_creates_job():
     await _clean_db()
     async with SessionLocal() as session:
-        await enqueue_welcome_email(session, email="ali@example.com", username="ali")
+        await enqueue_welcome_email(session, user_id=1, email="ali@example.com", username="ali")
 
         pending = await list_pending(session)
         assert len(pending) == 1
@@ -32,6 +32,7 @@ async def test_enqueue_welcome_email_creates_job():
         assert job.max_retries == 3
 
         payload = json.loads(job.payload)
+        assert payload["user_id"] == 1
         assert payload["email"] == "ali@example.com"
         assert payload["username"] == "ali"
 
@@ -39,7 +40,7 @@ async def test_enqueue_welcome_email_creates_job():
 async def test_enqueue_login_email_creates_job():
     await _clean_db()
     async with SessionLocal() as session:
-        await enqueue_login_email(session, email="ali@example.com", username="ali")
+        await enqueue_login_email(session, user_id=1, email="ali@example.com", username="ali")
 
         pending = await list_pending(session)
         assert len(pending) == 1
@@ -47,7 +48,9 @@ async def test_enqueue_login_email_creates_job():
         assert job.type == "send_login_email"
         assert job.status == "pending"
         assert job.delivery_semantics == "at_least_once"
+        assert job.max_retries == 3
 
         payload = json.loads(job.payload)
+        assert payload["user_id"] == 1
         assert payload["email"] == "ali@example.com"
         assert payload["username"] == "ali"

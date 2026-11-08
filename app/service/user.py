@@ -37,7 +37,7 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
     )
     logger.info("user signed up", extra={"user_id": user.id, "role": user.role, "email": user.email, "username": user.username, "phone": user.phone})
 
-    await enqueue_welcome_email(db, email=user.email, username=user.username)
+    await enqueue_welcome_email(db, user_id=user.id, email=user.email, username=user.username)
 
     return await auth_service.issue_tokens(db, user)
 
@@ -54,7 +54,7 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
 
     logger.info("user logged in", extra={"user_id": existing_user.id, "email": user.email})
 
-    await enqueue_login_email(db, email=existing_user.email, username=existing_user.username)
+    await enqueue_login_email(db, user_id=existing_user.id, email=existing_user.email, username=existing_user.username)
 
     return await auth_service.issue_tokens(db, existing_user)
 

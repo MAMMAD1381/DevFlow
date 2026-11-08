@@ -4,7 +4,7 @@ import logging
 
 from sqlalchemy import update
 
-from app.crud.job import claim_job, complete_job, fail_job, increment_retry
+from app.crud.job import claim_job, complete_job, fail_job, get_job, increment_retry
 from app.database import SessionLocal
 from app.models.job import Job
 from app.rabbitmq import RabbitMQ
@@ -13,6 +13,7 @@ from app.service.notification import send_login_email, send_welcome_email
 logger = logging.getLogger(__name__)
 
 QUEUE_NAME = "devflow_notifications"
+JOB_COMPLETED_QUEUE = "devflow_job_completed"
 BACKPRESSURE_THRESHOLD = 100
 
 
@@ -52,14 +53,35 @@ async def process_job(db, payload: dict) -> bool:
 
         if job.type == "send_welcome_email":
             await send_welcome_email(data["email"], data["username"])
+            message = {"type": "welcome_email", "message": f"Welcome, {data['username']}!"}
         elif job.type == "send_login_email":
             await send_login_email(data["email"], data["username"], "ip", "device")
+            message = {"type": "login_email", "message": f"{data['username']} logged in."}
         else:
             logger.error("unknown job type", extra={"type": job.type, "job_id": job_id})
             await fail_job(db, job_id, f"unknown job type: {job.type}")
             return True
 
         await complete_job(db, job_id)
+
+        # Publish job-completed event so the main app can push WebSocket notifications
+        user_id = data.get("user_id")
+        if user_id is None:
+            # Try to fetch the job to get user_id from payload if not present
+            job_row = await get_job(db, job_id)
+            if job_row:
+                try:
+                    payload_data = json.loads(job_row.payload)
+                    user_id = payload_data.get("user_id")
+                except Exception:
+                    user_id = None
+
+        if user_id is not None:
+            await RabbitMQ.publish(
+                JOB_COMPLETED_QUEUE,
+                {"user_id": user_id, "notification": message},
+            )
+
         return True
 
     except Exception as e:
@@ -67,9 +89,8 @@ async def process_job(db, payload: dict) -> bool:
         await increment_retry(db, job_id)
 
         # Check if max retries exceeded
-        from app.crud.job import get_job
-        job = await get_job(db, job_id)
-        if job and job.retry_count >= job.max_retries:
+        job_row = await get_job(db, job_id)
+        if job_row and job_row.retry_count >= job_row.max_retries:
             await fail_job(db, job_id, str(e))
             return True  # ack, don't retry again
 

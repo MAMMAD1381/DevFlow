@@ -1,3 +1,5 @@
+import asyncio
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -19,6 +21,35 @@ from app.websockets.manager import ConnectionManager
 setup_logging()
 
 logger = logging.getLogger(__name__)
+
+JOB_COMPLETED_QUEUE = "devflow_job_completed"
+
+
+async def _consume_job_completed(app: FastAPI) -> None:
+    """Background task: consume job-completed events and push WebSocket notifications."""
+    await RabbitMQ.init()
+    channel = RabbitMQ.get_channel()
+    if channel is None:
+        logger.warning("rabbitmq unavailable, job-completed consumer skipped")
+        return
+
+    queue = await channel.declare_queue(JOB_COMPLETED_QUEUE, durable=True)
+    async with queue.iterator() as queue_iter:
+        async for message in queue_iter:
+            async with message.process():
+                try:
+                    payload = json.loads(message.body.decode())
+                    user_id = payload.get("user_id")
+                    notification = payload.get("notification", {})
+                    if user_id is not None:
+                        manager = app.state.manager
+                        await manager.push_notification(user_id, notification)
+                        logger.info(
+                            "pushed job-completed notification",
+                            extra={"user_id": user_id, "notification": notification},
+                        )
+                except Exception as e:
+                    logger.error("job-completed consumer error", extra={"error": str(e)})
 
 
 @asynccontextmanager
@@ -62,6 +93,9 @@ async def lifespan(app: FastAPI):
         logger.info(
             "admin seeder skipped: SEEDER_ADMIN_EMAIL/USERNAME/PASSWORD not set"
         )
+
+    # Start background consumer for job-completed events (WebSocket notifications)
+    asyncio.create_task(_consume_job_completed(app))
 
     pool = engine.pool
     DB_POOL_CHECKEDOUT.set(pool.checkedout())

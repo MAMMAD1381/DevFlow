@@ -9,13 +9,14 @@ from app.rabbitmq import RabbitMQ
 async def enqueue_welcome_email(
     db: AsyncSession,
     *,
+    user_id: int,
     email: str,
     username: str,
 ) -> None:
     job = await create_job(
         db,
         type="send_welcome_email",
-        payload=json.dumps({"email": email, "username": username}),
+        payload=json.dumps({"user_id": user_id, "email": email, "username": username}),
         delivery_semantics="at_least_once",
         max_retries=3,
     )
@@ -25,13 +26,14 @@ async def enqueue_welcome_email(
 async def enqueue_login_email(
     db: AsyncSession,
     *,
+    user_id: int,
     email: str,
     username: str,
 ) -> None:
     job = await create_job(
         db,
         type="send_login_email",
-        payload=json.dumps({"email": email, "username": username}),
+        payload=json.dumps({"user_id": user_id, "email": email, "username": username}),
         delivery_semantics="at_least_once",
         max_retries=3,
     )

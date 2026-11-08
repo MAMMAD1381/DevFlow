@@ -49,10 +49,10 @@ class Settings(BaseSettings):
     backup_retention_count: int = 5
 
     # Rabbit MQ
-    rabbitmq_host: str
-    rabbitmq_port: str
-    rabbitmq_user: str
-    rabbitmq_password: str
+    rabbitmq_host: str = 'rabbitmq'
+    rabbitmq_port: int = 5672
+    rabbitmq_user: str = 'devflow'
+    rabbitmq_password: str = 'devflow'
 
 settings = Settings()
 
