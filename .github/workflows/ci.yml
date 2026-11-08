@@ -113,7 +113,7 @@ jobs:
 
       - name: Run database migrations
         run: docker compose exec -T app uv run alembic upgrade head
-        
+
       - name: Wait for app to be ready
         run: |
           for i in $(seq 1 30); do
@@ -175,50 +175,32 @@ jobs:
 
           # Wait for worker to process the job (up to 30 seconds)
           for i in $(seq 1 15); do
-            STATUS=$(docker compose exec -T app python -c "
-          import asyncio
-          from app.database import SessionLocal
-          from sqlalchemy import select
-          from app.models.job import Job
-          async def main():
-              async with SessionLocal() as s:
-                  result = await s.execute(select(Job).where(Job.payload.like('%ciuser@example.com%')))
-                  job = result.scalar_one_or_none()
-                  print(job.status if job else 'not_found')
-          asyncio.run(main())
-          " 2>/dev/null || echo "query_failed")
-                      if [ "$STATUS" = "succeeded" ]; then
-                        echo "Job processed successfully"
-                        break
-                      elif [ "$STATUS" = "failed" ]; then
-                        echo "Job failed"
-                        docker compose logs app
-                        docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
-                        exit 1
-                      fi
-                      echo "Waiting for job (attempt $i, status: $STATUS)..."
-                      sleep 2
-                    done
+            STATUS=$(docker compose exec -T app psql -U devflow -d devflow -t -c \
+              "SELECT status FROM jobs WHERE payload LIKE '%ciuser@example.com%' ORDER BY created_at DESC LIMIT 1;" \
+              | tr -d '[:space:]')
+            if [ "$STATUS" = "succeeded" ]; then
+              echo "Job processed successfully"
+              break
+            elif [ "$STATUS" = "failed" ]; then
+              echo "Job failed"
+              docker compose logs app
+              docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+              exit 1
+            fi
+            echo "Waiting for job (attempt $i, status: $STATUS)..."
+            sleep 2
+          done
 
-                    # Final check
-                    FINAL_STATUS=$(docker compose exec -T app python -c "
-          import asyncio
-          from app.database import SessionLocal
-          from sqlalchemy import select
-          from app.models.job import Job
-          async def main():
-              async with SessionLocal() as s:
-                  result = await s.execute(select(Job).where(Job.payload.like('%ciuser@example.com%')))
-                  job = result.scalar_one_or_none()
-                  print(job.status if job else 'not_found')
-          asyncio.run(main())
-          " 2>/dev/null || echo "query_failed")
-                    if [ "$FINAL_STATUS" != "succeeded" ]; then
-                      echo "Job did not succeed. Final status: $FINAL_STATUS"
-                      docker compose logs app
-                      docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
-                      exit 1
-                    fi
+          # Final check
+          FINAL_STATUS=$(docker compose exec -T app psql -U devflow -d devflow -t -c \
+            "SELECT status FROM jobs WHERE payload LIKE '%ciuser@example.com%' ORDER BY created_at DESC LIMIT 1;" \
+            | tr -d '[:space:]')
+          if [ "$FINAL_STATUS" != "succeeded" ]; then
+            echo "Job did not succeed. Final status: $FINAL_STATUS"
+            docker compose logs app
+            docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+            exit 1
+          fi
       - name: Stop stack
         run: docker compose down
         if: always()
