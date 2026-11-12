@@ -377,6 +377,7 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
 - [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
 - [ ] Test RabbitMQ worker scaling with multiple application instances.
+- [ ] Make startup admin seeding race-safe: `create_admin` is check-then-insert; two instances seeding concurrently crash on the unique constraint (catch `IntegrityError`, or `ON CONFLICT DO NOTHING` / advisory lock / one-shot init container).
 
 ### 6.5 Architecture review and decision record
 
