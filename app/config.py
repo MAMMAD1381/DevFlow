@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=(".env", ".env.seeder"))
 
     environment: Literal["development", "production"] = "development"
     debug: bool = False
@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     backup_enabled: bool = False
     backup_dir: str = "./backups"
     backup_retention_count: int = 5
+
+    # Admin seeder
+    seeder_admin_email: str | None = None
+    seeder_admin_username: str | None = None
+    seeder_admin_password: str | None = None
 
     # Rabbit MQ
     rabbitmq_host: str = 'rabbitmq'

@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -78,9 +77,13 @@ async def lifespan(app: FastAPI):
 
     # Seed admin user if credentials are provided via environment variables.
     # Safe to run on every startup — create_admin is idempotent.
-    admin_email = os.environ.get("SEEDER_ADMIN_EMAIL")
-    admin_username = os.environ.get("SEEDER_ADMIN_USERNAME")
-    admin_password = os.environ.get("SEEDER_ADMIN_PASSWORD")
+        # Admin seeder (bootstrap-only: creates the first admin, never updates it)
+    admin_email = settings.seeder_admin_email
+    admin_username = settings.seeder_admin_username
+    admin_password = settings.seeder_admin_password
+    # admin_email = os.environ.get("SEEDER_ADMIN_EMAIL")
+    # admin_username = os.environ.get("SEEDER_ADMIN_USERNAME")
+    # admin_password = os.environ.get("SEEDER_ADMIN_PASSWORD")
     if all([admin_email, admin_username, admin_password]):
         async with SessionLocal() as db:
             await create_admin(

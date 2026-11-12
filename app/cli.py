@@ -1,8 +1,8 @@
 # app/cli.py
 import asyncio
-import os
 import sys
 
+from app.config import settings
 from app.crud import user as user_crud
 from app.database import SessionLocal
 from app.security.password import hash_password
@@ -30,9 +30,9 @@ async def create_admin(db, email: str, username: str, password: str):
 
 
 if __name__ == "__main__":
-    email = os.environ.get("SEEDER_ADMIN_EMAIL")
-    username = os.environ.get("SEEDER_ADMIN_USERNAME")
-    password = os.environ.get("SEEDER_ADMIN_PASSWORD")
+    email = settings.seeder_admin_email
+    username = settings.seeder_admin_username
+    password = settings.seeder_admin_password
 
     if not all([email, username, password]):
         print(
