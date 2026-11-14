@@ -151,14 +151,14 @@ jobs:
           curl -sS http://localhost:80/health/live
           echo
           echo "=== Readiness ==="
-          curl -sS http://localhost:80/health/ready
+          curl -sS http://localhost:80/health/ready -H "X-Health-Token: ci-health-check-secret-0123456789abcdef"
           echo
 
 
       - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)
         run: |
           # Start worker in background inside the app container
-          docker compose exec -d app sh -c "python app/worker.py > /tmp/worker.log 2>&1 &"
+          docker compose exec -d app sh -c "uv run python app/worker.py > /tmp/worker.log 2>&1 &"
 
           # Wait for worker to be ready
           sleep 5
@@ -178,7 +178,7 @@ jobs:
 
           # Wait for worker to process the job (up to 30 seconds)
           for i in $(seq 1 15); do
-            STATUS=$(docker compose exec -T app python -c "
+            STATUS=$(docker compose exec -T app uv run python -c "
           import asyncio
           from app.database import SessionLocal
           from sqlalchemy import select
@@ -210,7 +210,7 @@ jobs:
           done
 
           # Final check
-          FINAL_STATUS=$(docker compose exec -T app python -c "
+          FINAL_STATUS=$(docker compose exec -T app uv run python -c "
           import asyncio
           from app.database import SessionLocal
           from sqlalchemy import select
