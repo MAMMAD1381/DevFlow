@@ -9,7 +9,7 @@ from app.cli import create_admin
 from app.config import sanitize_database_url, settings
 from app.database import SessionLocal, engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
-from app.logging import setup_logging
+from app.logging_config import setup_logging
 from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
 from app.rabbitmq import RabbitMQ
