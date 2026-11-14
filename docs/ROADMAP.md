@@ -184,7 +184,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Check which migration paths are actually exercised in CI, including creating a fresh database from migrations.
 - [ ] Produce a short architecture diagram and a list of known limitations. DEFERRED
 - [x] Remove unused `get_users()` CRUD function from `app/crud/user.py` or document its intended future use.
-- [x]decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
+- [x] decide if migration `53a4e85cfa1a_user_set_created_at_default.py` is needed or not.
 - [x] Record the current CI test results and stable test-seam status for both SQLite and PostgreSQL.
 
 ### 3.2 Authorization and administrative roles
@@ -208,13 +208,13 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Add tests for token refresh, logout, expired refresh token, reused refresh token, and revoked token.
 - [x] Ensure password change invalidates existing refresh tokens where appropriate.
 
-### 3.4 Review history table (data integrity for Phase 9)
+### 3.4 Review history table (data integrity for Phase 11)
 
 - [x] Design a `WordReview` table: `word_id`, `user_id`, `rating`, `interval_before`, `interval_after`, `reviewed_at`.
 - [x] Add Alembic migration to create the `WordReview` table.
 - [x] Modify review flow to insert a `WordReview` row on each review while keeping `interval_days` and `next_review_at` as a materialized snapshot.
 - [x] Add tests for review history creation and retrieval.
-- [x] Document that this table is required for Phase 9 review dashboard and accuracy statistics.
+- [x] Document that this table is required for Phase 11 review dashboard and accuracy statistics.
 
 ### 3.5 API usability and security hardening
 
@@ -246,7 +246,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Add tests for `/metrics` endpoint.
 
 
-**Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 9. Admin role and authorization are tested. Token lifecycle supports revocation.
+**Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 11. Admin role and authorization are tested. Token lifecycle supports revocation.
 
 ---
 
@@ -371,7 +371,7 @@ Explore architectural concepts without prematurely rewriting the working system.
 ### 6.4 Shared infrastructure and multi-instance behavior
 
 - [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
-- [ ] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert.
+- [ ] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert. Decide the failure policy when Redis is unavailable (fail-open allows traffic unprotected; fail-closed blocks it).
 - [ ] Define trusted reverse-proxy/client-IP handling for the actual deployment topology.
 - [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
@@ -388,14 +388,94 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 **Exit criteria:** You can explain the system boundaries and the trade-offs between in-process code, separate processes, queues, brokers, and separately deployed services, and you have tested at least one meaningful worker/job flow.
 
+---
+## Phase 7: Production hardening
+
+Purpose: close the correctness, security, observability, and tooling gaps identified in the pre-launch audit, and consolidate on a single database engine. Work through it one issue at a time; each fix follows the usual vertical-slice definition of done. This phase upgrades earlier decisions rather than rewriting their history.
+
+### 7.1 Single database engine (PostgreSQL only)
+
+- [ ] Add a PostgreSQL GUI to the local stack: compare **pgAdmin** vs **Adminer** (weight, features, auth, persistence) and add the chosen one as a Docker Compose service so schema/data/querying are inspectable without `psql`.
+- [ ] Give the GUI a persistent config and a documented access path (localhost port, credentials) in the README.
+- [ ] Remove SQLite support: drop the `aiosqlite` dependency, remove the SQLite engine/`PRAGMA foreign_keys` branch in `app/database.py`, delete the `app.db` artifact, and remove the SQLite fallback in the test fixtures.
+- [ ] Update CI to a single PostgreSQL test job (remove the separate SQLite job); confirm `uv run pytest` and `alembic upgrade head` both run against PostgreSQL only.
+- [ ] Document the rationale and limitations: one engine removes SQLite/PostgreSQL behavioral drift (e.g., SQLite ignores `VARCHAR` length while PostgreSQL enforces it), halves the test matrix, and simplifies reasoning about production.
+- [ ] Note this as an upgrade to the Phase 2.1 decision (dev=SQLite/prod=PostgreSQL) without rewriting that completed checklist.
+
+### 7.2 Correctness and data integrity
+
+- [ ] Map database `IntegrityError` → HTTP 409 in the exception handlers, and make signup/word-creation race-safe (unique constraints + constraint handling instead of check-then-insert alone).
+- [ ] Add a database unique constraint on `words(user_id, word)` with a migration; enforce "one word per user" at the database level.
+- [ ] Validate username and email length against the actual DB column widths (`String(50)` / `String(255)`), closing the local-SQLite-passes/prod-PostgreSQL-500s gap.
+- [ ] Make password change + refresh-token revocation atomic (single transaction); if revocation fails, the password change must not have silently persisted.
+- [ ] Make the review flow atomic: word state update and `WordReview` history insert in one transaction so a crash cannot split them.
+- [ ] Fix the WebSocket heartbeat: use a non-blocking receive with a timeout (or a separate ping task) so idle clients are actually pinged and silent connections are detected; verify with a component test.
+- [ ] Add `proxy_read_timeout` to the nginx `/ws` location so idle WebSocket connections aren't killed at the default 60s.
+- [ ] Fix the worker ack/requeue path so "requeue" actually requeues (the callback's return value must drive ack/nack, not the `message.process()` context exit) — builds on 6.3.
+- [ ] Make RabbitMQ publish failures visible (log a warning, and surface the undelivered job) instead of silently skipping when disconnected.
+- [ ] Add a reconcile sweep for orphaned `pending` jobs (older than a threshold) that re-publishes or fails them.
+- [ ] Add periodic cleanup: call `delete_expired_refresh_tokens` and delete succeeded jobs so the `jobs` and `refresh_tokens` tables don't grow unbounded (a scheduled/periodic task runner).
+- [ ] Replace the `print()` stubs in `app/service/notification.py` with a real SMTP/transactional email client, templates, and failure semantics behind the job pipeline.
+- [ ] Add pagination to `GET /words/due` (and any other unbounded list endpoints) so a heavy user can't trigger an oversized response.
+- [ ] Harden the search/due queries: replace leading-wildcard `ilike` search with a Postgres trigram or `tsvector` index (or another index that fits the query), and add a composite index on `words(user_id, next_review_at)` for the due-words query.
+- [ ] Close the request-size bypass: enforce the body-size limit for chunked transfer-encoding too (currently only `content-length` is checked).
+
+### 7.3 Security
+
+- [ ] Run the API container as a non-root `USER` in the Dockerfile (with a builder stage).
+- [ ] Add startup validation that rejects a missing, too-short, or placeholder `SECRET_KEY` (and health/metrics secrets) — at minimum in production.
+- [ ] Remove `nginx/certs/devflow.key`/`.crt` from git; regenerate locally (openssl/mkcert) and gitignore them if local HTTPS is wanted.
+- [ ] Fix Grafana anonymous admin: disable anonymous access (or set role to Viewer) and change the default admin password.
+- [ ] Add security headers (`X-Content-Type-Options`, `X-Frame-Options`/CSP frame-ancestors, `Referrer-Policy`, and a CSP where feasible) in nginx or middleware.
+- [ ] Rate-limit and cap WebSocket connections (per-user connection cap in `ConnectionManager`; connect-time limit).
+- [ ] Validate/truncate the client-supplied `x-request-id` (or always generate it server-side) to prevent log bloat/injection.
+- [ ] Move the WebSocket auth token out of the query string (e.g., `Sec-WebSocket-Protocol` or first-message auth) so tokens don't land in nginx/uvicorn access logs.
+- [ ] Re-evaluate token storage: compare `localStorage` vs httpOnly cookie (with CSRF handling) for access/refresh tokens; document the decision and threat assumptions.
+- [ ] Stop hardcoding the Prometheus `bearer_token` in `prometheus.yml`; inject it from the environment, and make CI verify Prometheus actually scrapes `/metrics` (not just that `/metrics` returns a status).
+
+### 7.4 Observability
+
+- [ ] Ensure 5xx responses are recorded in the request metrics (currently exceptions raised inside routes bypass the metrics middleware).
+- [ ] Collapse unmatched/404 route labels in the metrics middleware to a single bucket to prevent Prometheus label cardinality blowup.
+- [ ] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
+- [ ] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
+- [ ] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
+- [ ] Add frontend error monitoring (`@sentry/react`) so client-side failures are visible.
+- [ ] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
+
+### 7.5 CI, tooling, and API hygiene
+
+- [ ] Add type checking (mypy) with a strictness baseline; run it in CI and pre-commit.
+- [ ] Add `ruff format --check` and coverage (`pytest-cov`) with a threshold to CI.
+- [ ] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
+- [ ] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes.
+- [ ] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows.
+- [ ] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors.
+- [ ] Add property-based testing (`hypothesis`) for the review scheduler.
+- [ ] Add `.dockerignore` files (root + frontend) and a builder-stage backend image so host `node_modules`/`.env`/`.git` never enter images; add a Dockerfile `HEALTHCHECK`.
+- [ ] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time.
+- [ ] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.
+- [ ] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications.
+- [ ] Decide and apply API versioning (`/v1`) before public use.
+
+### 7.6 Documentation and repository hygiene
+
+- [ ] Write a real `README.md`: prerequisites, setup, run, migrate, test, and the Compose services (including the new PostgreSQL GUI).
+- [ ] Version the `docs/roadmaps/` phase documents (remove the gitignore entry) so phase history is tracked.
+- [ ] Remove the 261KB `New Text Document.txt` from `.github/workflows`.
+- [ ] Fix `seed_admin.ps1` (`Copy-Path` is not a PowerShell cmdlet; use `Copy-Item`).
+- [ ] Document the custom PyPI mirror in `pyproject.toml` and its availability requirement (or move to the default index).
+- [ ] Remove the dead `env_file: .env` from the `prometheus` Compose service.
+
+**Exit criteria:** The app runs on a single database engine (PostgreSQL) with a GUI for local inspection; the known correctness, security, and observability gaps are closed with test evidence; and CI enforces lint, types, coverage, security, and frontend quality before merge.
 
 ---
 
-## Phase 7: AI-assisted word learning
+## Phase 8: AI-assisted word learning
 
 Add AI as an extension of the existing vocabulary feature. Prefer a minimal vertical slice first; use the architecture and job-processing concepts already learned where the use case benefits from them.
 
-### 7.1 AI integration
+### 8.1 AI integration
 
 - [ ] Select one AI provider and implement a minimal working integration.
 - [ ] Store its API key in environment configuration.
@@ -406,7 +486,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Define safe handling of provider data, sensitive information, cost/usage limits, and logging.
 - [ ] Decide which calls should be synchronous and which, if any, should become background jobs based on latency, retries, and user experience.
 
-### 7.2 Word assistance
+### 8.2 Word assistance
 
 - [ ] Generate example sentences for a saved word.
 - [ ] Explain word meanings at an appropriate learner level.
@@ -415,7 +495,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Validate that requests refer to words the current user may access.
 - [ ] Store generated results only when persistence provides a clear benefit.
 
-### 7.3 Ask questions about a word
+### 8.3 Ask questions about a word
 
 - [ ] Add a question-and-answer endpoint scoped to a word.
 - [ ] Supply relevant word information as context to the AI.
@@ -429,11 +509,11 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 
 ---
 
-## Phase 8: Text-based AI tutor
+## Phase 9: Text-based AI tutor
 
 Expand from single-word questions into persistent learning conversations.
 
-### 8.1 Conversation persistence
+### 9.1 Conversation persistence
 
 - [ ] Create `Conversation` and `Message` models.
 - [ ] Define relationships between users, conversations, and messages.
@@ -443,7 +523,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Ensure users can access only their own conversations.
 - [ ] Add tests for ownership, ordering, and persistence.
 
-### 8.2 Text tutor
+### 9.2 Text tutor
 
 - [ ] Add an endpoint to send a message to a conversation.
 - [ ] Persist user messages and assistant responses.
@@ -454,7 +534,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Support feedback settings, such as immediate correction versus feedback after a response.
 - [ ] Pass relevant learner and conversation context to the AI.
 
-### 8.3 Longer conversations and streaming
+### 9.3 Longer conversations and streaming
 
 - [ ] Control how much conversation history is sent to the model.
 - [ ] Learn when to summarize older conversation messages.
@@ -467,11 +547,11 @@ Expand from single-word questions into persistent learning conversations.
 
 ---
 
-## Phase 9: Speech and pronunciation
+## Phase 10: Speech and pronunciation
 
 Implement this in separate, testable steps. Speech recognition, speech generation, pronunciation assessment, and real-time conversation are different capabilities.
 
-### 9.1 Speech recognition
+### 10.1 Speech recognition
 
 - [ ] Accept short audio recordings.
 - [ ] Validate file types, duration, and size.
@@ -480,7 +560,7 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Handle unsupported audio and provider errors.
 - [ ] Define whether audio is retained and when it is deleted.
 
-### 9.2 Spoken learning practice
+### 10.2 Spoken learning practice
 
 - [ ] Feed transcripts into existing grammar-feedback logic.
 - [ ] Compare a transcript against a target sentence where applicable.
@@ -488,20 +568,20 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Keep speech provider integration separate from tutoring logic.
 - [ ] Test audio-processing failures and transcription edge cases.
 
-### 9.3 Pronunciation feedback
+### 10.3 Pronunciation feedback
 
 - [ ] Integrate a provider that explicitly supports pronunciation assessment.
 - [ ] Return pronunciation results separately from grammar feedback.
 - [ ] Explain uncertainty instead of presenting inaccurate scores as facts.
 - [ ] Evaluate results against a set of representative test recordings.
 
-### 9.4 Longer-running audio processing — Optional, advanced
+### 10.4 Longer-running audio processing — Optional, advanced
 
-- [ ] Use the Phase 5 job/worker architecture if audio processing is too long or failure-prone for a normal request.
+- [ ] Use the Phase 6 job/worker architecture if audio processing is too long or failure-prone for a normal request.
 - [ ] Track job states, retries, safe duplicate handling, and recovery.
 - [ ] Store larger audio objects in object storage when needed.
 
-### 9.5 Real-time voice tutor — Optional, advanced
+### 10.5 Real-time voice tutor — Optional, advanced
 
 - [ ] Design a voice-session lifecycle.
 - [ ] Learn WebSockets or an appropriate real-time streaming transport.
@@ -509,22 +589,22 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Handle interruptions, disconnects, and expired sessions.
 - [ ] Measure response latency and reliability.
 
-**Exit criteria:** Learners can practise speaking, receive transcripts and feedback, hear generated speech, and (if 8.5 is pursued) hold voice conversations.
+**Exit criteria:** Learners can practise speaking, receive transcripts and feedback, hear generated speech, and (if 10.5 is pursued) hold voice conversations.
 
 ---
 
-## Phase 10: Review sessions and assessments
+## Phase 11: Review sessions and assessments
 
 Extend the existing learning records instead of building a disconnected exam system. Use review-history data from Phase 3.
 
-### 10.1 Review dashboard
+### 11.1 Review dashboard
 
 - [ ] Show vocabulary due for review.
 - [ ] Show review history and accuracy (using `WordReview` table from Phase 3).
 - [ ] Identify words that are repeatedly answered incorrectly.
 - [ ] Recommend what to review next.
 
-### 10.2 Quiz sessions
+### 11.2 Quiz sessions
 
 - [ ] Define reusable exercise types and grading rules.
 - [ ] Implement vocabulary recall and multiple-choice questions.
@@ -533,30 +613,60 @@ Extend the existing learning records instead of building a disconnected exam sys
 - [ ] Show results and explanations after completion.
 - [ ] Add tests for scoring and incomplete attempts.
 
-### 10.3 Broader assessments — Optional, advanced
+### 11.3 Broader assessments — Optional, advanced
 
 - [ ] Add fill-in-the-blank and sentence-construction exercises.
 - [ ] Add grammar-focused question sets.
 - [ ] Add timed exams and randomized question selection.
 - [ ] Add writing assessment with a defined rubric.
-- [ ] Integrate speaking assessment with the Phase 8 speech features.
+- [ ] Integrate speaking assessment with the Phase 10 speech features.
 - [ ] Store assessment results so learner progress can be compared over time.
 
 **Exit criteria:** The app can measure vocabulary and grammar performance, track completed assessments, and direct learners toward areas that need improvement.
 
 ---
 
-## Phase 11: Final deployment and release operations
+## Phase 12: Account identity and verification
+
+Add verified identities and third-party login before launch. Build on the transactional-email delivery and job pipeline from Phase 7.
+
+### 12.1 Email verification
+
+- [ ] Add an email-verification token/flag (model + migration) and a "send verification email" job reusing the Phase 7 email pipeline.
+- [ ] Add a verification-link endpoint (expiry, resend, rate limiting, one-time use).
+- [ ] Decide and implement the gating policy: signup blocked until verified, or login allowed with an unverified flag.
+- [ ] Add tests for expired/invalid/reused tokens and resend limits.
+
+### 12.2 Phone verification
+
+- [ ] Choose an SMS provider (Twilio, or an Iranian provider such as Kavenegar/Melipayamak for the `09xxxxxxxxx` format) and integrate it behind a service boundary.
+- [ ] Implement an OTP flow: send code, verify code, expiry, reuse prevention, and resend cooldown.
+- [ ] Rate-limit OTP requests per phone and per account.
+- [ ] Decide whether phone is optional or required, and how it interacts with the existing `phone` uniqueness.
+
+### 12.3 Google / OAuth login
+
+- [ ] Compare rolling OAuth2/OIDC by hand vs an established library (`authlib`), and document the trade-offs.
+- [ ] Implement Google sign-in (works locally: Google accepts `localhost` redirect URIs, so this is testable without a public server).
+- [ ] Add account linking: map an OAuth `provider` + `subject` to an existing user (and handle email collisions safely).
+- [ ] Store the provider/subject with a uniqueness constraint; never store provider access tokens unless required and documented.
+- [ ] Add tests for the OAuth callback, account linking, and email-collision behavior.
+
+**Exit criteria:** A user can verify their email and phone and sign in with Google; identities are enforceable and account linking is safe.
+
+---
+
+## Phase 13: Final deployment and release operations
 
 Operational concepts should already have been explored locally in Phase 3. This phase applies and verifies them in the actual deployment environment. Deployment is deliberately late in the learning sequence, but not the first time backups, observability, or recovery are practised.
 
-### 11.1 Choose and document the target
+### 13.1 Choose and document the target
 
 - [ ] Compare appropriate server/hosting options and identify cost, access, persistence, network, and operational constraints.
 - [ ] Define required services, ports, DNS/TLS, secrets, persistent storage, and resource limits.
 - [ ] Document the intended architecture and recovery expectations.
 
-### 11.2 Release pipeline and deployment
+### 13.2 Release pipeline and deployment
 
 - [ ] Extend CI with the appropriate production-image build and checks.
 - [ ] Decide whether deployment should be automatic or require an explicit release action.
@@ -566,7 +676,7 @@ Operational concepts should already have been explored locally in Phase 3. This 
 - [ ] Configure health checks, restart behavior, TLS, trusted proxy headers, and request-size/rate limits for the actual topology.
 - [ ] Mark the existing Phase 2.2 deployment checkbox complete only after the real deployment has been tested.
 
-### 11.3 Verify operation and recovery
+### 13.3 Verify operation and recovery
 
 - [ ] Verify that logs, request IDs, error monitoring, and relevant metrics work in the deployed environment.
 - [ ] Verify backups are being created and are recoverable from the actual backup location.
