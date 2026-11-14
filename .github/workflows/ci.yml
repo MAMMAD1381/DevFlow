@@ -111,9 +111,6 @@ jobs:
       - name: Build and start stack
         run: docker compose up -d --build
 
-      - name: Run database migrations
-        run: docker compose exec -T app uv run alembic upgrade head
-
       - name: Wait for app to be ready
         run: |
           for i in $(seq 1 30); do
