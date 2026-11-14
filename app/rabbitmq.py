@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -15,23 +16,49 @@ class RabbitMQ:
     _connection: AbstractRobustConnection | None = None
     _channel: AbstractRobustChannel | None = None
 
+    # Number of connection attempts and delay between retries.
+    # RabbitMQ's container healthcheck can pass before the AMQP port is ready,
+    # so we retry instead of failing on the first attempt.
+    _INIT_RETRIES = 10
+    _INIT_RETRY_DELAY = 2  # seconds
+
     @classmethod
     async def init(cls) -> None:
-        """Create and store the RabbitMQ connection and channel."""
-        try:
-            cls._connection = await aio_pika.connect_robust(
-                host=settings.rabbitmq_host,
-                port=settings.rabbitmq_port,
-                login=settings.rabbitmq_user,
-                password=settings.rabbitmq_password,
-            )
-            cls._channel = await cls._connection.channel()
-            await cls._channel.set_qos(prefetch_count=1)
-            logger.info("rabbitmq connected")
-        except Exception as e:
-            logger.warning("rabbitmq unavailable, continuing without it", extra={"error": str(e)})
-            cls._connection = None
-            cls._channel = None
+        """Create and store the RabbitMQ connection and channel.
+
+        Retries with a fixed delay because the broker may be reachable at the
+        TCP level but not yet accepting AMQP connections (e.g. right after the
+        container healthcheck passes in CI).
+        """
+        last_error: Exception | None = None
+        for attempt in range(1, cls._INIT_RETRIES + 1):
+            try:
+                cls._connection = await aio_pika.connect_robust(
+                    host=settings.rabbitmq_host,
+                    port=settings.rabbitmq_port,
+                    login=settings.rabbitmq_user,
+                    password=settings.rabbitmq_password,
+                )
+                cls._channel = await cls._connection.channel()
+                await cls._channel.set_qos(prefetch_count=1)
+                logger.info("rabbitmq connected", extra={"attempt": attempt})
+                return
+            except Exception as e:
+                last_error = e
+                logger.warning(
+                    "rabbitmq connection attempt failed, retrying",
+                    extra={"attempt": attempt, "error": str(e)},
+                )
+                if attempt < cls._INIT_RETRIES:
+                    await asyncio.sleep(cls._INIT_RETRY_DELAY)
+
+        logger.warning(
+            "rabbitmq unavailable after %d retries, continuing without it",
+            cls._INIT_RETRIES,
+            extra={"error": str(last_error) if last_error else None},
+        )
+        cls._connection = None
+        cls._channel = None
 
     @classmethod
     async def close(cls) -> None:
