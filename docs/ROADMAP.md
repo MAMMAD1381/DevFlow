@@ -208,13 +208,13 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Add tests for token refresh, logout, expired refresh token, reused refresh token, and revoked token.
 - [x] Ensure password change invalidates existing refresh tokens where appropriate.
 
-### 3.4 Review history table (data integrity for Phase 11)
+### 3.4 Review history table (data integrity for Phase 12)
 
 - [x] Design a `WordReview` table: `word_id`, `user_id`, `rating`, `interval_before`, `interval_after`, `reviewed_at`.
 - [x] Add Alembic migration to create the `WordReview` table.
 - [x] Modify review flow to insert a `WordReview` row on each review while keeping `interval_days` and `next_review_at` as a materialized snapshot.
 - [x] Add tests for review history creation and retrieval.
-- [x] Document that this table is required for Phase 11 review dashboard and accuracy statistics.
+- [x] Document that this table is required for Phase 12 review dashboard and accuracy statistics.
 
 ### 3.5 API usability and security hardening
 
@@ -246,7 +246,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Add tests for `/metrics` endpoint.
 
 
-**Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 11. Admin role and authorization are tested. Token lifecycle supports revocation.
+**Exit criteria:** The core application is hardened, observable, and recoverable. The `WordReview` table exists to support Phase 12. Admin role and authorization are tested. Token lifecycle supports revocation.
 
 ---
 
@@ -356,6 +356,12 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [x] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
 - [ ] Select one small, meaningful workload (welcome/login email jobs) and implement it incrementally using PostgreSQL + RabbitMQ.
 - [ ] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
+- [ ] Fix `worker_loop()` DB session lifecycle: open a fresh `SessionLocal()` per message inside `RabbitMQ.consume()` instead of sharing one long-lived session across all jobs (`PendingRollbackError`/stale state risk).
+- [ ] Recover stale `running` jobs: if a worker crashes mid-job after `claim_job()`, redelivered messages currently get ACK'd and dropped because `claim_job()` only matches `pending` — add lease/timeout recovery for stuck `running` jobs.
+- [ ] Pass real client `ip` and `device` metadata (or remove unused fields) instead of hardcoded `"ip", "device"` strings in `worker.py` login email jobs.
+- [ ] Harden `_consume_job_completed()` in `app/main.py`: use a dedicated channel/reconnect loop and track/cancel the background task cleanly on shutdown.
+- [ ] Add a `worker` service to `docker-compose.yml` so `docker compose up` runs the full background-job pipeline without manual `docker compose exec`.
+- [ ] Add automated tests for `worker_loop()`, `RabbitMQ.consume()`, and stale-`running` crash recovery.
 - [ ] Document which parts would change with multiple workers or application instances.
 - [x] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
 
@@ -372,7 +378,8 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 - [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
 - [ ] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert. Decide the failure policy when Redis is unavailable (fail-open allows traffic unprotected; fail-closed blocks it).
-- [ ] Define trusted reverse-proxy/client-IP handling for the actual deployment topology.
+- [ ] Harden `RateLimitMiddleware` + `app/redis.py`: catch `RedisError` at runtime so a Redis drop after startup doesn't trigger HTTP 500s, add Redis healthcheck/reconnect logic in `docker-compose.yml` + `app/redis.py`, make sliding-window check+add atomic (Lua script/pipeline), and fix `zadd({str(now): now})` same-timestamp key collision.
+- [ ] Define trusted reverse-proxy/client-IP handling for the actual deployment topology, and restrict `ProxyHeadersMiddleware` (`X-Forwarded-Proto`) to trusted proxy IPs only.
 - [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
 - [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
@@ -406,9 +413,14 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 - [ ] Map database `IntegrityError` → HTTP 409 in the exception handlers, and make signup/word-creation race-safe (unique constraints + constraint handling instead of check-then-insert alone).
 - [ ] Add a database unique constraint on `words(user_id, word)` with a migration; enforce "one word per user" at the database level.
-- [ ] Validate username and email length against the actual DB column widths (`String(50)` / `String(255)`), closing the local-SQLite-passes/prod-PostgreSQL-500s gap.
+- [ ] Validate username and email length against the actual DB column widths (`String(50)` / `String(255)`), closing the local-SQLite-passes/prod-PostgreSQL-500s gap; reject blank/whitespace-only usernames (`UserCreate`/`UserUpdate`), and remove input phone format validation from `UserResponse` so serialization cannot 500 on non-standard stored values.
+- [ ] Allow clearing optional user fields (`phone: null`) in `PATCH /users/me` using `model_fields_set` (matching `update_word`) instead of ignoring `None` in `app/crud/user.py`.
+- [ ] Make refresh-token rotation race-safe under concurrent `POST /auth/refresh` requests (`SELECT ... FOR UPDATE` or conditional `UPDATE ... WHERE revoked_at IS NULL`).
 - [ ] Make password change + refresh-token revocation atomic (single transaction); if revocation fails, the password change must not have silently persisted.
 - [ ] Make the review flow atomic: word state update and `WordReview` history insert in one transaction so a crash cannot split them.
+- [ ] Include `next_review_at` (and `interval_days`) in `GET /words/due` response schema so due-word clients have real scheduling metadata.
+- [ ] Remove the unused `db: Depends(get_db)` dependency from `/ws/notifications` so idle WebSockets do not hold Postgres pool connections open indefinitely and exhaust the pool.
+- [ ] Fix WebSocket lifecycle & concurrency: verify user still exists at connect time, close active WebSockets on user deletion (`delete_user`), and iterate a snapshot copy of `active_connections[user_id]` in `ConnectionManager.push_notification()` so concurrent disconnects cannot skip sockets.
 - [ ] Fix the WebSocket heartbeat: use a non-blocking receive with a timeout (or a separate ping task) so idle clients are actually pinged and silent connections are detected; verify with a component test.
 - [ ] Add `proxy_read_timeout` to the nginx `/ws` location so idle WebSocket connections aren't killed at the default 60s.
 - [ ] Fix the worker ack/requeue path so "requeue" actually requeues (the callback's return value must drive ack/nack, not the `message.process()` context exit) — builds on 6.3.
@@ -417,7 +429,8 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [ ] Add periodic cleanup: call `delete_expired_refresh_tokens` and delete succeeded jobs so the `jobs` and `refresh_tokens` tables don't grow unbounded (a scheduled/periodic task runner).
 - [ ] Replace the `print()` stubs in `app/service/notification.py` with a real SMTP/transactional email client, templates, and failure semantics behind the job pipeline.
 - [ ] Add pagination to `GET /words/due` (and any other unbounded list endpoints) so a heavy user can't trigger an oversized response.
-- [ ] Harden the search/due queries: replace leading-wildcard `ilike` search with a Postgres trigram or `tsvector` index (or another index that fits the query), and add a composite index on `words(user_id, next_review_at)` for the due-words query.
+- [ ] Harden the search/due queries: escape `%`, `_`, and `\` wildcards in word search, replace leading-wildcard `ilike` search with a Postgres trigram or `tsvector` index (or another index that fits the query), and add a composite index on `words(user_id, next_review_at)` for the due-words query.
+- [ ] Fix `alembic/env.py` `run_migrations_offline()` to resolve `DATABASE_URL` from settings/env instead of `alembic.ini`'s SQLite URL.
 - [ ] Close the request-size bypass: enforce the body-size limit for chunked transfer-encoding too (currently only `content-length` is checked).
 
 ### 7.3 Security
@@ -431,6 +444,9 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [ ] Validate/truncate the client-supplied `x-request-id` (or always generate it server-side) to prevent log bloat/injection.
 - [ ] Move the WebSocket auth token out of the query string (e.g., `Sec-WebSocket-Protocol` or first-message auth) so tokens don't land in nginx/uvicorn access logs.
 - [ ] Re-evaluate token storage: compare `localStorage` vs httpOnly cookie (with CSRF handling) for access/refresh tokens; document the decision and threat assumptions.
+- [ ] Use `secrets.compare_digest` instead of `!=` in `verify_health_token` and `verify_metrics_token`.
+- [ ] Catch `KeyError` and `ValueError` in `decode_access_token` (`app/security/jwt.py`) so malformed payloads (missing/non-int `sub`) return `None` (401) instead of 500.
+- [ ] Disable `/docs`, `/redoc`, and `/openapi.json` when `environment == "production"`, and remove public `/metrics`, `/docs`, and `/openapi.json` proxy blocks from `nginx/nginx.conf`.
 - [ ] Stop hardcoding the Prometheus `bearer_token` in `prometheus.yml`; inject it from the environment, and make CI verify Prometheus actually scrapes `/metrics` (not just that `/metrics` returns a status).
 
 ### 7.4 Observability
@@ -447,6 +463,8 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 - [ ] Add type checking (mypy) with a strictness baseline; run it in CI and pre-commit.
 - [ ] Add `ruff format --check` and coverage (`pytest-cov`) with a threshold to CI.
+- [ ] Fix broken/missing tests: add the missing `assert resp.status_code == 401` in `tests/review/test_review_words.py:test_review_without_token_returns_401` (and remove duplicate assert), add real `/ws/notifications` WebSocket integration tests in `tests/notification/test_websocket.py`, and fix `_FakeRedisSortedSet` in `tests/conftest.py` (`{member: score}` instead of `{score: member}`).
+- [ ] Make `test-docker-smoke` `curl` checks (`/` and `/metrics` 200/404) assert expected status codes and fail on mismatch instead of printing status codes and exiting 0.
 - [ ] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
 - [ ] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes.
 - [ ] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows.
@@ -455,8 +473,8 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [ ] Add `.dockerignore` files (root + frontend) and a builder-stage backend image so host `node_modules`/`.env`/`.git` never enter images; add a Dockerfile `HEALTHCHECK`.
 - [ ] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time.
 - [ ] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.
-- [ ] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications.
-- [ ] Decide and apply API versioning (`/v1`) before public use.
+- [ ] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications (completed in Phase 8).
+- [ ] Decide and apply API versioning/prefix (`/api/v1`) before public use, and separate backend proxy routes from React SPA routes in `nginx/nginx.conf` + `frontend/Dockerfile` (`COPY nginx.conf`) so browser reloads on `/words`, `/words/:id/*`, and `/admin` hit the SPA instead of FastAPI.
 
 ### 7.6 Documentation and repository hygiene
 
@@ -471,11 +489,44 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 ---
 
-## Phase 8: AI-assisted word learning
+## Phase 8: Frontend Rebuild & Redesign
+
+Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend built against the hardened Phase 7 `/api/v1` contract and auth architecture.
+
+### 8.1 Frontend foundation, typing, and proxy routing
+
+- [ ] Rebuild the frontend in TypeScript with a consistent styling system (e.g., Tailwind CSS, replacing ad-hoc inline styles) and clean route/component structure.
+- [ ] Enforce ESLint + Prettier and wire generated OpenAPI types (`openapi-typescript` / `orval`) into all API calls and component props so backend schema changes fail at compile time.
+- [ ] Fix Nginx + Docker SPA serving: copy `frontend/nginx.conf` (with `try_files $uri $uri/ /index.html`) in `frontend/Dockerfile`, remove dead `/api` blocks if unused, and ensure `nginx/nginx.conf` routes `/api/*` + `/ws` to FastAPI and all SPA routes (`/words`, `/words/:id/*`, `/review`, `/profile`, `/admin`) to the frontend.
+- [ ] Derive the WebSocket URL dynamically (`ws://` or `wss://` from `window.location.host` unless overridden via runtime config) instead of hardcoding `ws://localhost:8000`.
+
+### 8.2 Centralized API client, auth state, and WebSocket sync
+
+- [ ] Build a single `apiRequest()` client that always verifies `res.ok` before parsing responses and normalizes all FastAPI error payloads (including 422 validation arrays) so UI components never render raw error objects or crash React.
+- [ ] Synchronize `AuthContext` state with silent token refresh (`tryRefresh()`), profile updates (`updateUser()`), and password changes (clear/re-auth revoked refresh tokens cleanly without stale UI or full-page reload hacks).
+- [ ] Reconnect the notification WebSocket with the latest access token after refresh, and make `NotificationBell` toggleable/dismissible with explicit open/close state.
+
+### 8.3 Redesigned learning workflows and UX
+
+- [ ] Redesign Auth flows (Login, Signup) with clear field validation and accessible error/loading states.
+- [ ] Redesign Vocabulary management (list, search, pagination, create, edit, review history): make `example_sentence` properly optional (no bogus `required` attribute or `null` controlled-input warnings) and fix search/pagination state transitions.
+- [ ] Redesign the Spaced-Repetition Review flow (flashcard/reveal UX): safely format `next_review_at` (no `"Invalid Date"` or `1970-01-01` fallback on `null`), omit empty quotes when `example_sentence` is `null`, and support paginated due-word batches.
+- [ ] Redesign Profile (including clearing optional `phone: null` and instant `Navbar` username sync) and Admin user management views.
+
+### 8.4 Frontend testing and CI verification
+
+- [ ] Add Vitest + React Testing Library tests covering auth refresh, word CRUD + 422 error rendering, optional fields, review flow, profile updates, and `NotificationBell` toggle/dismiss behavior.
+- [ ] Add end-to-end browser tests (e.g., Playwright) running through the Nginx gateway to verify full user journeys, direct navigation/F5 reloads on `/words` and `/admin`, and real-time WebSocket notifications in CI.
+
+**Exit criteria:** The frontend builds with zero TypeScript/ESLint errors, survives browser reloads behind Nginx on all routes, stays synchronized across token refresh and WebSockets, and passes unit, component, and browser E2E checks in CI.
+
+---
+
+## Phase 9: AI-assisted word learning
 
 Add AI as an extension of the existing vocabulary feature. Prefer a minimal vertical slice first; use the architecture and job-processing concepts already learned where the use case benefits from them.
 
-### 8.1 AI integration
+### 9.1 AI integration
 
 - [ ] Select one AI provider and implement a minimal working integration.
 - [ ] Store its API key in environment configuration.
@@ -486,7 +537,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Define safe handling of provider data, sensitive information, cost/usage limits, and logging.
 - [ ] Decide which calls should be synchronous and which, if any, should become background jobs based on latency, retries, and user experience.
 
-### 8.2 Word assistance
+### 9.2 Word assistance
 
 - [ ] Generate example sentences for a saved word.
 - [ ] Explain word meanings at an appropriate learner level.
@@ -495,7 +546,7 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 - [ ] Validate that requests refer to words the current user may access.
 - [ ] Store generated results only when persistence provides a clear benefit.
 
-### 8.3 Ask questions about a word
+### 9.3 Ask questions about a word
 
 - [ ] Add a question-and-answer endpoint scoped to a word.
 - [ ] Supply relevant word information as context to the AI.
@@ -509,11 +560,11 @@ Add AI as an extension of the existing vocabulary feature. Prefer a minimal vert
 
 ---
 
-## Phase 9: Text-based AI tutor
+## Phase 10: Text-based AI tutor
 
 Expand from single-word questions into persistent learning conversations.
 
-### 9.1 Conversation persistence
+### 10.1 Conversation persistence
 
 - [ ] Create `Conversation` and `Message` models.
 - [ ] Define relationships between users, conversations, and messages.
@@ -523,7 +574,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Ensure users can access only their own conversations.
 - [ ] Add tests for ownership, ordering, and persistence.
 
-### 9.2 Text tutor
+### 10.2 Text tutor
 
 - [ ] Add an endpoint to send a message to a conversation.
 - [ ] Persist user messages and assistant responses.
@@ -534,7 +585,7 @@ Expand from single-word questions into persistent learning conversations.
 - [ ] Support feedback settings, such as immediate correction versus feedback after a response.
 - [ ] Pass relevant learner and conversation context to the AI.
 
-### 9.3 Longer conversations and streaming
+### 10.3 Longer conversations and streaming
 
 - [ ] Control how much conversation history is sent to the model.
 - [ ] Learn when to summarize older conversation messages.
@@ -547,11 +598,11 @@ Expand from single-word questions into persistent learning conversations.
 
 ---
 
-## Phase 10: Speech and pronunciation
+## Phase 11: Speech and pronunciation
 
 Implement this in separate, testable steps. Speech recognition, speech generation, pronunciation assessment, and real-time conversation are different capabilities.
 
-### 10.1 Speech recognition
+### 11.1 Speech recognition
 
 - [ ] Accept short audio recordings.
 - [ ] Validate file types, duration, and size.
@@ -560,7 +611,7 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Handle unsupported audio and provider errors.
 - [ ] Define whether audio is retained and when it is deleted.
 
-### 10.2 Spoken learning practice
+### 11.2 Spoken learning practice
 
 - [ ] Feed transcripts into existing grammar-feedback logic.
 - [ ] Compare a transcript against a target sentence where applicable.
@@ -568,20 +619,20 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Keep speech provider integration separate from tutoring logic.
 - [ ] Test audio-processing failures and transcription edge cases.
 
-### 10.3 Pronunciation feedback
+### 11.3 Pronunciation feedback
 
 - [ ] Integrate a provider that explicitly supports pronunciation assessment.
 - [ ] Return pronunciation results separately from grammar feedback.
 - [ ] Explain uncertainty instead of presenting inaccurate scores as facts.
 - [ ] Evaluate results against a set of representative test recordings.
 
-### 10.4 Longer-running audio processing — Optional, advanced
+### 11.4 Longer-running audio processing — Optional, advanced
 
 - [ ] Use the Phase 6 job/worker architecture if audio processing is too long or failure-prone for a normal request.
 - [ ] Track job states, retries, safe duplicate handling, and recovery.
 - [ ] Store larger audio objects in object storage when needed.
 
-### 10.5 Real-time voice tutor — Optional, advanced
+### 11.5 Real-time voice tutor — Optional, advanced
 
 - [ ] Design a voice-session lifecycle.
 - [ ] Learn WebSockets or an appropriate real-time streaming transport.
@@ -589,22 +640,22 @@ Implement this in separate, testable steps. Speech recognition, speech generatio
 - [ ] Handle interruptions, disconnects, and expired sessions.
 - [ ] Measure response latency and reliability.
 
-**Exit criteria:** Learners can practise speaking, receive transcripts and feedback, hear generated speech, and (if 10.5 is pursued) hold voice conversations.
+**Exit criteria:** Learners can practise speaking, receive transcripts and feedback, hear generated speech, and (if 11.5 is pursued) hold voice conversations.
 
 ---
 
-## Phase 11: Review sessions and assessments
+## Phase 12: Review sessions and assessments
 
 Extend the existing learning records instead of building a disconnected exam system. Use review-history data from Phase 3.
 
-### 11.1 Review dashboard
+### 12.1 Review dashboard
 
 - [ ] Show vocabulary due for review.
 - [ ] Show review history and accuracy (using `WordReview` table from Phase 3).
 - [ ] Identify words that are repeatedly answered incorrectly.
 - [ ] Recommend what to review next.
 
-### 11.2 Quiz sessions
+### 12.2 Quiz sessions
 
 - [ ] Define reusable exercise types and grading rules.
 - [ ] Implement vocabulary recall and multiple-choice questions.
@@ -613,38 +664,38 @@ Extend the existing learning records instead of building a disconnected exam sys
 - [ ] Show results and explanations after completion.
 - [ ] Add tests for scoring and incomplete attempts.
 
-### 11.3 Broader assessments — Optional, advanced
+### 12.3 Broader assessments — Optional, advanced
 
 - [ ] Add fill-in-the-blank and sentence-construction exercises.
 - [ ] Add grammar-focused question sets.
 - [ ] Add timed exams and randomized question selection.
 - [ ] Add writing assessment with a defined rubric.
-- [ ] Integrate speaking assessment with the Phase 10 speech features.
+- [ ] Integrate speaking assessment with the Phase 11 speech features.
 - [ ] Store assessment results so learner progress can be compared over time.
 
 **Exit criteria:** The app can measure vocabulary and grammar performance, track completed assessments, and direct learners toward areas that need improvement.
 
 ---
 
-## Phase 12: Account identity and verification
+## Phase 13: Account identity and verification
 
 Add verified identities and third-party login before launch. Build on the transactional-email delivery and job pipeline from Phase 7.
 
-### 12.1 Email verification
+### 13.1 Email verification
 
 - [ ] Add an email-verification token/flag (model + migration) and a "send verification email" job reusing the Phase 7 email pipeline.
 - [ ] Add a verification-link endpoint (expiry, resend, rate limiting, one-time use).
 - [ ] Decide and implement the gating policy: signup blocked until verified, or login allowed with an unverified flag.
 - [ ] Add tests for expired/invalid/reused tokens and resend limits.
 
-### 12.2 Phone verification
+### 13.2 Phone verification
 
 - [ ] Choose an SMS provider (Twilio, or an Iranian provider such as Kavenegar/Melipayamak for the `09xxxxxxxxx` format) and integrate it behind a service boundary.
 - [ ] Implement an OTP flow: send code, verify code, expiry, reuse prevention, and resend cooldown.
 - [ ] Rate-limit OTP requests per phone and per account.
 - [ ] Decide whether phone is optional or required, and how it interacts with the existing `phone` uniqueness.
 
-### 12.3 Google / OAuth login
+### 13.3 Google / OAuth login
 
 - [ ] Compare rolling OAuth2/OIDC by hand vs an established library (`authlib`), and document the trade-offs.
 - [ ] Implement Google sign-in (works locally: Google accepts `localhost` redirect URIs, so this is testable without a public server).
@@ -656,17 +707,17 @@ Add verified identities and third-party login before launch. Build on the transa
 
 ---
 
-## Phase 13: Final deployment and release operations
+## Phase 14: Final deployment and release operations
 
 Operational concepts should already have been explored locally in Phase 3. This phase applies and verifies them in the actual deployment environment. Deployment is deliberately late in the learning sequence, but not the first time backups, observability, or recovery are practised.
 
-### 13.1 Choose and document the target
+### 14.1 Choose and document the target
 
 - [ ] Compare appropriate server/hosting options and identify cost, access, persistence, network, and operational constraints.
 - [ ] Define required services, ports, DNS/TLS, secrets, persistent storage, and resource limits.
 - [ ] Document the intended architecture and recovery expectations.
 
-### 13.2 Release pipeline and deployment
+### 14.2 Release pipeline and deployment
 
 - [ ] Extend CI with the appropriate production-image build and checks.
 - [ ] Decide whether deployment should be automatic or require an explicit release action.
@@ -676,7 +727,7 @@ Operational concepts should already have been explored locally in Phase 3. This 
 - [ ] Configure health checks, restart behavior, TLS, trusted proxy headers, and request-size/rate limits for the actual topology.
 - [ ] Mark the existing Phase 2.2 deployment checkbox complete only after the real deployment has been tested.
 
-### 13.3 Verify operation and recovery
+### 14.3 Verify operation and recovery
 
 - [ ] Verify that logs, request IDs, error monitoring, and relevant metrics work in the deployed environment.
 - [ ] Verify backups are being created and are recoverable from the actual backup location.
