@@ -1,6 +1,6 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job import Job
@@ -32,22 +32,50 @@ async def get_job(db: AsyncSession, job_id: str) -> Job | None:
     return result.scalar_one_or_none()
 
 
-async def claim_job(db: AsyncSession, job_id: str) -> Job | None:
-    """Atomically claim a specific pending job: mark it running and return it.
-    
-    Returns None if job doesn't exist or is not pending (already claimed by another worker).
+async def claim_job(
+    db: AsyncSession,
+    job_id: str,
+    *,
+    lease_seconds: int = 300,
+) -> Job | None:
+    """Atomically claim a pending job or reclaim an expired running job.
+
+    Returns None if the job doesn't exist, is already succeeded/failed, is
+    actively running within its lease, or exceeded max_retries after timing out.
     """
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(seconds=lease_seconds)
+
     result = await db.execute(
         select(Job)
         .where(Job.id == job_id)
-        .where(Job.status == "pending")
+        .where(
+            or_(
+                Job.status == "pending",
+                and_(
+                    Job.status == "running",
+                    Job.started_at.is_not(None),
+                    Job.started_at < cutoff,
+                ),
+            )
+        )
         .with_for_update(skip_locked=True)
     )
     job = result.scalar_one_or_none()
     if job is None:
         return None
+
+    if job.status == "running":
+        job.retry_count += 1
+        if job.retry_count >= job.max_retries:
+            job.status = "failed"
+            job.error_message = "worker lease expired (max retries exceeded)"
+            job.completed_at = now
+            await db.commit()
+            return None
+
     job.status = "running"
-    job.started_at = datetime.now(UTC)
+    job.started_at = now
     await db.commit()
     await db.refresh(job)
     return job
@@ -85,3 +113,37 @@ async def list_pending(db: AsyncSession) -> list[Job]:
         select(Job).where(Job.status == "pending").order_by(Job.created_at)
     )
     return list(result.scalars().all())
+
+async def recover_stale_running_jobs(
+    db: AsyncSession,
+    *,
+    lease_seconds: int = 300,
+) -> list[Job]:
+    """Find running jobs past lease_seconds; reset to pending or mark failed."""
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(seconds=lease_seconds)
+
+    result = await db.execute(
+        select(Job)
+        .where(Job.status == "running")
+        .where(Job.started_at.is_not(None))
+        .where(Job.started_at < cutoff)
+        .with_for_update(skip_locked=True)
+    )
+    stale_jobs = list(result.scalars().all())
+    requeued: list[Job] = []
+
+    for job in stale_jobs:
+        job.retry_count += 1
+        if job.retry_count >= job.max_retries:
+            job.status = "failed"
+            job.error_message = "worker lease expired (max retries exceeded)"
+            job.completed_at = now
+        else:
+            job.status = "pending"
+            job.started_at = None
+            requeued.append(job)
+
+    if stale_jobs:
+        await db.commit()
+    return requeued

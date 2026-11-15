@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -12,6 +13,7 @@ from app.crud.job import (
     fail_job,
     increment_retry,
     list_pending,
+    recover_stale_running_jobs,
 )
 from app.database import Base
 from app.models.job import Job
@@ -137,3 +139,97 @@ async def test_list_pending_filters_completed():
         pending = await list_pending(session)
         assert len(pending) == 1
         assert pending[0].id == job2.id
+
+async def test_claim_job_does_not_steal_active_running_job():
+    await _clean_db()
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "ali@example.com", "username": "ali"}),
+        )
+        claimed = await claim_job(session, job.id, lease_seconds=300)
+        assert claimed is not None
+
+        second_claim = await claim_job(session, job.id, lease_seconds=300)
+        assert second_claim is None
+
+
+async def test_claim_job_reclaims_expired_running_job():
+    await _clean_db()
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "ali@example.com", "username": "ali"}),
+            max_retries=3,
+        )
+        await claim_job(session, job.id)
+        job.started_at = datetime.now(UTC) - timedelta(seconds=600)
+        await session.commit()
+
+        reclaimed = await claim_job(session, job.id, lease_seconds=300)
+        assert reclaimed is not None
+        assert reclaimed.status == "running"
+        assert reclaimed.retry_count == 1
+
+
+async def test_claim_job_fails_expired_running_job_at_max_retries():
+    await _clean_db()
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "ali@example.com", "username": "ali"}),
+            max_retries=1,
+        )
+        await claim_job(session, job.id)
+        job.started_at = datetime.now(UTC) - timedelta(seconds=600)
+        await session.commit()
+
+        reclaimed = await claim_job(session, job.id, lease_seconds=300)
+        assert reclaimed is None
+
+        async with SessionLocal() as verify_session:
+            result = await verify_session.execute(select(Job).where(Job.id == job.id))
+            updated = result.scalar_one()
+            assert updated.status == "failed"
+            assert updated.retry_count == 1
+            assert updated.completed_at is not None
+
+
+async def test_recover_stale_running_jobs_resets_and_fails():
+    await _clean_db()
+    async with SessionLocal() as session:
+        retryable = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "a@example.com", "username": "a"}),
+            max_retries=3,
+        )
+        exhausted = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "b@example.com", "username": "b"}),
+            max_retries=1,
+        )
+        await claim_job(session, retryable.id)
+        await claim_job(session, exhausted.id)
+
+        old_time = datetime.now(UTC) - timedelta(seconds=600)
+        retryable.started_at = old_time
+        exhausted.started_at = old_time
+        await session.commit()
+
+        requeued = await recover_stale_running_jobs(session, lease_seconds=300)
+        assert [j.id for j in requeued] == [retryable.id]
+
+        async with SessionLocal() as verify_session:
+            r1 = await verify_session.execute(select(Job).where(Job.id == retryable.id))
+            r2 = await verify_session.execute(select(Job).where(Job.id == exhausted.id))
+            j1, j2 = r1.scalar_one(), r2.scalar_one()
+            assert j1.status == "pending"
+            assert j1.started_at is None
+            assert j1.retry_count == 1
+            assert j2.status == "failed"
+            assert j2.retry_count == 1

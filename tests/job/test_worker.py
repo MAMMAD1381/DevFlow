@@ -117,3 +117,32 @@ async def test_process_job_unknown_type_fails():
 async def test_process_job_missing_job_id_acks():
     result = await process_job(None, {"type": "send_welcome_email", "payload": {}})
     assert result is True
+
+
+async def test_handle_message_opens_fresh_session_per_message(monkeypatch):
+    import app.worker as worker_module
+
+    opened_sessions = 0
+    processed_payloads = []
+
+    class _FakeSessionCtx:
+        async def __aenter__(self):
+            nonlocal opened_sessions
+            opened_sessions += 1
+            return object()
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    async def _fake_process_job(db, payload):
+        processed_payloads.append((db, payload))
+        return True
+
+    monkeypatch.setattr(worker_module, "SessionLocal", _FakeSessionCtx)
+    monkeypatch.setattr(worker_module, "process_job", _fake_process_job)
+
+    await worker_module._handle_message({"job_id": "1"})
+    await worker_module._handle_message({"job_id": "2"})
+
+    assert opened_sessions == 2
+    assert processed_payloads[0][0] is not processed_payloads[1][0]

@@ -4,7 +4,14 @@ import logging
 
 from sqlalchemy import update
 
-from app.crud.job import claim_job, complete_job, fail_job, get_job, increment_retry
+from app.crud.job import (
+    claim_job,
+    complete_job,
+    fail_job,
+    get_job,
+    increment_retry,
+    recover_stale_running_jobs,
+)
 from app.database import SessionLocal
 from app.models.job import Job
 from app.rabbitmq import RabbitMQ
@@ -104,6 +111,24 @@ async def process_job(db, payload: dict) -> bool:
         return False  # Don't ack, will be requeued by RabbitMQ
 
 
+async def recover_stale_jobs(lease_seconds: int = 300) -> int:
+    """Reset stale running jobs (or fail at max_retries) and re-publish them."""
+    async with SessionLocal() as db:
+        requeued = await recover_stale_running_jobs(db, lease_seconds=lease_seconds)
+
+    for job in requeued:
+        await RabbitMQ.publish(QUEUE_NAME, {"job_id": str(job.id)})
+
+    if requeued:
+        logger.info("re-published recovered stale jobs", extra={"count": len(requeued)})
+    return len(requeued)
+
+
+async def _handle_message(payload: dict) -> None:
+    async with SessionLocal() as db:
+        await process_job(db, payload)
+
+
 async def worker_loop() -> None:
     """Main worker loop.
 
@@ -113,15 +138,10 @@ async def worker_loop() -> None:
     """
     while True:
         await RabbitMQ.init()
+        if RabbitMQ.get_channel() is not None:
+            await recover_stale_jobs()
 
-        async with SessionLocal() as db:
-            async def callback(payload: dict) -> None:
-                ack = await process_job(db, payload)
-                if ack:
-                    # Message already acked by message.process() context manager
-                    pass
-
-            await RabbitMQ.consume(QUEUE_NAME, callback)
+        await RabbitMQ.consume(QUEUE_NAME, _handle_message)
 
         # consume() returned — connection was lost. Wait and reconnect.
         logger.warning("rabbitmq consume loop ended, reconnecting in 5 seconds")
