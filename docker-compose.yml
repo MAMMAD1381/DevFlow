@@ -37,6 +37,30 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+  worker:
+    build: .
+    container_name: devflow-worker
+    command: ["/app/.venv/bin/python", "-m", "app.worker"]
+    restart: on-failure
+    env_file:
+      - .env
+      - path: .env.seeder
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://devflow:devflow@postgres:5432/devflow
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: devflow
+      RABBITMQ_PASSWORD: devflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      app:
+        condition: service_started
   frontend:
     build:
       context: ./frontend

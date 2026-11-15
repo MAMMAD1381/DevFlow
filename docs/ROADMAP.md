@@ -356,11 +356,11 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [x] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
 - [ ] Select one small, meaningful workload (welcome/login email jobs) and implement it incrementally using PostgreSQL + RabbitMQ.
 - [ ] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
-- [ ] Fix `worker_loop()` DB session lifecycle: open a fresh `SessionLocal()` per message inside `RabbitMQ.consume()` instead of sharing one long-lived session across all jobs (`PendingRollbackError`/stale state risk).
-- [ ] Recover stale `running` jobs: if a worker crashes mid-job after `claim_job()`, redelivered messages currently get ACK'd and dropped because `claim_job()` only matches `pending` — add lease/timeout recovery for stuck `running` jobs.
+- [x] Fix `worker_loop()` DB session lifecycle: open a fresh `SessionLocal()` per message inside `RabbitMQ.consume()` instead of sharing one long-lived session across all jobs (`PendingRollbackError`/stale state risk).
+- [x] Recover stale `running` jobs: if a worker crashes mid-job after `claim_job()`, redelivered messages currently get ACK'd and dropped because `claim_job()` only matches `pending` — add lease/timeout recovery for stuck `running` jobs.
 - [ ] Pass real client `ip` and `device` metadata (or remove unused fields) instead of hardcoded `"ip", "device"` strings in `worker.py` login email jobs.
 - [ ] Harden `_consume_job_completed()` in `app/main.py`: use a dedicated channel/reconnect loop and track/cancel the background task cleanly on shutdown.
-- [ ] Add a `worker` service to `docker-compose.yml` so `docker compose up` runs the full background-job pipeline without manual `docker compose exec`.
+- [x] Add a `worker` service to `docker-compose.yml` so `docker compose up` runs the full background-job pipeline without manual `docker compose exec`.
 - [ ] Add automated tests for `worker_loop()`, `RabbitMQ.consume()`, and stale-`running` crash recovery.
 - [ ] Document which parts would change with multiple workers or application instances.
 - [x] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
