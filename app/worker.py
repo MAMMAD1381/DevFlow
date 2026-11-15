@@ -105,17 +105,27 @@ async def process_job(db, payload: dict) -> bool:
 
 
 async def worker_loop() -> None:
-    """Main worker loop."""
-    await RabbitMQ.init()
+    """Main worker loop.
 
-    async with SessionLocal() as db:
-        async def callback(payload: dict) -> None:
-            ack = await process_job(db, payload)
-            if ack:
-                # Message already acked by message.process() context manager
-                pass
+    Keeps reconnecting to RabbitMQ if the connection is lost, so the worker
+    does not exit when the broker is slow to become available or temporarily
+    unreachable.
+    """
+    while True:
+        await RabbitMQ.init()
 
-        await RabbitMQ.consume(QUEUE_NAME, callback)
+        async with SessionLocal() as db:
+            async def callback(payload: dict) -> None:
+                ack = await process_job(db, payload)
+                if ack:
+                    # Message already acked by message.process() context manager
+                    pass
+
+            await RabbitMQ.consume(QUEUE_NAME, callback)
+
+        # consume() returned — connection was lost. Wait and reconnect.
+        logger.warning("rabbitmq consume loop ended, reconnecting in 5 seconds")
+        await asyncio.sleep(5)
 
 
 def main() -> None:

@@ -71,7 +71,7 @@ jobs:
       # async app engine uses asyncpg driver to talk to PostgreSQL.
       DATABASE_URL: postgresql+asyncpg://devflow:devflow@localhost:5432/devflow
       CORS_ORIGINS: http://localhost:3000,something.something
-      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_HOST: localhost
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: devflow
       RABBITMQ_PASSWORD: devflow
@@ -155,7 +155,7 @@ jobs:
       - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)
         run: |
           # Start worker in background inside the app container
-          docker compose exec -d app sh -c "uv run python -m app.worker > /tmp/worker.log 2>&1 &"
+          docker compose exec -d app sh -c "exec /app/.venv/bin/python -m app.worker > /tmp/worker.log 2>&1"
 
           # Wait for worker to be ready
           sleep 5
@@ -175,7 +175,7 @@ jobs:
 
           # Wait for worker to process the job (up to 30 seconds)
           for i in $(seq 1 15); do
-            STATUS=$(docker compose exec -T app uv run python -c "
+            STATUS=$(docker compose exec -T app /app/.venv/bin/python -c "
           import asyncio
           from app.database import SessionLocal
           from sqlalchemy import select
@@ -198,6 +198,7 @@ jobs:
             elif [ "$STATUS" = "failed" ]; then
               echo "Job failed"
               docker compose logs app
+              docker compose logs rabbitmq
               docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
               exit 1
             fi
@@ -207,7 +208,7 @@ jobs:
           done
 
           # Final check
-          FINAL_STATUS=$(docker compose exec -T app uv run python -c "
+          FINAL_STATUS=$(docker compose exec -T app /app/.venv/bin/python -c "
           import asyncio
           from app.database import SessionLocal
           from sqlalchemy import select
@@ -227,6 +228,7 @@ jobs:
           if [ "$FINAL_STATUS" != "succeeded" ]; then
             echo "Job did not succeed. Final status: $FINAL_STATUS"
             docker compose logs app
+            docker compose logs rabbitmq
             docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
             exit 1
           fi
