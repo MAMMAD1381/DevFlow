@@ -355,14 +355,14 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [x] Learn idempotency and design how retries or duplicate deliveries avoid applying the same effect twice.
 - [x] Learn timeout, retry/backoff, maximum attempts, cancellation, graceful shutdown, and failed-job inspection/recovery.
 - [x] Select one small, meaningful workload (welcome/login email jobs) and implement it incrementally using PostgreSQL + RabbitMQ.
-- [ ] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
+- [x] Test worker crashes, duplicate delivery, retry exhaustion, partial failure, and recovery from a queued job.
 - [x] Fix `worker_loop()` DB session lifecycle: open a fresh `SessionLocal()` per message inside `RabbitMQ.consume()` instead of sharing one long-lived session across all jobs (`PendingRollbackError`/stale state risk).
 - [x] Recover stale `running` jobs: if a worker crashes mid-job after `claim_job()`, redelivered messages currently get ACK'd and dropped because `claim_job()` only matches `pending` — add lease/timeout recovery for stuck `running` jobs.
 - [x] Pass real client `ip` and `device` metadata (or remove unused fields) instead of hardcoded `"ip", "device"` strings in `worker.py` login email jobs.
 - [x] Harden `_consume_job_completed()` in `app/main.py`: use a dedicated channel/reconnect loop and track/cancel the background task cleanly on shutdown.
 - [x] Add a `worker` service to `docker-compose.yml` so `docker compose up` runs the full background-job pipeline without manual `docker compose exec`.
-- [ ] Add automated tests for `worker_loop()`, `RabbitMQ.consume()`, and stale-`running` crash recovery.
-- [ ] Document which parts would change with multiple workers or application instances.
+- [x] Add automated tests for `worker_loop()`, `RabbitMQ.consume()`, and stale-`running` crash recovery.
+- [x] Document which parts would change with multiple workers or application instances.
 - [x] Do not add a queue to simple work that should remain synchronous without first explaining the actual benefit.
 
 ### Decisions recorded (Phase 6.3)
@@ -373,6 +373,8 @@ Explore architectural concepts without prematurely rewriting the working system.
 - Retry: max_retries field, configurable per job
 - Error message: stored on failed jobs
 - Backpressure threshold: 100 pending jobs
+- Multi-worker scaling: RabbitMQ round-robins deliveries (`prefetch_count=1`) and PostgreSQL `claim_job()` / `recover_stale_running_jobs()` use `FOR UPDATE SKIP LOCKED`, so multiple `worker` processes safely avoid double-claiming; high-load backpressure would benefit from a delay/DLQ mechanism instead of immediate requeue churn, and silent mid-run crashes still need a periodic reconciler if active workers don't reconnect.
+- Multi-app-instance impact (bridging into Phase 6.4): `devflow_job_completed` is currently a competing-consumer queue and `ConnectionManager` holds WebSockets in process-local memory—with multiple `app` instances, a completion event delivered to `app-2` cannot reach a user's WebSocket connected to `app-1` without a fanout/pub-sub layer (e.g., RabbitMQ fanout exchange or Redis Pub/Sub). Startup `create_admin()` seeding and in-memory middleware state also require coordination in Phase 6.4.
 
 ### 6.4 Shared infrastructure and multi-instance behavior
 
