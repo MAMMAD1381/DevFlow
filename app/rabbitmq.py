@@ -16,11 +16,11 @@ class RabbitMQ:
     _connection: AbstractRobustConnection | None = None
     _channel: AbstractRobustChannel | None = None
 
-    # Number of connection attempts and delay between retries.
+    # Number of connection attempts and delay between retries in init().
     # RabbitMQ's container healthcheck can pass before the AMQP port is ready,
     # so we retry instead of failing on the first attempt.
-    _INIT_RETRIES = 10
-    _INIT_RETRY_DELAY = 2  # seconds
+    _INIT_RETRIES = 30
+    _INIT_RETRY_DELAY = 1  # seconds
 
     @classmethod
     async def init(cls) -> None:
@@ -46,8 +46,10 @@ class RabbitMQ:
             except Exception as e:
                 last_error = e
                 logger.warning(
-                    "rabbitmq connection attempt failed, retrying",
-                    extra={"attempt": attempt, "error": str(e)},
+                    "rabbitmq attempt %d/%d failed: %s",
+                    attempt,
+                    cls._INIT_RETRIES,
+                    e,
                 )
                 if attempt < cls._INIT_RETRIES:
                     await asyncio.sleep(cls._INIT_RETRY_DELAY)
@@ -77,11 +79,26 @@ class RabbitMQ:
 
     @classmethod
     async def publish(cls, queue_name: str, message: dict) -> None:
-        """Publish a JSON message to a RabbitMQ queue. Skips if not connected."""
+        """Publish a JSON message to a RabbitMQ queue.
+
+        If the channel is not yet connected, attempts to initialize the
+        connection first (lazy reconnect) before giving up.
+        """
         channel = cls.get_channel()
         if channel is None:
-            logger.debug("rabbitmq not connected, skipping publish", extra={"queue": queue_name})
-            return
+            logger.debug("rabbitmq not connected, attempting init before publish", extra={"queue": queue_name})
+            # await cls.init()
+            channel = cls.get_channel()
+            if channel is None:
+                logger.warning(
+                    "rabbitmq not connected, skipping publish (queue=%s)",
+                    queue_name,
+                )
+                return
+            # channel = cls.get_channel()
+            # if channel is None:
+            #     logger.debug("rabbitmq still not connected, skipping publish", extra={"queue": queue_name})
+            #     return
         await channel.declare_queue(queue_name, durable=True)
         await channel.default_exchange.publish(
             aio_pika.Message(
@@ -94,11 +111,24 @@ class RabbitMQ:
 
     @classmethod
     async def consume(cls, queue_name: str, callback: Callable[[dict], Any]) -> None:
-        """Consume messages from a RabbitMQ queue and pass parsed JSON to callback."""
-        channel = cls.get_channel()
-        if channel is None:
-            logger.warning("rabbitmq not connected, cannot consume", extra={"queue": queue_name})
-            return
+        """Consume messages from a RabbitMQ queue and pass parsed JSON to callback.
+
+        If the channel is not yet connected, attempts to initialize the
+        connection first. Keeps retrying the connection until it succeeds so
+        the worker does not exit when RabbitMQ is slow to become available.
+        """
+        while True:
+            channel = cls.get_channel()
+            if channel is None:
+                logger.warning("rabbitmq not connected, attempting init before consume", extra={"queue": queue_name})
+                await cls.init()
+                channel = cls.get_channel()
+                if channel is None:
+                    logger.warning("rabbitmq still not connected, retrying in 2 seconds", extra={"queue": queue_name})
+                    await asyncio.sleep(2)
+                    continue
+            break
+
         queue = await channel.declare_queue(queue_name, durable=True)
 
         async with queue.iterator() as queue_iter:

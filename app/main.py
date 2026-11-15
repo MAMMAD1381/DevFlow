@@ -26,7 +26,7 @@ JOB_COMPLETED_QUEUE = "devflow_job_completed"
 
 async def _consume_job_completed(app: FastAPI) -> None:
     """Background task: consume job-completed events and push WebSocket notifications."""
-    await RabbitMQ.init()
+    # await RabbitMQ.init()
     channel = RabbitMQ.get_channel()
     if channel is None:
         logger.warning("rabbitmq unavailable, job-completed consumer skipped")
@@ -81,9 +81,6 @@ async def lifespan(app: FastAPI):
     admin_email = settings.seeder_admin_email
     admin_username = settings.seeder_admin_username
     admin_password = settings.seeder_admin_password
-    # admin_email = os.environ.get("SEEDER_ADMIN_EMAIL")
-    # admin_username = os.environ.get("SEEDER_ADMIN_USERNAME")
-    # admin_password = os.environ.get("SEEDER_ADMIN_PASSWORD")
     if all([admin_email, admin_username, admin_password]):
         async with SessionLocal() as db:
             await create_admin(

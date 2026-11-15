@@ -8,6 +8,7 @@ from app.config import settings
 from app.crud import user as user_crud
 from app.database import Base, get_db
 from app.main import app
+from app.rabbitmq import RabbitMQ
 from app.redis import _redis_state
 from app.security.password import hash_password
 
@@ -184,3 +185,13 @@ async def admin_headers(client, admin_user):
     assert resp.status_code == 200
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+@pytest.fixture(autouse=True)
+def rabbitmq_setup(monkeypatch):
+    """Stub RabbitMQ in tests so endpoints do not connect to a real broker."""
+    async def _noop(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(RabbitMQ, "init", _noop)
+    monkeypatch.setattr(RabbitMQ, "close", _noop)
+    monkeypatch.setattr(RabbitMQ, "publish", _noop)

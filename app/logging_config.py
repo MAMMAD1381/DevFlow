@@ -22,6 +22,9 @@ class JsonFormatter(stdlib_logging.Formatter):
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", "-"),
         }
+        error = getattr(record, "error", None)
+        if error is not None:
+            payload["error"] = error
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload)
