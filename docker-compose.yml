@@ -27,7 +27,7 @@ services:
     container_name: devflow-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: devflow
-      RABBITMQ_DEFAULT_PASSWORD: devflow
+      RABBITMQ_DEFAULT_PASS: devflow
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"

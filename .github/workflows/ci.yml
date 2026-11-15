@@ -54,7 +54,7 @@ jobs:
         image: rabbitmq:3-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: devflow
-          RABBITMQ_DEFAULT_PASSWORD: devflow
+          RABBITMQ_DEFAULT_PASS: devflow
         ports:
           - "5672:5672"
         options: >-
