@@ -78,6 +78,17 @@ class RabbitMQ:
         return cls._channel
 
     @classmethod
+    async def open_channel(
+        cls, *, prefetch_count: int = 1
+    ) -> AbstractRobustChannel | None:
+        """Open a dedicated channel on the shared connection (for long-lived consumers)."""
+        if cls._connection is None or cls._connection.is_closed:
+            return None
+        channel = await cls._connection.channel()
+        await channel.set_qos(prefetch_count=prefetch_count)
+        return channel
+
+    @classmethod
     async def publish(cls, queue_name: str, message: dict) -> None:
         """Publish a JSON message to a RabbitMQ queue.
 
@@ -95,10 +106,6 @@ class RabbitMQ:
                     queue_name,
                 )
                 return
-            # channel = cls.get_channel()
-            # if channel is None:
-            #     logger.debug("rabbitmq still not connected, skipping publish", extra={"queue": queue_name})
-            #     return
         await channel.declare_queue(queue_name, durable=True)
         await channel.default_exchange.publish(
             aio_pika.Message(

@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
@@ -26,29 +26,58 @@ JOB_COMPLETED_QUEUE = "devflow_job_completed"
 
 async def _consume_job_completed(app: FastAPI) -> None:
     """Background task: consume job-completed events and push WebSocket notifications."""
-    # await RabbitMQ.init()
-    channel = RabbitMQ.get_channel()
-    if channel is None:
-        logger.warning("rabbitmq unavailable, job-completed consumer skipped")
-        return
+    while True:
+        channel = None
+        try:
+            channel = await RabbitMQ.open_channel(prefetch_count=10)
+            if channel is None:
+                await RabbitMQ.init()
+                channel = await RabbitMQ.open_channel(prefetch_count=10)
 
-    queue = await channel.declare_queue(JOB_COMPLETED_QUEUE, durable=True)
-    async with queue.iterator() as queue_iter:
-        async for message in queue_iter:
-            async with message.process():
-                try:
-                    payload = json.loads(message.body.decode())
-                    user_id = payload.get("user_id")
-                    notification = payload.get("notification", {})
-                    if user_id is not None:
-                        manager = app.state.manager
-                        await manager.push_notification(user_id, notification)
-                        logger.info(
-                            "pushed job-completed notification",
-                            extra={"user_id": user_id, "notification": notification},
-                        )
-                except Exception as e:
-                    logger.error("job-completed consumer error", extra={"error": str(e)})
+            if channel is None:
+                logger.warning(
+                    "rabbitmq unavailable, retrying job-completed consumer in 5s"
+                )
+                await asyncio.sleep(5)
+                continue
+
+            queue = await channel.declare_queue(JOB_COMPLETED_QUEUE, durable=True)
+            async with queue.iterator() as queue_iter:
+                async for message in queue_iter:
+                    async with message.process():
+                        try:
+                            payload = json.loads(message.body.decode())
+                            user_id = payload.get("user_id")
+                            notification = payload.get("notification", {})
+                            if user_id is not None:
+                                await app.state.manager.push_notification(
+                                    user_id, notification
+                                )
+                                logger.info(
+                                    "pushed job-completed notification",
+                                    extra={
+                                        "user_id": user_id,
+                                        "notification": notification,
+                                    },
+                                )
+                        except Exception as e:
+                            logger.error(
+                                "job-completed consumer error",
+                                extra={"error": str(e)},
+                            )
+        except asyncio.CancelledError:
+            logger.info("job-completed consumer cancelled")
+            raise
+        except Exception as e:
+            logger.warning(
+                "job-completed consumer disconnected, reconnecting in 5s",
+                extra={"error": str(e)},
+            )
+            await asyncio.sleep(5)
+        finally:
+            if channel is not None and not channel.is_closed:
+                with suppress(Exception):
+                    await channel.close()
 
 
 @asynccontextmanager
@@ -95,7 +124,7 @@ async def lifespan(app: FastAPI):
         )
 
     # Start background consumer for job-completed events (WebSocket notifications)
-    asyncio.create_task(_consume_job_completed(app))
+    app.state.job_completed_task = asyncio.create_task(_consume_job_completed(app))
 
     pool = engine.pool
     DB_POOL_CHECKEDOUT.set(pool.checkedout())
@@ -114,6 +143,12 @@ async def lifespan(app: FastAPI):
         logger.info("sentry error monitoring disabled (SENTRY_DSN not set)")
 
     yield
+
+    job_completed_task = getattr(app.state, "job_completed_task", None)
+    if job_completed_task is not None:
+        job_completed_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await job_completed_task
 
     await RabbitMQ.close()
     await close_redis()
