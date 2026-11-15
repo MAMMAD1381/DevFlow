@@ -154,12 +154,6 @@ jobs:
 
       - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)
         run: |
-          # Start worker in background inside the app container
-          docker compose exec -d app sh -c "exec /app/.venv/bin/python -m app.worker > /tmp/worker.log 2>&1"
-
-          # Wait for worker to be ready
-          sleep 5
-
           # Sign up a user — this enqueues a welcome_email job via RabbitMQ
           HTTP_CODE=$(curl -sS -w "%{http_code}" -o /dev/null -X POST http://localhost:80/auth/signup \
             -H "Content-Type: application/json" \
@@ -199,7 +193,7 @@ jobs:
               echo "Job failed"
               docker compose logs app
               docker compose logs rabbitmq
-              docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+              docker compose logs worker
               exit 1
             fi
 
