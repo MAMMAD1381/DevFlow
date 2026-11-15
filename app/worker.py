@@ -62,7 +62,7 @@ async def process_job(db, payload: dict) -> bool:
             await send_welcome_email(data["email"], data["username"])
             message = {"type": "welcome_email", "message": f"Welcome, {data['username']}!"}
         elif job.type == "send_login_email":
-            await send_login_email(data["email"], data["username"], "ip", "device")
+            await send_login_email(data["email"], data["username"])
             message = {"type": "login_email", "message": f"{data['username']} logged in."}
         else:
             logger.error("unknown job type", extra={"type": job.type, "job_id": job_id})

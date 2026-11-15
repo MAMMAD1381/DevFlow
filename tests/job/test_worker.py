@@ -146,3 +146,31 @@ async def test_handle_message_opens_fresh_session_per_message(monkeypatch):
 
     assert opened_sessions == 2
     assert processed_payloads[0][0] is not processed_payloads[1][0]
+
+async def test_process_job_login_email_succeeds():
+    await _clean_db()
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_login_email",
+            payload=json.dumps({"user_id": 1, "email": "ali@example.com", "username": "ali"}),
+        )
+
+        import app.worker as worker_module
+
+        called_with = []
+        original = worker_module.send_login_email
+
+        async def _mock_send(email, username):
+            called_with.append((email, username))
+
+        worker_module.send_login_email = _mock_send
+        try:
+            result = await process_job(session, {"job_id": job.id})
+            assert result is True
+            assert called_with == [("ali@example.com", "ali")]
+
+            result_q = await session.execute(select(Job).where(Job.id == job.id))
+            assert result_q.scalar_one().status == "succeeded"
+        finally:
+            worker_module.send_login_email = original
