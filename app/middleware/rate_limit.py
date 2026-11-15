@@ -1,11 +1,45 @@
+import logging
+import time
 from collections.abc import Callable
+from uuid import uuid4
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import settings
-from app.redis import get_redis
+from app.redis import ensure_redis
+
+logger = logging.getLogger(__name__)
+
+_SLIDING_WINDOW_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local member = ARGV[4]
+
+local cutoff = now - window
+redis.call("ZREMRANGEBYSCORE", key, 0, cutoff)
+local count = redis.call("ZCARD", key)
+
+if count >= limit then
+    local oldest = redis.call("ZRANGE", key, 0, 0, "WITHSCORES")
+    local retry_after = window
+    if #oldest >= 2 then
+        retry_after = math.floor(window - (now - tonumber(oldest[2]))) + 1
+    end
+    if retry_after < 1 then
+        retry_after = 1
+    end
+    return {0, retry_after}
+end
+
+redis.call("ZADD", key, now, member)
+redis.call("EXPIRE", key, window + 1)
+return {1, 0}
+"""
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -27,56 +61,83 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return f"rl:api:{client_ip}"
 
     def _window(self, path: str) -> int:
-        return settings.rate_limit_auth_window if self._is_auth(path) else settings.rate_limit_api_window
+        if self._is_auth(path):
+            return settings.rate_limit_auth_window
+        return settings.rate_limit_api_window
 
     def _limit(self, path: str) -> int:
-        return settings.rate_limit_auth_requests if self._is_auth(path) else settings.rate_limit_api_requests
+        if self._is_auth(path):
+            return settings.rate_limit_auth_requests
+        return settings.rate_limit_api_requests
 
-    async def _check_limit_redis(self, client_ip: str, path: str) -> tuple[bool, int]:
+    async def _check_limit_redis(
+        self, client_ip: str, path: str
+    ) -> tuple[bool | None, int]:
         """Sliding window rate limit using Redis sorted sets.
 
-        Returns (allowed, retry_after_seconds).
+        Returns (allowed, retry_after_seconds) where allowed=None means the
+        rate limiter backend is unavailable and fail-closed policy is active.
         """
-        redis = get_redis()
+        redis = await ensure_redis()
         if redis is None:
-            # Redis unavailable -- allow the request rather than blocking traffic
-            return True, 0
+            logger.warning("redis unavailable during rate limit check")
+            return (True, 0) if settings.rate_limit_fail_open else (None, 0)
 
-        import time as _time
-
-        now = _time.time()
+        now = time.time()
         key = self._redis_key(client_ip, path)
         window = self._window(path)
         limit = self._limit(path)
+        member = f"{now}:{uuid4().hex}"
 
-        # Remove timestamps outside the window
-        cutoff = now - window
-        await redis.zremrangebyscore(key, 0, cutoff)
+        try:
+            if hasattr(redis, "eval"):
+                allowed_int, retry_after = await redis.eval(
+                    _SLIDING_WINDOW_LUA,
+                    1,
+                    key,
+                    str(now),
+                    str(window),
+                    str(limit),
+                    member,
+                )
+                return bool(int(allowed_int)), int(retry_after)
 
-        count = await redis.zcard(key)
+            cutoff = now - window
+            await redis.zremrangebyscore(key, 0, cutoff)
+            count = await redis.zcard(key)
 
-        if count >= limit:
-            # Retry after the oldest entry expires
-            oldest = await redis.zrange(key, 0, 0, withscores=True)
-            if oldest:
-                retry_after = int(window - (now - oldest[0][1])) + 1
-            else:
-                retry_after = window
-            return False, max(retry_after, 1)
+            if count >= limit:
+                oldest = await redis.zrange(key, 0, 0, withscores=True)
+                if oldest:
+                    retry_after = int(window - (now - oldest[0][1])) + 1
+                else:
+                    retry_after = window
+                return False, max(retry_after, 1)
 
-        # Add current timestamp
-        await redis.zadd(key, {str(now): now})
-        # Set expiry so the key cleans itself up
-        await redis.expire(key, window + 1)
-
-        return True, 0
+            await redis.zadd(key, {member: now})
+            await redis.expire(key, window + 1)
+            return True, 0
+        except RedisError as exc:
+            logger.warning(
+                "redis error during rate limit check",
+                extra={"error": str(exc)},
+            )
+            return (True, 0) if settings.rate_limit_fail_open else (None, 0)
 
     async def dispatch(self, request: Request, call_next):
         if not settings.rate_limit_enabled or self._is_exempt(request.url.path):
             return await call_next(request)
 
         client_ip = self._get_client_ip(request)
-        allowed, retry_after = await self._check_limit_redis(client_ip, request.url.path)
+        allowed, retry_after = await self._check_limit_redis(
+            client_ip, request.url.path
+        )
+
+        if allowed is None:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "rate limiter unavailable"},
+            )
 
         if not allowed:
             return JSONResponse(
@@ -85,5 +146,4 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 headers={"Retry-After": str(retry_after)},
             )
 
-        response = await call_next(request)
-        return response
+        return await call_next(request)

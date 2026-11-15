@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     # Rate limiting
     rate_limit_enabled: bool = True
+    rate_limit_fail_open: bool = True
     rate_limit_auth_requests: int = 5      # per minute
     rate_limit_auth_window: int = 60       # seconds
     rate_limit_api_requests: int = 60      # per minute
