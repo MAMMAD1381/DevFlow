@@ -83,11 +83,17 @@ async def process_job(db, payload: dict) -> bool:
                 except Exception:
                     user_id = None
 
-        if user_id is not None:
-            await RabbitMQ.publish(
-                JOB_COMPLETED_QUEUE,
-                {"user_id": user_id, "notification": message},
-            )
+            if user_id is not None:
+                try:
+                    await RabbitMQ.publish(
+                        JOB_COMPLETED_QUEUE,
+                        {"user_id": user_id, "notification": message},
+                    )
+                except Exception as notify_err:
+                    logger.warning(
+                        "failed to publish job-completed notification",
+                        extra={"job_id": job_id, "error": str(notify_err)},
+                    )
 
         return True
 
