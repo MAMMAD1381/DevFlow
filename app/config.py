@@ -9,7 +9,7 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "production"] = "development"
     debug: bool = False
-    database_url: str = "sqlite+aiosqlite:///./app.db"
+    database_url: str = "postgresql+asyncpg://devflow:devflow@127.0.0.1:5432/devflow"
     secret_key: str
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7

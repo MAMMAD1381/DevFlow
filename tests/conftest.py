@@ -1,6 +1,5 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -13,13 +12,6 @@ from app.redis import _redis_state
 from app.security.password import hash_password
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
-
-if engine.dialect.name == "sqlite":
-    @event.listens_for(engine.sync_engine, "connect")
-    def _enable_sqlite_foreign_keys(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
 
 
 TestSession = async_sessionmaker(bind=engine, expire_on_commit=False)

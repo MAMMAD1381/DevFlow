@@ -73,8 +73,6 @@ def run_migrations_online() -> None:
     # to psycopg for migration runs.
     if database_url.startswith("postgresql+asyncpg://"):
         database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
-    if database_url.startswith("sqlite+aiosqlite://"):
-        database_url = database_url.replace("sqlite+aiosqlite://", "sqlite://", 1)
     configuration["sqlalchemy.url"] = database_url
     connectable = engine_from_config(
         configuration,

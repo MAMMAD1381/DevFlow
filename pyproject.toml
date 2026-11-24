@@ -9,12 +9,11 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "aio-pika>=10.2.2",
-    "aiosqlite>=0.22.1",
     "alembic>=1.20.0",
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.141.1",
     "prometheus-client>=0.26.0",
-    "psycopg>=3.3.6",
+    "psycopg[binary]>=3.3.6",
     "pwdlib[argon2]>=0.3.1",
     "pydantic-settings>=2.15.0",
     "pyjwt>=2.15.1",
