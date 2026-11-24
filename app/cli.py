@@ -2,39 +2,39 @@
 import asyncio
 import sys
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import settings
-from app.crud import user as user_crud
 from app.database import SessionLocal
+from app.models.user import User
 from app.security.password import hash_password
 
 
 async def create_admin(db, email: str, username: str, password: str):
     """Create an admin user if one with this email does not already exist.
 
-    Safe when multiple app instances start concurrently: catches IntegrityError,
-    rolls back, and checks whether another instance already seeded this email.
+    Uses PostgreSQL INSERT ... ON CONFLICT (email) DO NOTHING so concurrent
+    app startups race safely without failing on duplicate email, while still
+    raising on unrelated constraint conflicts (such as username).
     """
-    if await user_crud.get_user_by_email(db, email=email):
-        print("admin already exists")
-        return None
-
-    try:
-        user = await user_crud.create_user(
-            db,
+    stmt = (
+        pg_insert(User)
+        .values(
             username=username,
             role="admin",
             email=email,
             phone=None,
             password_hash=hash_password(password),
         )
-    except IntegrityError:
-        await db.rollback()
-        if await user_crud.get_user_by_email(db, email=email):
-            print("admin already exists")
-            return None
-        raise
+        .on_conflict_do_nothing(index_elements=["email"])
+        .returning(User)
+    )
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+    await db.commit()
+    if user is None:
+        print("admin already exists")
+        return None
 
     print("admin created")
     return user
