@@ -3,6 +3,7 @@ import json
 import logging
 from contextlib import asynccontextmanager, suppress
 
+from aio_pika import ExchangeType
 from fastapi import FastAPI
 
 from app.cli import create_admin
@@ -21,8 +22,7 @@ setup_logging()
 
 logger = logging.getLogger(__name__)
 
-JOB_COMPLETED_QUEUE = "devflow_job_completed"
-
+JOB_COMPLETED_EXCHANGE = "devflow_job_completed_fanout"
 
 async def _consume_job_completed(app: FastAPI) -> None:
     """Background task: consume job-completed events and push WebSocket notifications."""
@@ -41,7 +41,13 @@ async def _consume_job_completed(app: FastAPI) -> None:
                 await asyncio.sleep(5)
                 continue
 
-            queue = await channel.declare_queue(JOB_COMPLETED_QUEUE, durable=True)
+            exchange = await channel.declare_exchange(
+                JOB_COMPLETED_EXCHANGE, ExchangeType.FANOUT, durable=True
+            )
+            queue = await channel.declare_queue(
+                "", exclusive=True, auto_delete=True
+            )
+            await queue.bind(exchange)
             async with queue.iterator() as queue_iter:
                 async for message in queue_iter:
                     async with message.process():

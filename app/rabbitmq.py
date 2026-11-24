@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 import aio_pika
+from aio_pika import ExchangeType
 from aio_pika.abc import AbstractRobustChannel, AbstractRobustConnection
 
 from app.config import settings
@@ -115,6 +116,28 @@ class RabbitMQ:
             routing_key=queue_name,
         )
         logger.debug("published to queue", extra={"queue": queue_name})
+
+    @classmethod
+    async def publish_fanout(cls, exchange_name: str, message: dict) -> None:
+        """Broadcast a JSON message to all bound queues via a fanout exchange."""
+        channel = cls.get_channel()
+        if channel is None:
+            logger.warning(
+                "rabbitmq not connected, skipping fanout publish (exchange=%s)",
+                exchange_name,
+            )
+            return
+        exchange = await channel.declare_exchange(
+            exchange_name, ExchangeType.FANOUT, durable=True
+        )
+        await exchange.publish(
+            aio_pika.Message(
+                body=json.dumps(message).encode(),
+                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+            ),
+            routing_key="",
+        )
+        logger.debug("published to fanout exchange", extra={"exchange": exchange_name})
 
     @classmethod
     async def consume(cls, queue_name: str, callback: Callable[[dict], Any]) -> None:

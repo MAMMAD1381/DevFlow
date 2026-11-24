@@ -44,7 +44,6 @@ services:
       start_period: 10s
   worker:
     build: .
-    container_name: devflow-worker
     command: ["/app/.venv/bin/python", "-m", "app.worker"]
     restart: on-failure
     env_file:
@@ -76,7 +75,6 @@ services:
 
   app:
     build: .
-    container_name: devflow-app
     env_file:
       - .env
       - path: .env.seeder
@@ -90,8 +88,8 @@ services:
       RABBITMQ_USER: devflow
       RABBITMQ_PASSWORD: devflow
 
-    ports:
-      - "127.0.0.1:8000:8000"
+    expose:
+      - "8000"
     depends_on:
       postgres:
         condition: service_healthy

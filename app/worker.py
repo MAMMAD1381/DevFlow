@@ -20,7 +20,7 @@ from app.service.notification import send_login_email, send_welcome_email
 logger = logging.getLogger(__name__)
 
 QUEUE_NAME = "devflow_notifications"
-JOB_COMPLETED_QUEUE = "devflow_job_completed"
+JOB_COMPLETED_EXCHANGE = "devflow_job_completed_fanout"
 BACKPRESSURE_THRESHOLD = 100
 
 
@@ -83,17 +83,17 @@ async def process_job(db, payload: dict) -> bool:
                 except Exception:
                     user_id = None
 
-            if user_id is not None:
-                try:
-                    await RabbitMQ.publish(
-                        JOB_COMPLETED_QUEUE,
-                        {"user_id": user_id, "notification": message},
-                    )
-                except Exception as notify_err:
-                    logger.warning(
-                        "failed to publish job-completed notification",
-                        extra={"job_id": job_id, "error": str(notify_err)},
-                    )
+        if user_id is not None:
+            try:
+                await RabbitMQ.publish_fanout(
+                    JOB_COMPLETED_EXCHANGE,
+                    {"user_id": user_id, "notification": message},
+                )
+            except Exception as notify_err:
+                logger.warning(
+                    "failed to publish job-completed notification",
+                    extra={"job_id": job_id, "error": str(notify_err)},
+                )
 
         return True
 
