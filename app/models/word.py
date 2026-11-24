@@ -1,7 +1,7 @@
 # app/models/word.py
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -9,6 +9,9 @@ from app.database import Base
 
 class Word(Base):
     __tablename__ = "words"
+    __table_args__ = (
+        UniqueConstraint("user_id", "word", name="uq_words_user_id_word"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     word: Mapped[str] = mapped_column(String(100), nullable=False)
