@@ -3,6 +3,7 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.exceptions.auth import (
     DuplicateValueError,
@@ -12,6 +13,20 @@ from app.exceptions.auth import (
 from app.exceptions.common import NotFoundError
 
 logger = logging.getLogger(__name__)
+
+
+def is_unique_violation(exc: IntegrityError) -> bool:
+    """Return True when a SQLAlchemy IntegrityError is PostgreSQL SQLSTATE 23505."""
+    orig = getattr(exc, "orig", None)
+    for candidate in (orig, getattr(orig, "__cause__", None)):
+        if candidate is None:
+            continue
+        code = getattr(candidate, "sqlstate", None) or getattr(
+            candidate, "pgcode", None
+        )
+        if code == "23505":
+            return True
+    return False
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -62,6 +77,27 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.message},
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error_handler(request: Request, exc: IntegrityError):
+        if is_unique_violation(exc):
+            logger.warning(
+                "Database unique constraint violation",
+                exc_info=(type(exc), exc, exc.__traceback__),
+            )
+            return JSONResponse(
+                status_code=409,
+                content={"detail": "resource already exists"},
+            )
+
+        logger.error(
+            "Database integrity error",
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "internal server error"},
         )
     
     @app.exception_handler(Exception)
