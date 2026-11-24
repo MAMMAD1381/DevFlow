@@ -413,12 +413,12 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 ### 7.1 Single database engine (PostgreSQL only)
 
-- [ ] Add a PostgreSQL GUI to the local stack: compare **pgAdmin** vs **Adminer** (weight, features, auth, persistence) and add the chosen one as a Docker Compose service so schema/data/querying are inspectable without `psql`.
-- [ ] Give the GUI a persistent config and a documented access path (localhost port, credentials) in the README.
-- [ ] Remove SQLite support: drop the `aiosqlite` dependency, remove the SQLite engine/`PRAGMA foreign_keys` branch in `app/database.py`, delete the `app.db` artifact, remove the SQLite fallback in the test fixtures, and upgrade `create_admin()` in `app/cli.py` to PostgreSQL `INSERT ... ON CONFLICT DO NOTHING`.
-- [ ] Update CI to a single PostgreSQL test job (remove the separate SQLite job); confirm `uv run pytest` and `alembic upgrade head` both run against PostgreSQL only.
-- [ ] Document the rationale and limitations: one engine removes SQLite/PostgreSQL behavioral drift (e.g., SQLite ignores `VARCHAR` length while PostgreSQL enforces it), halves the test matrix, and simplifies reasoning about production.
-- [ ] Note this as an upgrade to the Phase 2.1 decision (dev=SQLite/prod=PostgreSQL) without rewriting that completed checklist.
+- [x] Add a PostgreSQL GUI to the local stack: compare **pgAdmin** vs **Adminer** (weight, features, auth, persistence) and add the chosen one as a Docker Compose service so schema/data/querying are inspectable without `psql`.
+- [ ] Give the GUI a persistent config and a documented access path (localhost port, credentials) in the README. (`ADMINER_DEFAULT_SERVER=postgres` config done; README update deferred to Phase 7.6)
+- [x] Remove SQLite support: drop the `aiosqlite` dependency, remove the SQLite engine/`PRAGMA foreign_keys` branch in `app/database.py`, delete the `app.db` artifact, remove the SQLite fallback in the test fixtures, and upgrade `create_admin()` in `app/cli.py` to PostgreSQL `INSERT ... ON CONFLICT DO NOTHING`.
+- [x] Update CI to a single PostgreSQL test job (remove the separate SQLite job); confirm `uv run pytest` and `alembic upgrade head` both run against PostgreSQL only.
+- [x] Document the rationale and limitations: one engine removes SQLite/PostgreSQL behavioral drift (e.g., SQLite ignores `VARCHAR` length while PostgreSQL enforces it), halves the test matrix, and simplifies reasoning about production.
+- [x] Note this as an upgrade to the Phase 2.1 decision (dev=SQLite/prod=PostgreSQL) without rewriting that completed checklist.
 
 ### 7.2 Correctness and data integrity
 

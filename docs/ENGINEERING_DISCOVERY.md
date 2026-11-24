@@ -171,3 +171,27 @@ This document records architectural experiments, design decisions, trade-offs, t
   - *Rationale:* Adding cache invalidation (`word` updates/reviews/deletes, pagination keys) before measuring slow queries introduces stale-data bugs prematurely. When dashboard/review analytics arrive in Phase 12.1, use Redis with user-scoped keys, short TTL + write invalidation, and PostgreSQL fallback.
 - **Prometheus `/metrics` — Status:** **Acknowledged Limitation (Kept Per-Replica)**
   - *Rationale:* In-process `prometheus_client` counters/histograms are per-replica (`app-1`, `app-2`). In multi-instance deployments, Prometheus scrapes each replica target independently and aggregates with `sum by (...)` in PromQL/Grafana rather than sharing counters in Redis.
+
+---
+
+## Phase 7 — Production Hardening
+
+### 7.1 Single Database Engine (PostgreSQL Only) & Local DB GUI
+
+- **Status:** Kept in normal execution path *(upgrades Phase 2.1 decision `dev=SQLite / prod=PostgreSQL`)*
+- **Problem:**
+  Maintaining both SQLite (local/CI fallback) and PostgreSQL (Docker/CI/production) caused real behavioral drift (SQLite ignores `VARCHAR` column limits, uses different `IntegrityError` diagnostics, and forced exception-based fallback in `create_admin()`), doubled the CI test matrix, and left `app.db` artifacts in the repo.
+- **Alternatives Considered:**
+  1. **Keep dual SQLite + PostgreSQL support** — zero-setup local tests without Docker, but keeps engine drift and blocks PostgreSQL-specific SQL (`INSERT ... ON CONFLICT`, `SELECT ... FOR UPDATE`, strict column widths).
+  2. **PostgreSQL-only everywhere (Selected)** — remove `aiosqlite` and SQLite engine branches, update `create_admin()` to PostgreSQL `INSERT ... ON CONFLICT (email) DO NOTHING`, run a single `test-postgresql` CI job, and pair Compose with a lightweight DB GUI.
+- **Database GUI Choice (Adminer vs. pgAdmin 4):**
+  - **Adminer (`adminer:4`) (Selected):** ~40–90 MB image, single PHP process, boots instantaneously, bound to `127.0.0.1:8080` with `ADMINER_DEFAULT_SERVER=postgres` (`README.md` access docs deferred to Phase 7.6).
+  - **pgAdmin 4 (`dpage/pgadmin4`):** Heavier (~400–500+ MB image, higher RAM, login DB + volume required), useful when visual `EXPLAIN` plans or saved multi-server workspaces are needed.
+- **Trade-offs & Limitations:**
+  - *Pros:* Eliminates SQLite/PostgreSQL schema and constraint drift, halves CI test runtime, and enables PostgreSQL-native locking/upsert queries cleanly starting in Phase 7.1–7.2.
+  - *Cons / Limitations:* Local `uv run pytest` now requires PostgreSQL running (via Docker Compose `postgres` service), and `tests/conftest.py` resets tables via `drop_all` on `settings.database_url`. Adminer is stateless (no saved query history across container restarts).
+- **Verification / Tests:**
+  - `tests/infra/test_cli_seeder.py` (`test_create_admin_is_idempotent_on_duplicate_email`, `test_create_admin_reraises_unrelated_username_conflict`)
+  - Single CI `test-postgresql` job (`alembic upgrade head` + `pytest -q`) + `test-docker-smoke`
+- **Revisit Triggers:**
+  - Need visual query-plan tuning (`EXPLAIN ANALYZE` graphs) or persistent shared SQL notebooks → swap or add pgAdmin 4; need isolated persistent dev data alongside local `pytest` → point tests at a separate `devflow_test` database.
