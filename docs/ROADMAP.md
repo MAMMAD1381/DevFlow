@@ -399,9 +399,9 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ### 6.5 Architecture review and decision record
 
-- [ ] For each experiment, record the problem, alternatives, selected approach, trade-offs, tests, and what would make us revisit the decision.
-- [ ] Keep an engineering discovery/decision log (a separate `docs/ENGINEERING_DISCOVERY.md` can be created when explicitly requested).
-- [ ] Mark experiments as learning-only unless they have a clear reason to become part of DevFlow's normal execution path.
+- [x] For each experiment, record the problem, alternatives, selected approach, trade-offs, tests, and what would make us revisit the decision.
+- [x] Keep an engineering discovery/decision log (a separate `docs/ENGINEERING_DISCOVERY.md` can be created when explicitly requested).
+- [x] Mark experiments as learning-only unless they have a clear reason to become part of DevFlow's normal execution path.
 - [x] Record Phase 6.3 decision log: PostgreSQL + RabbitMQ choice, delivery semantics mapping, idempotency skip rationale.
 
 **Exit criteria:** You can explain the system boundaries and the trade-offs between in-process code, separate processes, queues, brokers, and separately deployed services, and you have tested at least one meaningful worker/job flow.
