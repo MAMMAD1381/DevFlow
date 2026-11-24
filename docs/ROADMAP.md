@@ -391,6 +391,8 @@ Explore architectural concepts without prematurely rewriting the working system.
 ### Decisions recorded (Phase 6.4)
 - Rate limiter backend: Keep Redis-backed sliding window (shared state across instances, survives restarts; trade-off vs in-memory is a ~1ms Redis hop + external dependency) using an atomic Lua script and unique `{now}:{uuid}` members.
 - Rate limiter failure policy: Configurable via `RATE_LIMIT_FAIL_OPEN` (default `true`: fail-open with warning log to prioritize availability; set `false` to fail-closed with HTTP `503`).
+- Reverse proxy & client IP: Restrict `X-Forwarded-Proto` (`http`/`https` only) and `X-Forwarded-For` / `X-Real-IP` to `TRUSTED_PROXIES` CIDRs (default `127.0.0.1/32,172.16.0.0/12`), parsing `X-Forwarded-For` right-to-left to block IP spoofing, running `ProxyHeadersMiddleware` outside `RateLimitMiddleware`, and fixing `nginx/nginx.conf` header inheritance across HTTP `location` blocks.
+- Startup admin seeding: `create_admin()` catches `IntegrityError`, rolls back, and re-checks email so concurrent startups recover cleanly across both SQLite and PostgreSQL.
 
 ### 6.5 Architecture review and decision record
 
@@ -410,8 +412,7 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 - [ ] Add a PostgreSQL GUI to the local stack: compare **pgAdmin** vs **Adminer** (weight, features, auth, persistence) and add the chosen one as a Docker Compose service so schema/data/querying are inspectable without `psql`.
 - [ ] Give the GUI a persistent config and a documented access path (localhost port, credentials) in the README.
-- [ ] Remove SQLite support: drop the `aiosqlite` dependency, remove the SQLite engine/`PRAGMA foreign_keys` branch in `app/database.py`, delete the `app.db` artifact, and remove the SQLite fallback in the test fixtures.
-- [ ] Update CI to a single PostgreSQL test job (remove the separate SQLite job); confirm `uv run pytest` and `alembic upgrade head` both run against PostgreSQL only.
+- [ ] Remove SQLite support: drop the `aiosqlite` dependency, remove the SQLite engine/`PRAGMA foreign_keys` branch in `app/database.py`, delete the `app.db` artifact, remove the SQLite fallback in the test fixtures, and upgrade `create_admin()` in `app/cli.py` to PostgreSQL `INSERT ... ON CONFLICT DO NOTHING`.- [ ] Update CI to a single PostgreSQL test job (remove the separate SQLite job); confirm `uv run pytest` and `alembic upgrade head` both run against PostgreSQL only.
 - [ ] Document the rationale and limitations: one engine removes SQLite/PostgreSQL behavioral drift (e.g., SQLite ignores `VARCHAR` length while PostgreSQL enforces it), halves the test matrix, and simplifies reasoning about production.
 - [ ] Note this as an upgrade to the Phase 2.1 decision (dev=SQLite/prod=PostgreSQL) without rewriting that completed checklist.
 
