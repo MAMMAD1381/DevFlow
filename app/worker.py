@@ -14,13 +14,12 @@ from app.crud.job import (
 )
 from app.database import SessionLocal
 from app.models.job import Job
-from app.rabbitmq import RabbitMQ
+from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
 from app.service.notification import send_login_email, send_welcome_email
 
 logger = logging.getLogger(__name__)
 
 QUEUE_NAME = "devflow_notifications"
-JOB_COMPLETED_EXCHANGE = "devflow_job_completed_fanout"
 BACKPRESSURE_THRESHOLD = 100
 
 

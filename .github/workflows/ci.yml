@@ -223,7 +223,7 @@ jobs:
             echo "Job did not succeed. Final status: $FINAL_STATUS"
             docker compose logs app
             docker compose logs rabbitmq
-            docker compose exec -T app cat /tmp/worker.log 2>/dev/null || true
+            docker compose logs worker
             exit 1
           fi
 

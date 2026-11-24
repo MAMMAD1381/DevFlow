@@ -2,7 +2,9 @@ import asyncio
 from unittest.mock import AsyncMock
 
 from app.database import log_pool_stats
-from app.main import _consume_job_completed, app
+from app.main import app
+from app.websockets.consumer import consume_job_completed
+from app.websockets.manager import ConnectionManager
 
 
 def test_log_pool_stats_runs_without_error():
@@ -14,7 +16,7 @@ def test_app_has_lifespan_configured():
 
 
 async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
-    import app.main as main_module
+    import app.websockets.consumer as consumer_module
 
     real_sleep = asyncio.sleep
     connected = asyncio.Event()
@@ -26,13 +28,16 @@ async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
             self.is_closed = False
             self._should_fail = should_fail
 
-        async def declare_queue(self, name="", durable=True, exclusive=False, auto_delete=False):
+        async def declare_queue(
+            self, name="", durable=True, exclusive=False, auto_delete=False
+        ):
             if self._should_fail:
                 raise RuntimeError("broker connection lost")
 
             class _FakeQueue:
                 async def bind(self_inner, exchange):
                     return None
+
                 def iterator(self_inner):
                     class _Iter:
                         async def __aenter__(self_ctx):
@@ -69,11 +74,11 @@ async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
     async def _fast_sleep(_seconds):
         await real_sleep(0)
 
-    monkeypatch.setattr(main_module.RabbitMQ, "open_channel", _fake_open_channel)
-    monkeypatch.setattr(main_module.RabbitMQ, "init", AsyncMock())
-    monkeypatch.setattr(main_module.asyncio, "sleep", _fast_sleep)
+    monkeypatch.setattr(consumer_module.RabbitMQ, "open_channel", _fake_open_channel)
+    monkeypatch.setattr(consumer_module.RabbitMQ, "init", AsyncMock())
+    monkeypatch.setattr(consumer_module.asyncio, "sleep", _fast_sleep)
 
-    task = asyncio.create_task(_consume_job_completed(app))
+    task = asyncio.create_task(consume_job_completed(ConnectionManager()))
     await asyncio.wait_for(connected.wait(), timeout=1.0)
     assert open_attempts >= 2
 

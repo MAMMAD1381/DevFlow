@@ -12,6 +12,8 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+JOB_COMPLETED_EXCHANGE = "devflow_job_completed_fanout"
+
 
 class RabbitMQ:
     _connection: AbstractRobustConnection | None = None
