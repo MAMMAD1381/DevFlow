@@ -150,33 +150,40 @@ async def test_handle_message_opens_fresh_session_per_message(monkeypatch):
     assert opened_sessions == 2
     assert processed_payloads[0][0] is not processed_payloads[1][0]
 
-async def test_process_job_login_email_succeeds():
+async def test_process_job_login_email_succeeds(monkeypatch):
     await _clean_db()
     async with SessionLocal() as session:
         job = await create_job(
             session,
             type="send_login_email",
-            payload=json.dumps({"user_id": 1, "email": "ali@example.com", "username": "ali"}),
+            payload=json.dumps(
+                {"user_id": 1, "email": "ali@example.com", "username": "ali"}
+            ),
         )
 
         import app.worker as worker_module
 
         called_with = []
-        original = worker_module.send_login_email
+        published = []
 
         async def _mock_send(email, username):
             called_with.append((email, username))
 
-        worker_module.send_login_email = _mock_send
-        try:
-            result = await process_job(session, {"job_id": job.id})
-            assert result is True
-            assert called_with == [("ali@example.com", "ali")]
+        async def _mock_publish_fanout(exchange_name, message):
+            published.append((exchange_name, message))
 
-            result_q = await session.execute(select(Job).where(Job.id == job.id))
-            assert result_q.scalar_one().status == "succeeded"
-        finally:
-            worker_module.send_login_email = original
+        monkeypatch.setattr(worker_module, "send_login_email", _mock_send)
+        monkeypatch.setattr(
+            worker_module.RabbitMQ, "publish_fanout", _mock_publish_fanout
+        )
+
+        result = await process_job(session, {"job_id": job.id})
+        assert result is True
+        assert called_with == [("ali@example.com", "ali")]
+        assert len(published) == 1
+
+        result_q = await session.execute(select(Job).where(Job.id == job.id))
+        assert result_q.scalar_one().status == "succeeded"
 
 async def test_process_job_duplicate_delivery_is_skipped(monkeypatch):
     await _clean_db()
@@ -226,7 +233,7 @@ async def test_process_job_partial_failure_keeps_job_succeeded(monkeypatch):
             raise RuntimeError("broker connection lost")
 
         monkeypatch.setattr(worker_module, "send_welcome_email", _mock_send)
-        monkeypatch.setattr(worker_module.RabbitMQ, "publish", _broken_publish)
+        monkeypatch.setattr(worker_module.RabbitMQ, "publish_fanout", _broken_publish)
 
         result = await process_job(session, {"job_id": job.id})
         assert result is True

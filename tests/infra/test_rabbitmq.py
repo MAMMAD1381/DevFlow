@@ -3,6 +3,8 @@ import json
 
 from app.rabbitmq import RabbitMQ
 
+_REAL_PUBLISH_FANOUT = RabbitMQ.publish_fanout
+
 
 class _FakeProcessCtx:
     async def __aenter__(self):
@@ -123,3 +125,38 @@ async def test_rabbitmq_consume_continues_after_callback_error(monkeypatch):
     await RabbitMQ.consume("devflow_notifications", _callback)
 
     assert calls == ["1", "2"]
+
+async def test_rabbitmq_publish_fanout_declares_exchange_and_publishes(
+    monkeypatch,
+):
+    published = []
+
+    class _FakeExchange:
+        async def publish(self, message, routing_key=""):
+            published.append((json.loads(message.body.decode()), routing_key))
+
+    class _FakePublishChannel:
+        def __init__(self):
+            self.exchanges = []
+
+        async def declare_exchange(self, name, exchange_type, durable=True):
+            self.exchanges.append((name, exchange_type, durable))
+            return _FakeExchange()
+
+    fake_channel = _FakePublishChannel()
+
+    def _fake_get_channel():
+        return fake_channel
+
+    monkeypatch.setattr(RabbitMQ, "get_channel", _fake_get_channel)
+
+    await _REAL_PUBLISH_FANOUT(
+        "devflow_job_completed_fanout",
+        {"user_id": 1, "notification": {"type": "welcome_email"}},
+    )
+
+    assert len(fake_channel.exchanges) == 1
+    assert fake_channel.exchanges[0][0] == "devflow_job_completed_fanout"
+    assert published == [
+        ({"user_id": 1, "notification": {"type": "welcome_email"}}, "")
+    ]

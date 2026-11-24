@@ -26,11 +26,13 @@ async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
             self.is_closed = False
             self._should_fail = should_fail
 
-        async def declare_queue(self, name, durable=True):
+        async def declare_queue(self, name="", durable=True, exclusive=False, auto_delete=False):
             if self._should_fail:
                 raise RuntimeError("broker connection lost")
 
             class _FakeQueue:
+                async def bind(self_inner, exchange):
+                    return None
                 def iterator(self_inner):
                     class _Iter:
                         async def __aenter__(self_ctx):
@@ -55,6 +57,9 @@ async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
             nonlocal closed_channels
             self.is_closed = True
             closed_channels += 1
+
+        async def declare_exchange(self, name, exchange_type, durable=True):
+            return object()
 
     async def _fake_open_channel(*, prefetch_count=1):
         nonlocal open_attempts

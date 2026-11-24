@@ -195,3 +195,4 @@ def rabbitmq_setup(monkeypatch):
     monkeypatch.setattr(RabbitMQ, "init", _noop)
     monkeypatch.setattr(RabbitMQ, "close", _noop)
     monkeypatch.setattr(RabbitMQ, "publish", _noop)
+    monkeypatch.setattr(RabbitMQ, "publish_fanout", _noop)
