@@ -1,11 +1,13 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import word as word_crud
 from app.exceptions.auth import DuplicateValueError
 from app.exceptions.common import NotFoundError
+from app.exceptions.handlers import is_unique_violation
 from app.models.user import User
 from app.review.scheduler import next_interval
 from app.schemas import word as word_schema
@@ -15,12 +17,27 @@ logger = logging.getLogger(__name__)
 
 
 async def create_word(db: AsyncSession, current_user: User, data: word_schema.WordCreate):
-    if await word_crud.get_word_by_word(db, current_user.id, data.word):
-        logger.warning("user tried to add duplicate word", extra={"user_id": current_user.id, "word": data.word})
+    user_id = current_user.id
+    if await word_crud.get_word_by_word(db, user_id, data.word):
+        logger.warning("user tried to add duplicate word", extra={"user_id": user_id, "word": data.word})
         raise DuplicateValueError('Word with this word_field already exists for this user')
 
-    word = await word_crud.create_word(db, **data.model_dump(), user_id=current_user.id)
-    logger.info("word created", extra={"user_id": current_user.id, "word": data.word})
+    try:
+        word = await word_crud.create_word(
+            db, **data.model_dump(), user_id=user_id
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        if is_unique_violation(exc):
+            logger.warning(
+                "create_word raced on unique (user_id, word) constraint",
+                extra={"user_id": user_id, "word": data.word},
+            )
+            raise DuplicateValueError(
+                "Word with this word_field already exists for this user"
+            ) from exc
+        raise
+    logger.info("word created", extra={"user_id": user_id, "word": data.word})
     return word
 
 async def get_my_words(db: AsyncSession, query: str | None, offset: int, limit: int, current_user: User):
@@ -37,17 +54,30 @@ async def get_word(db: AsyncSession, current_user: User, word_id: int):
     return word
 
 async def update_word(db, current_user, word_id, data):
-    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    user_id = current_user.id
+    word = await word_crud.get_word_by_id(db, user_id, word_id)
     if word is None:
-        logger.warning("user tried to update word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
+        logger.warning("user tried to update word that does not exist, or doesn't belong to them", extra={"user_id": user_id, "word_id": word_id})
         raise NotFoundError("word not found")
-    
+
     updates = {}
     for field in data.model_fields_set:
         updates[field] = getattr(data, field)
-    
-    return await word_crud.update_word(db, word, updates)
 
+    try:
+        return await word_crud.update_word(db, word, updates)
+    except IntegrityError as exc:
+        await db.rollback()
+        if is_unique_violation(exc):
+            logger.warning(
+                "update_word conflicted with existing word for user",
+                extra={"user_id": user_id, "word_id": word_id},
+            )
+            raise DuplicateValueError(
+                "Word with this word_field already exists for this user"
+            ) from exc
+        raise
+    
 async def delete_word(db, current_user, word_id):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:

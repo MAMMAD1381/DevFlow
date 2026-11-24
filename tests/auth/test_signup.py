@@ -109,3 +109,20 @@ async def test_signup_short_password_rejected(client):
     payload = {**USER_PAYLOAD, "password": "short"}
     resp = await client.post("/auth/signup", json=payload)
     assert resp.status_code == 422
+
+async def test_signup_race_condition_duplicate_returns_409(client, monkeypatch):
+    from app.crud import user as user_crud
+
+    first = await client.post("/auth/signup", json=USER_PAYLOAD)
+    assert first.status_code == 200
+
+    async def _bypass_precheck(db, email: str):
+        return None
+
+    monkeypatch.setattr(user_crud, "get_user_by_email", _bypass_precheck)
+
+    raced = await client.post(
+        "/auth/signup",
+        json={**USER_PAYLOAD, "username": "reza", "phone": "09129998877"},
+    )
+    assert raced.status_code == 409
