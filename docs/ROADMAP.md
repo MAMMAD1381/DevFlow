@@ -381,12 +381,12 @@ Explore architectural concepts without prematurely rewriting the working system.
 - [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
 - [x] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert. Decide the failure policy when Redis is unavailable (fail-open allows traffic unprotected; fail-closed blocks it).
 - [x] Harden `RateLimitMiddleware` + `app/redis.py`: catch `RedisError` at runtime so a Redis drop after startup doesn't trigger HTTP 500s, add Redis healthcheck/reconnect logic in `docker-compose.yml` + `app/redis.py`, make sliding-window check+add atomic (Lua script/pipeline), and fix `zadd({str(now): now})` same-timestamp key collision.
-- [ ] Define trusted reverse-proxy/client-IP handling for the actual deployment topology, and restrict `ProxyHeadersMiddleware` (`X-Forwarded-Proto`) to trusted proxy IPs only.
+- [x] Define trusted reverse-proxy/client-IP handling for the actual deployment topology, and restrict `ProxyHeadersMiddleware` (`X-Forwarded-Proto`) to trusted proxy IPs only.
 - [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
 - [ ] Learn how database pooling and connection limits interact with multiple application instances.
 - [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
 - [ ] Test RabbitMQ worker scaling with multiple application instances.
-- [ ] Make startup admin seeding race-safe: `create_admin` is check-then-insert; two instances seeding concurrently crash on the unique constraint (catch `IntegrityError`, or `ON CONFLICT DO NOTHING` / advisory lock / one-shot init container).
+- [x] Make startup admin seeding race-safe: `create_admin` is check-then-insert; two instances seeding concurrently crash on the unique constraint (catch `IntegrityError`, or `ON CONFLICT DO NOTHING` / advisory lock / one-shot init container).
 
 ### Decisions recorded (Phase 6.4)
 - Rate limiter backend: Keep Redis-backed sliding window (shared state across instances, survives restarts; trade-off vs in-memory is a ~1ms Redis hop + external dependency) using an atomic Lua script and unique `{now}:{uuid}` members.
