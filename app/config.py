@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     rate_limit_api_requests: int = 60      # per minute
     rate_limit_api_window: int = 60        # seconds
 
+    # Reverse proxy trust (comma-separated IPs or CIDRs)
+    trusted_proxies: str = "127.0.0.1/32,172.16.0.0/12"
+
     # Redis (shared state for rate limiting across instances)
     redis_host: str = "localhost"
     redis_port: int = 6379
