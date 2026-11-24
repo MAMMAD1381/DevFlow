@@ -14,25 +14,6 @@ jobs:
       - run: uv sync --locked            # install deps exactly as uv.lock says
       - run: uv run ruff check .         # lint (fast — fail first)
 
-  test-sqlite:
-    runs-on: ubuntu-latest
-    env:
-      # Settings.secret_key has NO default (fail-fast).
-      # CI provides it as an env var; we never commit secrets.
-      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdef
-      HEALTH_CHECK_SECRET: ci-health-check-secret-0123456789abcdef
-      METRICS_SECRET: ci-metrics-secret-0123456789abcdef
-      CORS_ORIGINS: http://localhost:3000,something.something
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      RABBITMQ_USER: devflow
-      RABBITMQ_PASSWORD: devflow
-    steps:
-      - uses: actions/checkout@v4        # get your code onto the VM
-      - uses: astral-sh/setup-uv@v5      # install the uv package manager
-      - run: uv sync --locked            # install deps exactly as uv.lock says
-      - run: uv run pytest -q            # tests run on SQLite via conftest fallback
-
   test-postgresql:
     runs-on: ubuntu-latest
     services:
@@ -95,7 +76,7 @@ jobs:
           ENVIRONMENT=development
           ACCESS_TOKEN_EXPIRE_MINUTES=15
           REFRESH_TOKEN_EXPIRE_DAYS=7
-          DATABASE_URL=sqlite+aiosqlite:///./app.db
+          DATABASE_URL=postgresql+asyncpg://devflow:devflow@postgres:5432/devflow
           SECRET_KEY=ci-only-not-a-real-secret-0123456789abcdef
           HEALTH_CHECK_SECRET=ci-health-check-secret-0123456789abcdef
           METRICS_SECRET=ci-metrics-secret-0123456789abcdef
