@@ -378,14 +378,14 @@ Explore architectural concepts without prematurely rewriting the working system.
 
 ### 6.4 Shared infrastructure and multi-instance behavior
 
-- [ ] Run the application in more than one instance locally and identify which current features rely on process-local state.
+- [x] Run the application in more than one instance locally and identify which current features rely on process-local state.
 - [x] Implement and test Redis-backed rate limiting as a labeled educational experiment. Compare with the in-memory version; document trade-offs; decide whether to keep or revert. Decide the failure policy when Redis is unavailable (fail-open allows traffic unprotected; fail-closed blocks it).
 - [x] Harden `RateLimitMiddleware` + `app/redis.py`: catch `RedisError` at runtime so a Redis drop after startup doesn't trigger HTTP 500s, add Redis healthcheck/reconnect logic in `docker-compose.yml` + `app/redis.py`, make sliding-window check+add atomic (Lua script/pipeline), and fix `zadd({str(now): now})` same-timestamp key collision.
 - [x] Define trusted reverse-proxy/client-IP handling for the actual deployment topology, and restrict `ProxyHeadersMiddleware` (`X-Forwarded-Proto`) to trusted proxy IPs only.
-- [ ] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
-- [ ] Learn how database pooling and connection limits interact with multiple application instances.
-- [ ] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
-- [ ] Test RabbitMQ worker scaling with multiple application instances.
+- [x] Compare caching options and learn cache keys, TTLs, invalidation, stale data, and cache failure behavior before caching any data.
+- [x] Learn how database pooling and connection limits interact with multiple application instances.
+- [x] Explore readiness, graceful shutdown, duplicate jobs, and distributed coordination without assuming a broker solves every concurrency problem.
+- [x] Test RabbitMQ worker scaling with multiple application instances.
 - [x] Make startup admin seeding race-safe: `create_admin` is check-then-insert; two instances seeding concurrently crash on the unique constraint (catch `IntegrityError`, or `ON CONFLICT DO NOTHING` / advisory lock / one-shot init container).
 
 ### Decisions recorded (Phase 6.4)
@@ -393,6 +393,9 @@ Explore architectural concepts without prematurely rewriting the working system.
 - Rate limiter failure policy: Configurable via `RATE_LIMIT_FAIL_OPEN` (default `true`: fail-open with warning log to prioritize availability; set `false` to fail-closed with HTTP `503`).
 - Reverse proxy & client IP: Restrict `X-Forwarded-Proto` (`http`/`https` only) and `X-Forwarded-For` / `X-Real-IP` to `TRUSTED_PROXIES` CIDRs (default `127.0.0.1/32,172.16.0.0/12`), parsing `X-Forwarded-For` right-to-left to block IP spoofing, running `ProxyHeadersMiddleware` outside `RateLimitMiddleware`, and fixing `nginx/nginx.conf` header inheritance across HTTP `location` blocks.
 - Startup admin seeding: `create_admin()` catches `IntegrityError`, rolls back, and re-checks email so concurrent startups recover cleanly across both SQLite and PostgreSQL.
+- Multi-instance scaling & WebSockets: Verified `docker compose up --scale app=2 --scale worker=2` (removed fixed `container_name` and host port `8000` on `app` in favor of `expose: ["8000"]` behind Nginx). Switched `devflow_job_completed` to fanout exchange `devflow_job_completed_fanout` with exclusive auto-delete queues per `app` instance so WebSocket notifications reach users regardless of which `app` instance holds their socket. Prometheus `/metrics` remains process-local per replica.
+- DB pooling: Keep `db_pool_size=5` + `db_max_overflow=10` (max 15 connections/process; `2 app + 2 worker` = max 60 under PostgreSQL's 100 default); introduce PgBouncer if instance count grows significantly.
+- App-data caching: Deferred to Phase 12.1 (measure dashboard/query latency first; when added, use Redis with user-scoped keys, short TTL + write invalidation, and PostgreSQL fallback).
 
 ### 6.5 Architecture review and decision record
 
@@ -661,6 +664,7 @@ Extend the existing learning records instead of building a disconnected exam sys
 - [ ] Show review history and accuracy (using `WordReview` table from Phase 3).
 - [ ] Identify words that are repeatedly answered incorrectly.
 - [ ] Recommend what to review next.
+- [ ] Evaluate Redis read caching for dashboard/due-word stats only after measuring query latency (user-scoped cache keys, short TTL + explicit write invalidation, and PostgreSQL fallback on Redis failure).
 
 ### 12.2 Quiz sessions
 
