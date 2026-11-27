@@ -475,3 +475,34 @@ async def test_maintenance_loop_runs_reconcile_and_cleanup(monkeypatch):
     assert calls["recover"] >= 2
     assert calls["reconcile"] >= 2
     assert calls["cleanup"] >= 1
+
+async def test_process_job_permanent_email_error_fails_immediately_without_retry(
+    monkeypatch,
+):
+    await _clean_db()
+    import app.worker as worker_module
+    from app.service.notification import EmailDeliveryError
+
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "bad@example.com", "username": "bad"}),
+            max_retries=3,
+        )
+
+        async def _permanent_fail(email, username):
+            raise EmailDeliveryError("550 mailbox unavailable", permanent=True)
+
+        monkeypatch.setattr(worker_module, "send_welcome_email", _permanent_fail)
+
+        result = await process_job(session, {"job_id": job.id})
+        assert result is True  # ack immediately, do not requeue
+
+        async with SessionLocal() as verify_session:
+            row = (
+                await verify_session.execute(select(Job).where(Job.id == job.id))
+            ).scalar_one()
+            assert row.status == "failed"
+            assert row.retry_count == 0
+            assert "550 mailbox unavailable" in (row.error_message or "")
