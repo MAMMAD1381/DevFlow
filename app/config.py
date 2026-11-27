@@ -63,6 +63,16 @@ class Settings(BaseSettings):
     rabbitmq_user: str = 'devflow'
     rabbitmq_password: str = 'devflow'
 
+    # Email / SMTP
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str = "noreply@devflow.local"
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout: int = 10
+
 settings = Settings()
 
 

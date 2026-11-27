@@ -69,11 +69,17 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: devflow
       RABBITMQ_PASSWORD: devflow
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_USE_TLS: "false"
+      SMTP_USE_SSL: "false"
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      mailpit:
+        condition: service_started
       app:
         condition: service_started
   frontend:
@@ -145,6 +151,13 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: devflow-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   devflow-postgres-data:
