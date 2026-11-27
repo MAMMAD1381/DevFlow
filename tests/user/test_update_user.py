@@ -1,3 +1,7 @@
+from httpx import ASGITransport, AsyncClient
+
+from app.main import app
+from app.service import auth as auth_service
 from tests.conftest import USER_PAYLOAD
 
 SECOND_USER_PAYLOAD = {
@@ -154,3 +158,64 @@ def test_user_response_allows_non_standard_stored_phone():
         role="user",
     )
     assert res.phone == "+1-555-0100"
+
+
+async def test_password_change_revokes_existing_refresh_tokens(client):
+    signup_resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    assert signup_resp.status_code == 200
+    tokens = signup_resp.json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    old_refresh = tokens["refresh_token"]
+
+    patch_resp = await client.patch(
+        "/users/me", json={"password": "newpass456"}, headers=headers
+    )
+    assert patch_resp.status_code == 200
+
+    refresh_resp = await client.post(
+        "/auth/refresh", json={"refresh_token": old_refresh}
+    )
+    assert refresh_resp.status_code == 401
+
+
+async def test_password_change_rolls_back_when_revocation_fails(
+    client, monkeypatch
+):
+    signup_resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    assert signup_resp.status_code == 200
+    tokens = signup_resp.json()
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    old_refresh = tokens["refresh_token"]
+
+    async def fail_revoke(*args, **kwargs):
+        raise RuntimeError("revocation failed")
+
+    monkeypatch.setattr(auth_service, "revoke_all_for_user", fail_revoke)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as no_raise_client:
+        patch_resp = await no_raise_client.patch(
+            "/users/me", json={"password": "newpass456"}, headers=headers
+        )
+    assert patch_resp.status_code == 500
+
+    # Password change must not have persisted
+    new_login = await client.post(
+        "/auth/login",
+        json={"email": USER_PAYLOAD["email"], "password": "newpass456"},
+    )
+    assert new_login.status_code == 401
+
+    old_login = await client.post(
+        "/auth/login",
+        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
+    )
+    assert old_login.status_code == 200
+
+    # Existing refresh token was not revoked either
+    refresh_resp = await client.post(
+        "/auth/refresh", json={"refresh_token": old_refresh}
+    )
+    assert refresh_resp.status_code == 200
