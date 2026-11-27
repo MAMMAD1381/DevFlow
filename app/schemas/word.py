@@ -49,3 +49,9 @@ class WordPaginatedResponse(BaseModel):
     offset: int
     limit: int
 
+class DueWordPaginatedResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    items: list[DueWordResponse]
+    total: int
+    offset: int
+    limit: int

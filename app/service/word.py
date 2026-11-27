@@ -132,14 +132,38 @@ async def review_word(
     }
 
 
-async def get_due_words(db: AsyncSession, current_user: User):
+async def get_due_words(
+    db: AsyncSession,
+    current_user: User,
+    offset: int = 0,
+    limit: int = 20,
+):
     now = datetime.now(UTC)
-    return await word_crud.get_due_words(db, current_user.id, now)
+    words = await word_crud.get_due_words(
+        db, current_user.id, now, offset=offset, limit=limit
+    )
+    total = await word_crud.count_due_words(db, current_user.id, now)
+    return {"items": words, "total": total, "offset": offset, "limit": limit}
 
 
-async def get_review_history(db: AsyncSession, current_user: User, word_id: int):
+async def get_review_history(
+    db: AsyncSession,
+    current_user: User,
+    word_id: int,
+    offset: int = 0,
+    limit: int = 20,
+):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
-        logger.warning("user tried to get review history for non-existent word", extra={"user_id": current_user.id, "word_id": word_id})
+        logger.warning(
+            "user tried to get review history for non-existent word",
+            extra={"user_id": current_user.id, "word_id": word_id},
+        )
         raise NotFoundError("Word with this id does not exist")
-    return await word_crud.get_reviews_for_word(db, user_id=current_user.id, word_id=word_id)
+    reviews = await word_crud.get_reviews_for_word(
+        db, user_id=current_user.id, word_id=word_id, offset=offset, limit=limit
+    )
+    total = await word_crud.count_reviews_for_word(
+        db, user_id=current_user.id, word_id=word_id
+    )
+    return {"items": reviews, "total": total, "offset": offset, "limit": limit}

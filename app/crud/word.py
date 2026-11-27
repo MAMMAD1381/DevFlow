@@ -53,6 +53,10 @@ async def get_word_by_word(
     return result.scalar_one_or_none()
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 async def get_user_words(
     db: AsyncSession,
     user_id: int,
@@ -65,11 +69,11 @@ async def get_user_words(
     )
 
     if search:
-        search_pattern = f"%{search}%"
+        search_pattern = f"%{_escape_like(search)}%"
         statement = statement.where(
             or_(
-                Word_model.word.ilike(search_pattern),
-                Word_model.meaning.ilike(search_pattern),
+                Word_model.word.ilike(search_pattern, escape="\\"),
+                Word_model.meaning.ilike(search_pattern, escape="\\"),
             )
         )
 
@@ -95,11 +99,11 @@ async def count_user_words(
     )
 
     if search:
-        search_pattern = f"%{search}%"
+        search_pattern = f"%{_escape_like(search)}%"
         statement = statement.where(
             or_(
-                Word_model.word.ilike(search_pattern),
-                Word_model.meaning.ilike(search_pattern),
+                Word_model.word.ilike(search_pattern, escape="\\"),
+                Word_model.meaning.ilike(search_pattern, escape="\\"),
             )
         )
 
@@ -146,6 +150,8 @@ async def get_due_words(
     db: AsyncSession,
     user_id: int,
     now: datetime,
+    offset: int = 0,
+    limit: int = 20,
 ) -> list[Word_model]:
     statement = (
         select(Word_model)
@@ -154,10 +160,25 @@ async def get_due_words(
             (Word_model.next_review_at.is_(None)) | (Word_model.next_review_at <= now),
         )
         .order_by(Word_model.next_review_at.asc(), Word_model.created_at.desc())
+        .offset(offset)
+        .limit(limit)
     )
 
     result = await db.execute(statement)
     return list(result.scalars().all())
+
+
+async def count_due_words(
+    db: AsyncSession,
+    user_id: int,
+    now: datetime,
+) -> int:
+    statement = select(func.count(Word_model.id)).where(
+        Word_model.user_id == user_id,
+        (Word_model.next_review_at.is_(None)) | (Word_model.next_review_at <= now),
+    )
+    result = await db.execute(statement)
+    return result.scalar_one()
 
 
 async def get_reviews_for_word(
@@ -165,15 +186,32 @@ async def get_reviews_for_word(
     *,
     user_id: int,
     word_id: int,
+    offset: int = 0,
+    limit: int = 20,
 ) -> list[WordReview_model]:
     statement = (
         select(WordReview_model)
         .where(WordReview_model.user_id == user_id, WordReview_model.word_id == word_id)
         .order_by(WordReview_model.reviewed_at.desc())
+        .offset(offset)
+        .limit(limit)
     )
     result = await db.execute(statement)
     return list(result.scalars().all())
 
+
+async def count_reviews_for_word(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    word_id: int,
+) -> int:
+    statement = select(func.count(WordReview_model.id)).where(
+        WordReview_model.user_id == user_id,
+        WordReview_model.word_id == word_id,
+    )
+    result = await db.execute(statement)
+    return result.scalar_one()
 
 async def create_review(
     db: AsyncSession,

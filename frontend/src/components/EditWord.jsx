@@ -26,7 +26,10 @@ export default function EditWord() {
       const data = await res.json()
       setWord(data)
       const r = await apiRequest(`/words/${id}/reviews`)
-      if (r.ok) setReviews(await r.json())
+      if (r.ok) {
+        const revData = await r.json()
+        setReviews(revData.items || revData)
+      }
     } catch (e) {
       setError(e.message)
     }

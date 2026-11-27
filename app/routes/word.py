@@ -6,9 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps.auth import get_current_user
 from app.models.user import User
-from app.schemas.review import ReviewCreate, ReviewHistoryResponse, ReviewResponse
+from app.schemas.review import (
+    ReviewCreate,
+    ReviewHistoryPaginatedResponse,
+    ReviewResponse,
+)
 from app.schemas.word import (
-    DueWordResponse,
+    DueWordPaginatedResponse,
     WordCreate,
     WordPaginatedResponse,
     WordResponse,
@@ -36,12 +40,14 @@ async def get_words(
 ):
     return await word_service.get_my_words(db, q, offset, limit, current_user)
 
-@router.get("/due", response_model=list[DueWordResponse])
+@router.get("/due", response_model=DueWordPaginatedResponse)
 async def get_due_words(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    offset: Annotated[int, Query(ge=0), "offset"] = 0,
+    limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
-    return await word_service.get_due_words(db, current_user)
+    return await word_service.get_due_words(db, current_user, offset, limit)
 
 @router.post("/{word_id}/review", response_model=ReviewResponse)
 async def review_word(
@@ -61,13 +67,17 @@ async def get_word(
     return await word_service.get_word(db, current_user, word_id)
 
 
-@router.get("/{word_id}/reviews", response_model=list[ReviewHistoryResponse])
+@router.get("/{word_id}/reviews", response_model=ReviewHistoryPaginatedResponse)
 async def get_review_history(
     word_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    offset: Annotated[int, Query(ge=0), "offset"] = 0,
+    limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
-    return await word_service.get_review_history(db, current_user, word_id)
+    return await word_service.get_review_history(
+        db, current_user, word_id, offset, limit
+    )
 
 @router.patch("/{word_id}", response_model=WordResponse)
 async def update_word(

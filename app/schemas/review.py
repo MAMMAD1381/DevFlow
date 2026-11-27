@@ -24,3 +24,10 @@ class ReviewHistoryResponse(BaseModel):
     interval_before: int
     interval_after: int
     reviewed_at: datetime
+
+class ReviewHistoryPaginatedResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    items: list[ReviewHistoryResponse]
+    total: int
+    offset: int
+    limit: int
