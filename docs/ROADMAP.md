@@ -429,7 +429,7 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Make refresh-token rotation race-safe under concurrent `POST /auth/refresh` requests (`SELECT ... FOR UPDATE` or conditional `UPDATE ... WHERE revoked_at IS NULL`).
 - [x] Make password change + refresh-token revocation atomic (single transaction); if revocation fails, the password change must not have silently persisted.
 - [x] Make the review flow atomic: word state update and `WordReview` history insert in one transaction so a crash cannot split them.
-- [ ] Include `next_review_at` (and `interval_days`) in `GET /words/due` response schema so due-word clients have real scheduling metadata.
+- [x] Include `next_review_at` (and `interval_days`) in `GET /words/due` response schema so due-word clients have real scheduling metadata.
 - [ ] Remove the unused `db: Depends(get_db)` dependency from `/ws/notifications` so idle WebSockets do not hold Postgres pool connections open indefinitely and exhaust the pool.
 - [ ] Fix WebSocket lifecycle & concurrency: verify user still exists at connect time, close active WebSockets on user deletion (`delete_user`), and iterate a snapshot copy of `active_connections[user_id]` in `ConnectionManager.push_notification()` so concurrent disconnects cannot skip sockets.
 - [ ] Fix the WebSocket heartbeat: use a non-blocking receive with a timeout (or a separate ping task) so idle clients are actually pinged and silent connections are detected; verify with a component test.

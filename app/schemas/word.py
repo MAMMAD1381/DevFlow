@@ -29,6 +29,10 @@ class WordResponse(BaseModel):
     user_id: int
     created_at: datetime
 
+class DueWordResponse(WordResponse):
+    interval_days: int
+    next_review_at: datetime | None
+
 class WordUpdate(BaseModel):
     word: str | None = Field(None, min_length=1, max_length=100)
     meaning: str | None = Field(None, min_length=1, max_length=1000)

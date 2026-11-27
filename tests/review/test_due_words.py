@@ -16,6 +16,8 @@ async def test_new_word_is_immediately_due(client, auth_headers):
     assert resp.status_code == 200
     assert len(resp.json()) == 1
     assert resp.json()[0]["word"] == WORD_PAYLOAD["word"]
+    assert resp.json()[0]["interval_days"] == 0
+    assert resp.json()[0]["next_review_at"] is None
 
 
 async def test_reviewed_word_leaves_due_list(client, auth_headers):
@@ -42,6 +44,8 @@ async def test_word_with_again_rating_stays_due(client, auth_headers):
 
     assert resp.status_code == 200
     assert len(resp.json()) == 1
+    assert resp.json()[0]["interval_days"] == 0
+    assert resp.json()[0]["next_review_at"] is not None
 
 
 async def test_due_words_are_scoped_to_owner(
