@@ -434,10 +434,10 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Fix WebSocket lifecycle & concurrency: verify user still exists at connect time, close active WebSockets on user deletion (`delete_user`), and iterate a snapshot copy of `active_connections[user_id]` in `ConnectionManager.push_notification()` so concurrent disconnects cannot skip sockets.
 - [x] Fix the WebSocket heartbeat: use a non-blocking receive with a timeout (or a separate ping task) so idle clients are actually pinged and silent connections are detected; verify with a component test.
 - [x] Add `proxy_read_timeout` to the nginx `/ws` location so idle WebSocket connections aren't killed at the default 60s.
-- [ ] Fix the worker ack/requeue path so "requeue" actually requeues (the callback's return value must drive ack/nack, not the `message.process()` context exit) — builds on 6.3.
-- [ ] Make RabbitMQ publish failures visible (log a warning, and surface the undelivered job) instead of silently skipping when disconnected.
-- [ ] Add a reconcile sweep for orphaned `pending` jobs (older than a threshold) that re-publishes or fails them.
-- [ ] Add periodic cleanup: call `delete_expired_refresh_tokens` and delete succeeded jobs so the `jobs` and `refresh_tokens` tables don't grow unbounded (a scheduled/periodic task runner).
+- [x] Fix the worker ack/requeue path so "requeue" actually requeues (the callback's return value must drive ack/nack, not the `message.process()` context exit) — builds on 6.3.
+- [x] Make RabbitMQ publish failures visible (log a warning, and surface the undelivered job) instead of silently skipping when disconnected.
+- [x] Add a reconcile sweep for orphaned `pending` jobs (older than a threshold) that re-publishes or fails them.
+- [x] Add periodic cleanup: call `delete_expired_refresh_tokens` and delete succeeded jobs so the `jobs` and `refresh_tokens` tables don't grow unbounded (a scheduled/periodic task runner).
 - [ ] Replace the `print()` stubs in `app/service/notification.py` with a real SMTP/transactional email client, templates, and failure semantics behind the job pipeline.
 - [ ] Add pagination to `GET /words/due` (and any other unbounded list endpoints) so a heavy user can't trigger an oversized response.
 - [ ] Harden the search/due queries: escape `%`, `_`, and `\` wildcards in word search, replace leading-wildcard `ilike` search with a Postgres trigram or `tsvector` index (or another index that fits the query), and add a composite index on `words(user_id, next_review_at)` for the due-words query.
