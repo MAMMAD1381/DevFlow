@@ -86,7 +86,12 @@ async def delete_expired_refresh_tokens(
 
     return result.rowcount
 
-async def revoke_all_for_user(db: AsyncSession, user_id: int) -> None:
+async def revoke_all_for_user(
+    db: AsyncSession,
+    user_id: int,
+    *,
+    commit: bool = True,
+) -> None:
     statement = (
         update(RefreshToken)
         .where(RefreshToken.user_id == user_id)
@@ -95,7 +100,8 @@ async def revoke_all_for_user(db: AsyncSession, user_id: int) -> None:
         .execution_options(synchronize_session=False)
     )
     await db.execute(statement)
-    await db.commit()
+    if commit:
+        await db.commit()
 
 async def rotate_refresh_token(
     db: AsyncSession,

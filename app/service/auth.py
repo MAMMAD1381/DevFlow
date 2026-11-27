@@ -138,7 +138,13 @@ async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
         logger.debug("logout: token not found or already revoked")
 
 
-async def revoke_all_for_user(db: AsyncSession, user_id: int) -> None:
+async def revoke_all_for_user(
+    db: AsyncSession,
+    user_id: int,
+    *,
+    commit: bool = True,
+) -> None:
     """Revoke all refresh tokens for a user (e.g., on password change)."""
-    await refresh_crud.revoke_all_for_user(db, user_id)
-    logger.info("revoked all refresh tokens for user", extra={"user_id": user_id})
+    await refresh_crud.revoke_all_for_user(db, user_id, commit=commit)
+    if commit:
+        logger.info("revoked all refresh tokens for user", extra={"user_id": user_id})

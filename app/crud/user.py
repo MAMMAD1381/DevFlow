@@ -103,12 +103,17 @@ async def update_user(
     db: AsyncSession,
     user: User,
     updates: dict[str, str | None],
+    *,
+    commit: bool = True,
 ) -> User:
     for field_name, value in updates.items():
         setattr(user, field_name, value)
 
-    await db.commit()
-    await db.refresh(user)
+    if commit:
+        await db.commit()
+        await db.refresh(user)
+    else:
+        await db.flush()
 
     return user
 

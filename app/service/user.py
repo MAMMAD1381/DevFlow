@@ -75,9 +75,7 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
     return await auth_service.issue_tokens(db, existing_user)
 
 
-async def update_user(
-    db: AsyncSession, update_info: user_schema.UserUpdate, current_user: User
-):
+async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, current_user: User):
     user_id = current_user.id
     conflict = await user_crud.find_conflicting_user(
         db,
@@ -86,14 +84,7 @@ async def update_user(
         exclude_id=user_id,
     )
     if conflict:
-        logger.warning(
-            "user tried to update username or phone that already taken",
-            extra={
-                "user_id": user_id,
-                "username": update_info.username,
-                "phone": update_info.phone,
-            },
-        )
+        logger.warning("user tried to update username or phone that already taken", extra={"user_id": user_id, "username": update_info.username, "phone": update_info.phone})
         raise DuplicateValueError("username or phone already taken")
 
     updates: dict[str, str | None] = {}
@@ -105,7 +96,13 @@ async def update_user(
         updates["password_hash"] = hash_password(update_info.password)
 
     try:
-        new_user = await user_crud.update_user(db, current_user, updates)
+        new_user = await user_crud.update_user(
+            db, current_user, updates, commit=False
+        )
+        if update_info.password is not None:
+            await auth_service.revoke_all_for_user(db, user_id, commit=False)
+        await db.commit()
+        await db.refresh(new_user)
     except IntegrityError as exc:
         await db.rollback()
         if is_unique_violation(exc):
@@ -115,22 +112,14 @@ async def update_user(
             )
             raise DuplicateValueError("username or phone already taken") from exc
         raise
+    except Exception:
+        await db.rollback()
+        raise
 
     if update_info.password is not None:
-        await auth_service.revoke_all_for_user(db, user_id)
-        logger.info(
-            "revoked all refresh tokens after password change",
-            extra={"user_id": user_id},
-        )
+        logger.info("revoked all refresh tokens after password change", extra={"user_id": user_id})
 
-    logger.info(
-        "user updated",
-        extra={
-            "user_id": new_user.id,
-            "username": update_info.username,
-            "phone": update_info.phone,
-        },
-    )
+    logger.info("user updated", extra={"user_id": new_user.id, "username": update_info.username, "phone": update_info.phone})
 
     return new_user
 
