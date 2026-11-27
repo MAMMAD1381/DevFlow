@@ -34,8 +34,12 @@ async def create_refresh_token(
 async def get_refresh_token_by_hash(
     db: AsyncSession,
     token_hash: str,
+    *,
+    for_update: bool = False,
 ) -> RefreshToken | None:
     statement = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+    if for_update:
+        statement = statement.with_for_update()
 
     result = await db.execute(statement)
 
@@ -99,7 +103,7 @@ async def rotate_refresh_token(
     new_token_hash: str,
     family_id: str,
     expires_at: datetime | None = None,
-) -> RefreshToken:
+) -> RefreshToken | None:
     now = datetime.now(UTC)
     if expires_at is None:
         expires_at = now + timedelta(days=7)
@@ -115,13 +119,17 @@ async def rotate_refresh_token(
     db.add(new_token)
     await db.flush()  # get new_token.id
 
-    # 2. Revoke old + link to new (single atomic update)
-    await db.execute(
+    # 2. Revoke old + link to new only if not already revoked
+    result = await db.execute(
         update(RefreshToken)
         .where(RefreshToken.id == old_token.id)
+        .where(RefreshToken.revoked_at.is_(None))
         .values(revoked_at=now, replaced_by_id=new_token.id)
         .execution_options(synchronize_session=False)
     )
+    if result.rowcount != 1:
+        await db.rollback()
+        return None
 
     await db.commit()
     await db.refresh(new_token)

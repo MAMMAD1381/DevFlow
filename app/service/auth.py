@@ -57,30 +57,33 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> dict:
     family is revoked and an error is raised.
     """
     token_hash = hash_refresh_token(raw_refresh_token)
-    stored = await refresh_crud.get_refresh_token_by_hash(db, token_hash)
+    stored = await refresh_crud.get_refresh_token_by_hash(
+        db, token_hash, for_update=True
+    )
 
     if stored is None:
         logger.warning("refresh token not found")
         raise InvalidCredentialsError("invalid refresh token")
 
+    user_id = stored.user_id
+    family_id = stored.family_id
     now = datetime.now(UTC)
 
-    # SQLite strips timezone info on read; normalize to aware for comparison
     stored_expires = stored.expires_at
     if stored_expires.tzinfo is None:
         stored_expires = stored_expires.replace(tzinfo=UTC)
 
     if stored_expires < now:
-        logger.warning("refresh token expired", extra={"user_id": stored.user_id})
+        logger.warning("refresh token expired", extra={"user_id": user_id})
         raise InvalidCredentialsError("refresh token expired")
 
     if stored.revoked_at is not None:
         # REUSE DETECTED — someone is using a token that was already rotated
         logger.warning(
             "refresh token reuse detected — revoking entire family",
-            extra={"user_id": stored.user_id, "family_id": stored.family_id},
+            extra={"user_id": user_id, "family_id": family_id},
         )
-        await refresh_crud.revoke_family_refresh_token(db, stored.family_id)
+        await refresh_crud.revoke_family_refresh_token(db, family_id)
         raise InvalidCredentialsError("refresh token reused")
 
     # Valid token — rotate
@@ -88,22 +91,29 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> dict:
     new_hash = hash_refresh_token(new_raw)
     new_expires = now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
 
-    await refresh_crud.rotate_refresh_token(
+    rotated = await refresh_crud.rotate_refresh_token(
         db,
         old_token=stored,
         new_token_hash=new_hash,
-        family_id=stored.family_id,
+        family_id=family_id,
         expires_at=new_expires,
     )
+    if rotated is None:
+        logger.warning(
+            "refresh token reuse detected — revoking entire family",
+            extra={"user_id": user_id, "family_id": family_id},
+        )
+        await refresh_crud.revoke_family_refresh_token(db, family_id)
+        raise InvalidCredentialsError("refresh token reused")
 
-    user = await user_crud.get_user_by_id(db, user_id=stored.user_id)
+    user = await user_crud.get_user_by_id(db, user_id=user_id)
     if user is None:
-        logger.error("user not found during refresh", extra={"user_id": stored.user_id})
+        logger.error("user not found during refresh", extra={"user_id": user_id})
         raise InvalidCredentialsError("user not found")
 
     access_token = create_access_token(sub=user.id)
 
-    logger.info("refreshed tokens", extra={"user_id": user.id, "family_id": stored.family_id})
+    logger.info("refreshed tokens", extra={"user_id": user.id, "family_id": family_id})
 
     return {
         "access_token": access_token,
@@ -111,7 +121,6 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> dict:
         "token_type": "bearer",
         "user": user,
     }
-
 
 async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
     """Revoke a single refresh token (single-device logout).

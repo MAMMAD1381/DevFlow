@@ -1,6 +1,11 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
-from app.crud.refresh_token import get_refresh_token_by_hash
+from app.crud.refresh_token import (
+    get_refresh_token_by_hash,
+    revoke_refresh_token,
+    rotate_refresh_token,
+)
 from app.security.jwt import hash_refresh_token
 from tests.conftest import USER_PAYLOAD, TestSession
 
@@ -104,3 +109,46 @@ async def test_expired_refresh_token_rejected(client):
 
     resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
     assert resp.status_code == 401
+
+async def test_concurrent_refresh_allows_only_one_winner_and_revokes_family(client):
+    _, refresh_token, _ = await _signup_and_get_tokens(client)
+
+    resp1, resp2 = await asyncio.gather(
+        client.post("/auth/refresh", json={"refresh_token": refresh_token}),
+        client.post("/auth/refresh", json={"refresh_token": refresh_token}),
+    )
+
+    assert sorted([resp1.status_code, resp2.status_code]) == [200, 401]
+
+    winner = resp1 if resp1.status_code == 200 else resp2
+    new_refresh_token = winner.json()["refresh_token"]
+
+    # The concurrent loser triggered reuse detection, revoking the entire family
+    resp_after = await client.post(
+        "/auth/refresh", json={"refresh_token": new_refresh_token}
+    )
+    assert resp_after.status_code == 401
+
+
+async def test_rotate_refresh_token_returns_none_if_already_revoked(client):
+    _, refresh_token, _ = await _signup_and_get_tokens(client)
+    token_hash = hash_refresh_token(refresh_token)
+    new_hash = hash_refresh_token("brand-new-token")
+
+    async with TestSession() as session_a, TestSession() as session_b:
+        stored = await get_refresh_token_by_hash(session_a, token_hash)
+        assert stored is not None
+
+        # Another session revokes the token before rotation commits
+        await revoke_refresh_token(session_b, stored.id)
+
+        rotated = await rotate_refresh_token(
+            session_a,
+            old_token=stored,
+            new_token_hash=new_hash,
+            family_id=stored.family_id,
+        )
+        assert rotated is None
+
+        # Rolled-back candidate token must not exist in DB
+        assert await get_refresh_token_by_hash(session_b, new_hash) is None
