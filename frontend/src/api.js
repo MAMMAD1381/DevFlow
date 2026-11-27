@@ -58,6 +58,12 @@ export function connectWebSocket(token, onMessage) {
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data)
+        if (data?.type === 'ping') {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'pong' }))
+          }
+          return
+        }
         if (onMessage) onMessage(data)
       } catch (e) {
         console.error('Failed to parse WebSocket message', e)
