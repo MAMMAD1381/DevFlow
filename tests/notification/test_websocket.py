@@ -1,8 +1,21 @@
 import asyncio
+import inspect
 
+import pytest
+from fastapi import FastAPI
+from fastapi.routing import APIWebSocketRoute
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app.database import get_db
+from app.main import app
+from app.routes import notification as notification_route
+from app.routes.notification import router as notification_router
+from app.routes.notification import websocket_notifications
 from app.security.jwt import create_access_token, decode_access_token
 from app.service.notification import send_notification_to_user
 from app.websockets.manager import ConnectionManager
+from tests.conftest import USER_PAYLOAD, TestSession
 
 
 class MockWebSocket:
@@ -109,3 +122,169 @@ def test_route_imports():
     """Verify the notification route module can be imported."""
     from app.routes.notification import router
     assert router is not None
+
+
+def test_websocket_notifications_does_not_depend_on_get_db():
+    assert "db" not in inspect.signature(websocket_notifications).parameters
+
+    ws_routes = [
+        r
+        for r in notification_router.routes
+        if isinstance(r, APIWebSocketRoute) and r.path == "/ws/notifications"
+    ]
+    assert len(ws_routes) == 1
+    dep_calls = [dep.call for dep in ws_routes[0].dependant.dependencies]
+    assert get_db not in dep_calls
+
+
+def test_websocket_invalid_token_closes_without_calling_get_db():
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    async def fail_if_called():
+        raise AssertionError("get_db should not be called by /ws/notifications")
+
+    test_app.dependency_overrides[get_db] = fail_if_called
+
+    with TestClient(test_app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/ws/notifications?token=invalid"):
+                pass
+
+    assert exc_info.value.code == 4001
+
+
+def test_manager_push_notification_iterates_snapshot_on_concurrent_disconnect():
+    mgr = ConnectionManager()
+    ws1 = MockWebSocket()
+    ws2 = MockWebSocket()
+    asyncio.run(mgr.connect(ws1, user_id=1))
+    asyncio.run(mgr.connect(ws2, user_id=1))
+
+    async def disconnect_during_send(message):
+        mgr.disconnect(ws1, user_id=1)
+
+    ws1.send_json = disconnect_during_send
+
+    asyncio.run(mgr.push_notification(1, {"type": "alert"}))
+    assert ws2.sent_messages == [{"type": "alert"}]
+    assert mgr.active_connections == {1: [ws2]}
+
+
+def test_manager_disconnect_user_closes_all_sockets():
+    mgr = ConnectionManager()
+    ws1 = MockWebSocket()
+    ws2 = MockWebSocket()
+    ws3 = MockWebSocket()
+    asyncio.run(mgr.connect(ws1, user_id=1))
+    asyncio.run(mgr.connect(ws2, user_id=1))
+    asyncio.run(mgr.connect(ws3, user_id=2))
+
+    asyncio.run(mgr.disconnect_user(1, code=4001))
+
+    assert ws1.closed and ws1.close_code == 4001
+    assert ws2.closed and ws2.close_code == 4001
+    assert 1 not in mgr.active_connections
+    assert not ws3.closed
+    assert mgr.active_connections == {2: [ws3]}
+
+
+def test_websocket_missing_user_rejected_with_4001(monkeypatch):
+    async def missing_user(user_id: int) -> bool:
+        return False
+
+    monkeypatch.setattr(notification_route, "_user_exists", missing_user)
+
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    token = create_access_token(sub=999999)
+    with TestClient(test_app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(f"/ws/notifications?token={token}"):
+                pass
+
+    assert exc_info.value.code == 4001
+
+
+async def test_user_exists_queries_database(client, monkeypatch):
+    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    assert resp.status_code == 200
+    user_id = resp.json()["user"]["id"]
+
+    monkeypatch.setattr(notification_route, "SessionLocal", TestSession)
+    assert await notification_route._user_exists(user_id) is True
+    assert await notification_route._user_exists(999999) is False
+
+
+async def test_delete_user_closes_active_websockets(client, auth_headers):
+    me_resp = await client.get("/users/me", headers=auth_headers)
+    assert me_resp.status_code == 200
+    user_id = me_resp.json()["id"]
+
+    previous_manager = getattr(app.state, "manager", None)
+    mgr = ConnectionManager()
+    app.state.manager = mgr
+    ws = MockWebSocket()
+    await mgr.connect(ws, user_id)
+
+    try:
+        del_resp = await client.delete("/users/me", headers=auth_headers)
+        assert del_resp.status_code == 204
+    finally:
+        app.state.manager = previous_manager
+
+    assert ws.closed is True
+    assert ws.close_code == 4001
+    assert user_id not in mgr.active_connections
+
+
+def test_websocket_heartbeat_pings_idle_client_and_closes_on_pong_timeout(
+    monkeypatch,
+):
+    async def existing_user(user_id: int) -> bool:
+        return True
+
+    monkeypatch.setattr(notification_route, "_user_exists", existing_user)
+    monkeypatch.setattr(notification_route.settings, "ping_interval", 0.05)
+    monkeypatch.setattr(notification_route.settings, "pong_timeout", 0.05)
+
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    token = create_access_token(sub=42)
+    with TestClient(test_app) as client:
+        with client.websocket_connect(f"/ws/notifications?token={token}") as ws:
+            ping_msg = ws.receive_json()
+            assert ping_msg == {"type": "ping"}
+
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                ws.receive_json()
+            assert exc_info.value.code == 1001
+
+    assert 42 not in test_app.state.manager.active_connections
+
+
+def test_websocket_heartbeat_stays_open_when_client_responds_with_pong(
+    monkeypatch,
+):
+    async def existing_user(user_id: int) -> bool:
+        return True
+
+    monkeypatch.setattr(notification_route, "_user_exists", existing_user)
+    monkeypatch.setattr(notification_route.settings, "ping_interval", 0.05)
+    monkeypatch.setattr(notification_route.settings, "pong_timeout", 0.08)
+
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    token = create_access_token(sub=42)
+    with TestClient(test_app) as client:
+        with client.websocket_connect(f"/ws/notifications?token={token}") as ws:
+            assert ws.receive_json() == {"type": "ping"}
+            ws.send_json({"type": "pong"})
+            assert ws.receive_json() == {"type": "ping"}

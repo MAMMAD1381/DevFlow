@@ -1,4 +1,5 @@
 import logging
+from contextlib import suppress
 
 from fastapi import WebSocket
 
@@ -27,11 +28,23 @@ class ConnectionManager:
                 del self.active_connections[user_id]
         logger.info("ws disconnected", extra={"user_id": user_id})
 
+    async def disconnect_user(self, user_id: int, code: int = 4001) -> None:
+        connections = self.active_connections.pop(user_id, [])
+        for connection in connections:
+            with suppress(Exception):
+                await connection.close(code=code)
+        if connections:
+            logger.info(
+                "ws disconnected all connections for user",
+                extra={"user_id": user_id, "count": len(connections)},
+            )
+
     async def push_notification(self, user_id: int, message: dict):
-        if user_id not in self.active_connections:
+        connections = list(self.active_connections.get(user_id, []))
+        if not connections:
             return
         dead = []
-        for connection in self.active_connections[user_id]:
+        for connection in connections:
             try:
                 await connection.send_json(message)
             except Exception:

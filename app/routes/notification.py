@@ -1,12 +1,12 @@
+import asyncio
 import logging
-from datetime import UTC, datetime
-from typing import Annotated
+from contextlib import suppress
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.config import settings
-from app.database import get_db
+from app.crud import user as user_crud
+from app.database import SessionLocal
 from app.security.jwt import decode_access_token
 
 logger = logging.getLogger(__name__)
@@ -14,16 +14,20 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+async def _user_exists(user_id: int) -> bool:
+    async with SessionLocal() as db:
+        return await user_crud.get_user_by_id(db, user_id) is not None
+
+
 @router.websocket("/ws/notifications")
 async def websocket_notifications(
     websocket: WebSocket,
     token: str = Query(...),
-    db: Annotated[AsyncSession, Depends(get_db)] = ...,
 ):
-    # 1. Validate JWT once at connect time
+    # 1. Validate JWT and verify user still exists at connect time
     user_id = decode_access_token(token)
-    if user_id is None:
-        logger.warning("ws auth failed: invalid token")
+    if user_id is None or not await _user_exists(user_id):
+        logger.warning("ws auth failed: invalid token or missing user")
         await websocket.close(code=4001)
         return
 
@@ -32,33 +36,45 @@ async def websocket_notifications(
     await manager.connect(websocket, user_id)
 
     # 3. Ping/pong keep-alive loop
-    last_ping = datetime.now(UTC)
+    loop = asyncio.get_running_loop()
+    last_activity = loop.time()
+    last_ping: float | None = None
+
     try:
         while True:
-            now = datetime.now(UTC)
+            now = loop.time()
+            if last_ping is None:
+                wait_seconds = max(
+                    0.0, settings.ping_interval - (now - last_activity)
+                )
+            else:
+                wait_seconds = max(0.0, settings.pong_timeout - (now - last_ping))
 
-            # Send ping if interval elapsed
-            if (now - last_ping).total_seconds() >= settings.ping_interval:
-                try:
-                    await websocket.send_json({"type": "ping"})
-                    last_ping = now
-                except Exception:
-                    break
-
-            # Wait for next message with timeout
             try:
-                data = await websocket.receive_text()
-                # Client can send text (e.g., pong response or heartbeat)
-                # Currently server→client only, so we just log it
-                logger.debug("ws received", extra={"user_id": user_id, "data": data[:100]})
-            except Exception:
-                # No message received within receive timeout — check if pong timeout exceeded
-                if (now - last_ping).total_seconds() >= settings.ping_interval + settings.pong_timeout:
+                data = await asyncio.wait_for(
+                    websocket.receive_text(),
+                    timeout=wait_seconds,
+                )
+                last_activity = loop.time()
+                last_ping = None
+                logger.debug(
+                    "ws received",
+                    extra={"user_id": user_id, "data": data[:100]},
+                )
+            except TimeoutError:
+                if last_ping is None:
+                    try:
+                        await websocket.send_json({"type": "ping"})
+                    except Exception:
+                        break
+                    last_ping = loop.time()
+                else:
                     logger.warning("ws pong timeout", extra={"user_id": user_id})
+                    with suppress(Exception):
+                        await websocket.close(code=1001)
                     break
-                continue
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         logger.info("ws client disconnected", extra={"user_id": user_id})
     finally:
         manager.disconnect(websocket, user_id)

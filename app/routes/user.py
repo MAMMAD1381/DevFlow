@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -23,7 +23,14 @@ async def update_me(update_info: Annotated[UserUpdate, "user details"],
     return await user.update_user(db, update_info, current_user)
 
 @router.delete("/me", status_code=204)
-async def delete_me( current_user: Annotated[User, Depends(get_current_user)], 
-                      db: Annotated[AsyncSession, Depends(get_db)]):
+async def delete_me(
+    request: Request,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    user_id = current_user.id
     await user.delete_user(db, current_user)
+    manager = getattr(request.app.state, "manager", None)
+    if manager is not None:
+        await manager.disconnect_user(user_id, code=4001)
 
