@@ -102,6 +102,10 @@ async def process_job(db, payload: dict) -> bool:
 
     except Exception as e:
         logger.error("job processing failed", extra={"job_id": job_id, "error": str(e)})
+        if getattr(e, "permanent", False):
+            await fail_job(db, job_id, str(e))
+            return True  # permanent error: ack immediately, do not retry
+
         await increment_retry(db, job_id)
 
         # Check if max retries exceeded
