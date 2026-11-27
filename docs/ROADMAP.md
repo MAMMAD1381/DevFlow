@@ -424,8 +424,8 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 - [x] Map database `IntegrityError` → HTTP 409 in the exception handlers, and make signup/word-creation race-safe (unique constraints + constraint handling instead of check-then-insert alone).
 - [x] Add a database unique constraint on `words(user_id, word)` with a migration; enforce "one word per user" at the database level.
-- [ ] Validate username and email length against the actual DB column widths (`String(50)` / `String(255)`), closing the local-SQLite-passes/prod-PostgreSQL-500s gap; reject blank/whitespace-only usernames (`UserCreate`/`UserUpdate`), and remove input phone format validation from `UserResponse` so serialization cannot 500 on non-standard stored values.
-- [ ] Allow clearing optional user fields (`phone: null`) in `PATCH /users/me` using `model_fields_set` (matching `update_word`) instead of ignoring `None` in `app/crud/user.py`.
+- [x] Validate username and email length against the actual DB column widths (`String(50)` / `String(255)`), closing the local-SQLite-passes/prod-PostgreSQL-500s gap; reject blank/whitespace-only usernames (`UserCreate`/`UserUpdate`), and remove input phone format validation from `UserResponse` so serialization cannot 500 on non-standard stored values.
+- [x] Allow clearing optional user fields (`phone: null`) in `PATCH /users/me` using `model_fields_set` (matching `update_word`) instead of ignoring `None` in `app/crud/user.py`.
 - [ ] Make refresh-token rotation race-safe under concurrent `POST /auth/refresh` requests (`SELECT ... FOR UPDATE` or conditional `UPDATE ... WHERE revoked_at IS NULL`).
 - [ ] Make password change + refresh-token revocation atomic (single transaction); if revocation fails, the password change must not have silently persisted.
 - [ ] Make the review flow atomic: word state update and `WordReview` history insert in one transaction so a crash cannot split them.
