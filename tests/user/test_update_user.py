@@ -98,3 +98,59 @@ async def test_update_password_short_rejected(client, auth_headers):
         headers=auth_headers,
     )
     assert resp.status_code == 422
+
+
+async def test_clear_phone_with_explicit_null(client, auth_headers):
+    resp = await client.patch(
+        "/users/me", json={"phone": None}, headers=auth_headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["phone"] is None
+
+    me = await client.get("/users/me", headers=auth_headers)
+    assert me.status_code == 200
+    assert me.json()["phone"] is None
+
+
+async def test_update_blank_username_rejected(client, auth_headers):
+    resp = await client.patch(
+        "/users/me", json={"username": "   "}, headers=auth_headers
+    )
+    assert resp.status_code == 422
+
+
+async def test_update_too_long_username_rejected(client, auth_headers):
+    resp = await client.patch(
+        "/users/me", json={"username": "a" * 51}, headers=auth_headers
+    )
+    assert resp.status_code == 422
+
+
+async def test_update_explicit_null_username_and_password_rejected(
+    client, auth_headers
+):
+    resp_user = await client.patch(
+        "/users/me", json={"username": None}, headers=auth_headers
+    )
+    assert resp_user.status_code == 422
+
+    resp_pw = await client.patch(
+        "/users/me", json={"password": None}, headers=auth_headers
+    )
+    assert resp_pw.status_code == 422
+
+
+def test_user_response_allows_non_standard_stored_phone():
+    from datetime import UTC, datetime
+
+    from app.schemas.user import UserResponse
+
+    res = UserResponse(
+        id=1,
+        username="ali",
+        email="ali@example.com",
+        created_at=datetime.now(UTC),
+        phone="+1-555-0100",
+        role="user",
+    )
+    assert res.phone == "+1-555-0100"

@@ -102,18 +102,10 @@ async def find_conflicting_user(
 async def update_user(
     db: AsyncSession,
     user: User,
-    username: str | None = None,
-    phone: str | None = None,
-    password_hash: str | None = None,
+    updates: dict[str, str | None],
 ) -> User:
-    if username is not None:
-        user.username = username
-
-    if phone is not None:
-        user.phone = phone
-
-    if password_hash is not None:
-        user.password_hash = password_hash
+    for field_name, value in updates.items():
+        setattr(user, field_name, value)
 
     await db.commit()
     await db.refresh(user)
