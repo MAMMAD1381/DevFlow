@@ -126,3 +126,20 @@ async def test_signup_race_condition_duplicate_returns_409(client, monkeypatch):
         json={**USER_PAYLOAD, "username": "reza", "phone": "09129998877"},
     )
     assert raced.status_code == 409
+
+async def test_signup_blank_username_rejected(client):
+    resp = await client.post("/auth/signup", json={**USER_PAYLOAD, "username": "   "})
+    assert resp.status_code == 422
+
+
+async def test_signup_too_long_username_rejected(client):
+    resp = await client.post(
+        "/auth/signup", json={**USER_PAYLOAD, "username": "a" * 51}
+    )
+    assert resp.status_code == 422
+
+
+async def test_signup_too_long_email_rejected(client):
+    long_email = f"{'a' * 245}@example.com"  # 257 chars > 255
+    resp = await client.post("/auth/signup", json={**USER_PAYLOAD, "email": long_email})
+    assert resp.status_code == 422

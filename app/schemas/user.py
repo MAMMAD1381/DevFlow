@@ -4,6 +4,16 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
+def strip_ws(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+def reject_none(value):
+    if value is None:
+        raise ValueError("must not be null")
+    return value
+
+
 def validate_iranian_phone(v: str | None) -> str | None:
     if v is None:
         return v
@@ -11,20 +21,24 @@ def validate_iranian_phone(v: str | None) -> str | None:
         raise ValueError("phone must be Iranian format: 09xxxxxxxxx")
     return v
 
+
 class UserCreate(BaseModel):
-    username: str
-    email: EmailStr
+    username: str = Field(min_length=1, max_length=50)
+    email: EmailStr = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
     phone: str | None = None
 
+    _strip_username = field_validator("username", mode="before")(strip_ws)
     _validate_phone = field_validator("phone")(validate_iranian_phone)
 
 
 class UserUpdate(BaseModel):
-    username: str | None = None
+    username: str | None = Field(None, min_length=1, max_length=50)
     phone: str | None = None
     password: str | None = Field(None, min_length=8, max_length=128)
 
+    _strip_username = field_validator("username", mode="before")(strip_ws)
+    _no_explicit_null = field_validator("username", "password")(reject_none)
     _validate_phone = field_validator("phone")(validate_iranian_phone)
 
 
@@ -37,8 +51,6 @@ class UserResponse(BaseModel):
     created_at: datetime
     phone: str | None
     role: str
-
-    _validate_phone = field_validator("phone")(validate_iranian_phone)
 
 
 class UserLogin(BaseModel):
