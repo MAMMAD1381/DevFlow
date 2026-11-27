@@ -1,9 +1,12 @@
 import json
+import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.job import create_job
 from app.rabbitmq import RabbitMQ
+
+logger = logging.getLogger(__name__)
 
 
 async def enqueue_welcome_email(
@@ -20,7 +23,14 @@ async def enqueue_welcome_email(
         delivery_semantics="at_least_once",
         max_retries=3,
     )
-    await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    published = await RabbitMQ.publish(
+        "devflow_notifications", {"job_id": str(job.id)}
+    )
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )
 
 
 async def enqueue_login_email(
@@ -37,4 +47,11 @@ async def enqueue_login_email(
         delivery_semantics="at_least_once",
         max_retries=3,
     )
-    await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    published = await RabbitMQ.publish(
+        "devflow_notifications", {"job_id": str(job.id)}
+    )
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )

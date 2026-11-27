@@ -1,17 +1,21 @@
 import asyncio
 import json
 import logging
+from contextlib import suppress
 
 from sqlalchemy import update
 
 from app.crud.job import (
     claim_job,
     complete_job,
+    delete_succeeded_jobs,
     fail_job,
     get_job,
     increment_retry,
+    list_orphaned_pending_jobs,
     recover_stale_running_jobs,
 )
+from app.crud.refresh_token import delete_expired_refresh_tokens
 from app.database import SessionLocal
 from app.models.job import Job
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
@@ -121,17 +125,101 @@ async def recover_stale_jobs(lease_seconds: int = 300) -> int:
     async with SessionLocal() as db:
         requeued = await recover_stale_running_jobs(db, lease_seconds=lease_seconds)
 
+    republished = 0
     for job in requeued:
-        await RabbitMQ.publish(QUEUE_NAME, {"job_id": str(job.id)})
+        published = await RabbitMQ.publish(QUEUE_NAME, {"job_id": str(job.id)})
+        if published is not False:
+            republished += 1
 
-    if requeued:
-        logger.info("re-published recovered stale jobs", extra={"count": len(requeued)})
-    return len(requeued)
+    if republished:
+        logger.info(
+            "re-published recovered stale jobs", extra={"count": republished}
+        )
+    return republished
 
 
-async def _handle_message(payload: dict) -> None:
+async def reconcile_pending_jobs(
+    older_than_seconds: int = 60,
+    max_age_seconds: int = 86400,
+) -> int:
+    """Re-publish orphaned pending jobs (and expire ones past max_age_seconds)."""
     async with SessionLocal() as db:
-        await process_job(db, payload)
+        orphaned = await list_orphaned_pending_jobs(
+            db,
+            older_than_seconds=older_than_seconds,
+            max_age_seconds=max_age_seconds,
+        )
+
+    republished = 0
+    for job in orphaned:
+        published = await RabbitMQ.publish(QUEUE_NAME, {"job_id": str(job.id)})
+        if published is not False:
+            republished += 1
+        else:
+            logger.warning(
+                "reconcile failed to re-publish orphaned pending job",
+                extra={"job_id": str(job.id)},
+            )
+
+    if republished:
+        logger.info(
+            "re-published orphaned pending jobs", extra={"count": republished}
+        )
+    return republished
+
+
+async def run_periodic_cleanup(
+    succeeded_retention_days: int = 7,
+) -> tuple[int, int]:
+    """Delete expired refresh tokens and old succeeded jobs."""
+    async with SessionLocal() as db:
+        expired_tokens = await delete_expired_refresh_tokens(db)
+        deleted_jobs = await delete_succeeded_jobs(
+            db, older_than_days=succeeded_retention_days
+        )
+
+    if expired_tokens or deleted_jobs:
+        logger.info(
+            "periodic cleanup completed",
+            extra={
+                "expired_refresh_tokens": expired_tokens,
+                "deleted_succeeded_jobs": deleted_jobs,
+            },
+        )
+    return expired_tokens, deleted_jobs
+
+
+async def _maintenance_loop(
+    stop_event: asyncio.Event,
+    interval_seconds: float = 60.0,
+    cleanup_every_n_cycles: int = 60,
+) -> None:
+    cycle = 0
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
+            break
+        except TimeoutError:
+            pass
+
+        cycle += 1
+        try:
+            await recover_stale_jobs()
+            await reconcile_pending_jobs()
+            if cycle % cleanup_every_n_cycles == 0:
+                await run_periodic_cleanup()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "worker maintenance cycle failed",
+                extra={"error": str(exc)},
+            )
+
+
+async def _handle_message(payload: dict) -> bool:
+    async with SessionLocal() as db:
+        return await process_job(db, payload)
 
 
 async def worker_loop() -> None:
@@ -145,8 +233,17 @@ async def worker_loop() -> None:
         await RabbitMQ.init()
         if RabbitMQ.get_channel() is not None:
             await recover_stale_jobs()
+            await reconcile_pending_jobs()
 
-        await RabbitMQ.consume(QUEUE_NAME, _handle_message)
+        stop_maintenance = asyncio.Event()
+        maintenance_task = asyncio.create_task(_maintenance_loop(stop_maintenance))
+        try:
+            await RabbitMQ.consume(QUEUE_NAME, _handle_message)
+        finally:
+            stop_maintenance.set()
+            maintenance_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await maintenance_task
 
         # consume() returned — connection was lost. Wait and reconnect.
         logger.warning("rabbitmq consume loop ended, reconnecting in 5 seconds")

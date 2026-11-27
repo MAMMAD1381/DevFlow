@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job import Job
@@ -147,3 +147,59 @@ async def recover_stale_running_jobs(
     if stale_jobs:
         await db.commit()
     return requeued
+
+async def list_orphaned_pending_jobs(
+    db: AsyncSession,
+    *,
+    older_than_seconds: int = 60,
+    max_age_seconds: int = 86400,
+) -> list[Job]:
+    """Return pending jobs older than older_than_seconds; fail ones past max_age_seconds."""
+    now = datetime.now(UTC)
+    stale_cutoff = now - timedelta(seconds=older_than_seconds)
+    expire_cutoff = now - timedelta(seconds=max_age_seconds)
+
+    result = await db.execute(
+        select(Job)
+        .where(Job.status == "pending")
+        .where(Job.created_at < stale_cutoff)
+        .order_by(Job.created_at)
+        .with_for_update(skip_locked=True)
+    )
+    candidates = list(result.scalars().all())
+    to_republish: list[Job] = []
+    expired_any = False
+
+    for job in candidates:
+        created_at = job.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=UTC)
+        if created_at < expire_cutoff:
+            job.status = "failed"
+            job.error_message = "orphaned pending job expired before delivery"
+            job.completed_at = now
+            expired_any = True
+        else:
+            to_republish.append(job)
+
+    if expired_any:
+        await db.commit()
+    return to_republish
+
+
+async def delete_succeeded_jobs(
+    db: AsyncSession,
+    *,
+    older_than_days: int = 7,
+) -> int:
+    """Delete succeeded jobs whose completed_at is older than older_than_days."""
+    cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
+    result = await db.execute(
+        delete(Job)
+        .where(Job.status == "succeeded")
+        .where(Job.completed_at.is_not(None))
+        .where(Job.completed_at <= cutoff)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    return result.rowcount or 0
