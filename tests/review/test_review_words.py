@@ -95,12 +95,13 @@ async def test_review_creates_history_entry(client, auth_headers):
     resp = await client.get(f"/words/{word_id}/reviews", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 1
-    assert data[0]["word_id"] == word_id
-    assert data[0]["rating"] == "good"
-    assert data[0]["interval_before"] == 0
-    assert data[0]["interval_after"] == 1
-    assert data[0]["reviewed_at"] is not None
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["word_id"] == word_id
+    assert data["items"][0]["rating"] == "good"
+    assert data["items"][0]["interval_before"] == 0
+    assert data["items"][0]["interval_after"] == 1
+    assert data["items"][0]["reviewed_at"] is not None
 
 
 async def test_review_history_multiple_reviews(client, auth_headers):
@@ -116,10 +117,24 @@ async def test_review_history_multiple_reviews(client, auth_headers):
     resp = await client.get(f"/words/{word_id}/reviews", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data) == 2
+    assert data["total"] == 2
+    assert len(data["items"]) == 2
     # Most recent first
-    assert data[0]["rating"] == "easy"
-    assert data[1]["rating"] == "good"
+    assert data["items"][0]["rating"] == "easy"
+    assert data["items"][1]["rating"] == "good"
+
+    paged = await client.get(
+        f"/words/{word_id}/reviews",
+        params={"offset": 1, "limit": 1},
+        headers=auth_headers,
+    )
+    assert paged.status_code == 200
+    paged_data = paged.json()
+    assert paged_data["total"] == 2
+    assert paged_data["offset"] == 1
+    assert paged_data["limit"] == 1
+    assert len(paged_data["items"]) == 1
+    assert paged_data["items"][0]["rating"] == "good"
 
 
 async def test_review_history_empty_for_unreviewed_word(client, auth_headers):
@@ -127,8 +142,7 @@ async def test_review_history_empty_for_unreviewed_word(client, auth_headers):
 
     resp = await client.get(f"/words/{word_id}/reviews", headers=auth_headers)
     assert resp.status_code == 200
-    assert resp.json() == []
-
+    assert resp.json() == {"items": [], "total": 0, "offset": 0, "limit": 20}
 
 async def test_review_history_foreign_word_returns_404(client, auth_headers, second_auth_headers):
     word_id = await _create_word(client, auth_headers)
@@ -181,8 +195,8 @@ async def test_review_rolls_back_word_state_when_history_insert_fails(
 
     due_resp = await client.get("/words/due", headers=auth_headers)
     assert due_resp.status_code == 200
-    assert [w["id"] for w in due_resp.json()] == [word_id]
+    assert [w["id"] for w in due_resp.json()["items"]] == [word_id]
 
     history_resp = await client.get(f"/words/{word_id}/reviews", headers=auth_headers)
     assert history_resp.status_code == 200
-    assert history_resp.json() == []
+    assert history_resp.json() == {"items": [], "total": 0, "offset": 0, "limit": 20}

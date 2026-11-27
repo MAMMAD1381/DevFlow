@@ -115,3 +115,19 @@ async def test_search_is_ownership_scoped(client, auth_headers, second_auth_head
 
     assert resp.status_code == 200
     assert resp.json()['items'] == []
+
+async def test_search_escapes_like_wildcards(client, auth_headers):
+    await _create(client, auth_headers, HELLO)
+    await _create(
+        client,
+        auth_headers,
+        {"word": "100% pure_test\\slash", "meaning": "literal symbols"},
+    )
+
+    pct = await client.get("/words", params={"q": "%"}, headers=auth_headers)
+    underscore = await client.get("/words", params={"q": "_"}, headers=auth_headers)
+    backslash = await client.get("/words", params={"q": "\\"}, headers=auth_headers)
+
+    assert [w["word"] for w in pct.json()["items"]] == ["100% pure_test\\slash"]
+    assert [w["word"] for w in underscore.json()["items"]] == ["100% pure_test\\slash"]
+    assert [w["word"] for w in backslash.json()["items"]] == ["100% pure_test\\slash"]

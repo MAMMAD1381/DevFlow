@@ -66,7 +66,7 @@ async def test_e2e_full_user_flow(client):
     # 9. Get review history
     resp = await client.get(f"/words/{word_id}/reviews", headers=headers)
     assert resp.status_code == 200
-    assert len(resp.json()) >= 1
+    assert len(resp.json()["items"]) >= 1
 
     # 10. Get profile
     resp = await client.get("/users/me", headers=headers)
