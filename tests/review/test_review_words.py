@@ -1,4 +1,10 @@
-from tests.conftest import WORD_PAYLOAD
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
+
+from app.crud import word as word_crud
+from app.main import app
+from app.models.word import Word as Word_model
+from tests.conftest import WORD_PAYLOAD, TestSession
 
 
 async def _create_word(client, headers):
@@ -142,3 +148,41 @@ async def test_review_history_without_token_returns_401(client, auth_headers):
     resp = await client.get(f"/words/{word_id}/reviews")
     assert resp.status_code == 401
     assert resp.status_code == 401
+
+
+async def test_review_rolls_back_word_state_when_history_insert_fails(
+    client, auth_headers, monkeypatch
+):
+    word_id = await _create_word(client, auth_headers)
+
+    async def fail_create_review(*args, **kwargs):
+        raise RuntimeError("history insert failed")
+
+    monkeypatch.setattr(word_crud, "create_review", fail_create_review)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as no_raise_client:
+        resp = await no_raise_client.post(
+            f"/words/{word_id}/review",
+            json={"rating": "good"},
+            headers=auth_headers,
+        )
+    assert resp.status_code == 500
+
+    async with TestSession() as session:
+        result = await session.execute(
+            select(Word_model).where(Word_model.id == word_id)
+        )
+        word = result.scalar_one()
+        assert word.interval_days == 0
+        assert word.next_review_at is None
+
+    due_resp = await client.get("/words/due", headers=auth_headers)
+    assert due_resp.status_code == 200
+    assert [w["id"] for w in due_resp.json()] == [word_id]
+
+    history_resp = await client.get(f"/words/{word_id}/reviews", headers=auth_headers)
+    assert history_resp.status_code == 200
+    assert history_resp.json() == []

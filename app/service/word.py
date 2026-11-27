@@ -92,29 +92,40 @@ async def review_word(
     word_id: int,
     rating: Rating,
 ):
-    word = await word_crud.get_word_by_id(db, current_user.id, word_id)
+    user_id = current_user.id
+    word = await word_crud.get_word_by_id(db, user_id, word_id)
     if word is None:
-        logger.warning("user tried to review word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
+        logger.warning("user tried to review word that does not exist, or doesn't belong to them", extra={"user_id": user_id, "word_id": word_id})
         raise NotFoundError("Word with this id does not exist")
 
     new_interval = next_interval(word.interval_days, rating)
     next_review = datetime.now(UTC) + timedelta(days=new_interval)
 
     interval_before = word.interval_days
+    target_word_id = word.id
 
-    await word_crud.update_review_state(db, word, new_interval, next_review)
-    await word_crud.create_review(
-        db,
-        word_id=word.id,
-        user_id=current_user.id,
-        rating=rating,
-        interval_before=interval_before,
-        interval_after=new_interval,
-    )
-    logger.info("word reviewed", extra={"user_id": current_user.id, "word_id": word_id, "rating": rating})
+    try:
+        await word_crud.update_review_state(
+            db, word, new_interval, next_review, commit=False
+        )
+        await word_crud.create_review(
+            db,
+            word_id=target_word_id,
+            user_id=user_id,
+            rating=rating,
+            interval_before=interval_before,
+            interval_after=new_interval,
+            commit=False,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    logger.info("word reviewed", extra={"user_id": user_id, "word_id": word_id, "rating": rating})
 
     return {
-        "word_id": word.id,
+        "word_id": target_word_id,
         "rating": rating,
         "new_interval_days": new_interval,
         "next_review_at": next_review,

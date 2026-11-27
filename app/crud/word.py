@@ -129,11 +129,16 @@ async def update_review_state(
     word: Word_model,
     interval_days: int,
     next_review_at: datetime | None,
+    *,
+    commit: bool = True,
 ) -> Word_model:
     word.interval_days = interval_days
     word.next_review_at = next_review_at
-    await db.commit()
-    await db.refresh(word)
+    if commit:
+        await db.commit()
+        await db.refresh(word)
+    else:
+        await db.flush()
     return word
 
 
@@ -153,6 +158,8 @@ async def get_due_words(
 
     result = await db.execute(statement)
     return list(result.scalars().all())
+
+
 async def get_reviews_for_word(
     db: AsyncSession,
     *,
@@ -176,6 +183,7 @@ async def create_review(
     rating: str,
     interval_before: int,
     interval_after: int,
+    commit: bool = True,
 ) -> WordReview_model:
     review = WordReview_model(
         word_id=word_id,
@@ -185,6 +193,9 @@ async def create_review(
         interval_after=interval_after,
     )
     db.add(review)
-    await db.commit()
-    await db.refresh(review)
+    if commit:
+        await db.commit()
+        await db.refresh(review)
+    else:
+        await db.flush()
     return review
