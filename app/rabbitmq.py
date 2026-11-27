@@ -92,32 +92,39 @@ class RabbitMQ:
         return channel
 
     @classmethod
-    async def publish(cls, queue_name: str, message: dict) -> None:
+    async def publish(cls, queue_name: str, message: dict) -> bool:
         """Publish a JSON message to a RabbitMQ queue.
 
-        If the channel is not yet connected, attempts to initialize the
-        connection first (lazy reconnect) before giving up.
+        Returns True if the message was published, False if RabbitMQ was
+        disconnected or publishing failed.
         """
         channel = cls.get_channel()
-        if channel is None:
-            logger.debug("rabbitmq not connected, attempting init before publish", extra={"queue": queue_name})
-            # await cls.init()
-            channel = cls.get_channel()
-            if channel is None:
-                logger.warning(
-                    "rabbitmq not connected, skipping publish (queue=%s)",
-                    queue_name,
-                )
-                return
-        await channel.declare_queue(queue_name, durable=True)
-        await channel.default_exchange.publish(
-            aio_pika.Message(
-                body=json.dumps(message).encode(),
-                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-            ),
-            routing_key=queue_name,
-        )
+        if channel is None or channel.is_closed:
+            logger.warning(
+                "rabbitmq not connected, skipping publish (queue=%s)",
+                queue_name,
+                extra={"queue": queue_name, "payload": message},
+            )
+            return False
+        try:
+            await channel.declare_queue(queue_name, durable=True)
+            await channel.default_exchange.publish(
+                aio_pika.Message(
+                    body=json.dumps(message).encode(),
+                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                ),
+                routing_key=queue_name,
+            )
+        except Exception as exc:
+            logger.warning(
+                "rabbitmq publish failed (queue=%s): %s",
+                queue_name,
+                exc,
+                extra={"queue": queue_name, "payload": message, "error": str(exc)},
+            )
+            return False
         logger.debug("published to queue", extra={"queue": queue_name})
+        return True
 
     @classmethod
     async def publish_fanout(cls, exchange_name: str, message: dict) -> None:
@@ -165,10 +172,27 @@ class RabbitMQ:
 
         async with queue.iterator() as queue_iter:
             async for message in queue_iter:
-                async with message.process():
-                    try:
-                        payload = json.loads(message.body.decode())
-                        await callback(payload)
-                    except Exception as e:
-                        logger.error("message processing failed", extra={"error": str(e)})
-                        # Don't ack - message will be requeued
+                try:
+                    payload = json.loads(message.body.decode())
+                except Exception as e:
+                    logger.error(
+                        "invalid json in queue message, rejecting",
+                        extra={"queue": queue_name, "error": str(e)},
+                    )
+                    await message.nack(requeue=False)
+                    continue
+
+                try:
+                    result = await callback(payload)
+                except Exception as e:
+                    logger.error(
+                        "message processing failed, requeuing",
+                        extra={"queue": queue_name, "error": str(e)},
+                    )
+                    await message.nack(requeue=True)
+                    continue
+
+                if result is False:
+                    await message.nack(requeue=True)
+                else:
+                    await message.ack()
