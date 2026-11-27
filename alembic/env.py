@@ -20,7 +20,7 @@ config = context.config
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -32,6 +32,18 @@ target_metadata = Base.metadata
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
+
+
+def _get_database_url() -> str:
+    """Resolve DATABASE_URL from env/settings and normalize asyncpg to psycopg."""
+    database_url = os.environ.get("DATABASE_URL", settings.database_url)
+    # Alembic uses a synchronous engine, so asyncpg URLs must be converted
+    # to psycopg for migration runs.
+    if database_url.startswith("postgresql+asyncpg://"):
+        database_url = database_url.replace(
+            "postgresql+asyncpg://", "postgresql+psycopg://", 1
+        )
+    return database_url
 
 
 def run_migrations_offline() -> None:
@@ -46,7 +58,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = _get_database_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -68,12 +80,7 @@ def run_migrations_online() -> None:
     PostgreSQL without editing the ini file.
     """
     configuration = config.get_section(config.config_ini_section, {})
-    database_url = os.environ.get("DATABASE_URL", settings.database_url)
-    # Alembic uses a synchronous engine, so asyncpg URLs must be converted
-    # to psycopg for migration runs.
-    if database_url.startswith("postgresql+asyncpg://"):
-        database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
-    configuration["sqlalchemy.url"] = database_url
+    configuration["sqlalchemy.url"] = _get_database_url()
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
