@@ -3,23 +3,23 @@ import json
 
 from app.rabbitmq import RabbitMQ
 
+_REAL_PUBLISH = RabbitMQ.publish
 _REAL_PUBLISH_FANOUT = RabbitMQ.publish_fanout
-
-
-class _FakeProcessCtx:
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
 
 
 class _FakeMessage:
     def __init__(self, body: bytes):
         self.body = body
+        self.acked = False
+        self.nacked = False
+        self.requeue = None
 
-    def process(self):
-        return _FakeProcessCtx()
+    async def ack(self):
+        self.acked = True
+
+    async def nack(self, requeue: bool = True):
+        self.nacked = True
+        self.requeue = requeue
 
 
 class _FakeQueueIter:
@@ -64,13 +64,10 @@ async def test_rabbitmq_consume_retries_init_and_handles_bad_json(monkeypatch):
     import app.rabbitmq as rabbitmq_module
 
     real_sleep = asyncio.sleep
-    channel = _FakeChannel(
-        [
-            _FakeMessage(json.dumps({"job_id": "1"}).encode()),
-            _FakeMessage(b"not-valid-json"),
-            _FakeMessage(json.dumps({"job_id": "2"}).encode()),
-        ]
-    )
+    msg_ok_1 = _FakeMessage(json.dumps({"job_id": "1"}).encode())
+    msg_bad = _FakeMessage(b"not-valid-json")
+    msg_ok_2 = _FakeMessage(json.dumps({"job_id": "2"}).encode())
+    channel = _FakeChannel([msg_ok_1, msg_bad, msg_ok_2])
 
     init_attempts = 0
     channel_ready = False
@@ -90,6 +87,7 @@ async def test_rabbitmq_consume_retries_init_and_handles_bad_json(monkeypatch):
 
     async def _callback(payload: dict):
         received.append(payload)
+        return True
 
     monkeypatch.setattr(RabbitMQ, "init", _fake_init)
     monkeypatch.setattr(RabbitMQ, "get_channel", _fake_get_channel)
@@ -100,15 +98,15 @@ async def test_rabbitmq_consume_retries_init_and_handles_bad_json(monkeypatch):
     assert init_attempts == 2
     assert channel.declared == [("devflow_notifications", True)]
     assert received == [{"job_id": "1"}, {"job_id": "2"}]
+    assert msg_ok_1.acked is True
+    assert msg_bad.nacked is True and msg_bad.requeue is False
+    assert msg_ok_2.acked is True
 
 
 async def test_rabbitmq_consume_continues_after_callback_error(monkeypatch):
-    channel = _FakeChannel(
-        [
-            _FakeMessage(json.dumps({"job_id": "1"}).encode()),
-            _FakeMessage(json.dumps({"job_id": "2"}).encode()),
-        ]
-    )
+    msg1 = _FakeMessage(json.dumps({"job_id": "1"}).encode())
+    msg2 = _FakeMessage(json.dumps({"job_id": "2"}).encode())
+    channel = _FakeChannel([msg1, msg2])
 
     calls = []
 
@@ -116,6 +114,7 @@ async def test_rabbitmq_consume_continues_after_callback_error(monkeypatch):
         calls.append(payload["job_id"])
         if payload["job_id"] == "1":
             raise RuntimeError("temporary callback failure")
+        return True
 
     def _fake_get_channel():
         return channel
@@ -125,6 +124,75 @@ async def test_rabbitmq_consume_continues_after_callback_error(monkeypatch):
     await RabbitMQ.consume("devflow_notifications", _callback)
 
     assert calls == ["1", "2"]
+    assert msg1.nacked is True and msg1.requeue is True
+    assert msg2.acked is True
+
+
+async def test_rabbitmq_consume_nacks_with_requeue_when_callback_returns_false(
+    monkeypatch,
+):
+    msg1 = _FakeMessage(json.dumps({"job_id": "1"}).encode())
+    msg2 = _FakeMessage(json.dumps({"job_id": "2"}).encode())
+    channel = _FakeChannel([msg1, msg2])
+
+    async def _callback(payload: dict):
+        return payload["job_id"] != "1"
+
+    monkeypatch.setattr(RabbitMQ, "get_channel", lambda: channel)
+
+    await RabbitMQ.consume("devflow_notifications", _callback)
+
+    assert msg1.nacked is True and msg1.requeue is True and msg1.acked is False
+    assert msg2.acked is True and msg2.nacked is False
+
+
+async def test_rabbitmq_publish_returns_false_when_disconnected_or_error(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(RabbitMQ, "get_channel", lambda: None)
+    with caplog.at_level("WARNING"):
+        assert await _REAL_PUBLISH("devflow_notifications", {"job_id": "1"}) is False
+    assert "skipping publish" in caplog.text
+
+    class _FailingExchange:
+        async def publish(self, message, routing_key=""):
+            raise RuntimeError("broker down")
+
+    class _FailingChannel:
+        is_closed = False
+        default_exchange = _FailingExchange()
+
+        async def declare_queue(self, name, durable=True):
+            return None
+
+    failing = _FailingChannel()
+    monkeypatch.setattr(RabbitMQ, "get_channel", lambda: failing)
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        assert await _REAL_PUBLISH("devflow_notifications", {"job_id": "2"}) is False
+    assert "rabbitmq publish failed" in caplog.text
+
+    class _WorkingExchange:
+        def __init__(self):
+            self.sent = []
+
+        async def publish(self, message, routing_key=""):
+            self.sent.append((json.loads(message.body.decode()), routing_key))
+
+    class _WorkingChannel:
+        is_closed = False
+
+        def __init__(self):
+            self.default_exchange = _WorkingExchange()
+
+        async def declare_queue(self, name, durable=True):
+            return None
+
+    working = _WorkingChannel()
+    monkeypatch.setattr(RabbitMQ, "get_channel", lambda: working)
+    assert await _REAL_PUBLISH("devflow_notifications", {"job_id": "3"}) is True
+    assert working.default_exchange.sent == [({"job_id": "3"}, "devflow_notifications")]
+
 
 async def test_rabbitmq_publish_fanout_declares_exchange_and_publishes(
     monkeypatch,

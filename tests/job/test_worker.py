@@ -139,13 +139,13 @@ async def test_handle_message_opens_fresh_session_per_message(monkeypatch):
 
     async def _fake_process_job(db, payload):
         processed_payloads.append((db, payload))
-        return True
+        return payload.get("job_id") != "2"
 
     monkeypatch.setattr(worker_module, "SessionLocal", _FakeSessionCtx)
     monkeypatch.setattr(worker_module, "process_job", _fake_process_job)
 
-    await worker_module._handle_message({"job_id": "1"})
-    await worker_module._handle_message({"job_id": "2"})
+    assert await worker_module._handle_message({"job_id": "1"}) is True
+    assert await worker_module._handle_message({"job_id": "2"}) is False
 
     assert opened_sessions == 2
     assert processed_payloads[0][0] is not processed_payloads[1][0]
@@ -297,6 +297,7 @@ async def test_worker_loop_recovers_reconnects_and_cancels(monkeypatch):
     real_sleep = asyncio.sleep
     init_calls = 0
     recover_calls = 0
+    reconcile_calls = 0
     consume_calls = 0
     second_pass = asyncio.Event()
 
@@ -307,6 +308,11 @@ async def test_worker_loop_recovers_reconnects_and_cancels(monkeypatch):
     async def _fake_recover():
         nonlocal recover_calls
         recover_calls += 1
+        return 0
+
+    async def _fake_reconcile():
+        nonlocal reconcile_calls
+        reconcile_calls += 1
         return 0
 
     async def _fake_consume(queue_name, callback):
@@ -323,6 +329,7 @@ async def test_worker_loop_recovers_reconnects_and_cancels(monkeypatch):
     monkeypatch.setattr(worker_module.RabbitMQ, "init", _fake_init)
     monkeypatch.setattr(worker_module.RabbitMQ, "get_channel", object)
     monkeypatch.setattr(worker_module, "recover_stale_jobs", _fake_recover)
+    monkeypatch.setattr(worker_module, "reconcile_pending_jobs", _fake_reconcile)
     monkeypatch.setattr(worker_module.RabbitMQ, "consume", _fake_consume)
     monkeypatch.setattr(worker_module.asyncio, "sleep", _fast_sleep)
 
@@ -334,4 +341,136 @@ async def test_worker_loop_recovers_reconnects_and_cancels(monkeypatch):
 
     assert init_calls == 2
     assert recover_calls == 2
+    assert reconcile_calls == 2
     assert consume_calls == 2
+
+
+async def test_reconcile_pending_jobs_republishes_orphaned(monkeypatch):
+    await _clean_db()
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "ali@example.com", "username": "ali"}),
+        )
+        job.created_at = datetime.now(UTC) - timedelta(seconds=120)
+        await session.commit()
+
+    import app.worker as worker_module
+
+    published = []
+
+    async def _fake_publish(queue_name, message):
+        published.append((queue_name, message))
+        return True
+
+    monkeypatch.setattr(worker_module, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(worker_module.RabbitMQ, "publish", _fake_publish)
+
+    count = await worker_module.reconcile_pending_jobs(older_than_seconds=60)
+    assert count == 1
+    assert published == [(worker_module.QUEUE_NAME, {"job_id": str(job.id)})]
+
+
+async def test_run_periodic_cleanup_deletes_expired_tokens_and_old_jobs(monkeypatch):
+    await _clean_db()
+    import app.worker as worker_module
+    from app.crud.job import complete_job
+    from app.crud.refresh_token import create_refresh_token
+    from app.crud.user import create_user
+    from app.models.refresh_token import RefreshToken
+
+    async with SessionLocal() as session:
+        user = await create_user(
+            session,
+            username="cleanup_user",
+            role="user",
+            email="cleanup@example.com",
+            phone=None,
+            password_hash="hash",
+        )
+        now = datetime.now(UTC)
+        await create_refresh_token(
+            session,
+            user_id=user.id,
+            token_hash="expired_hash",
+            family_id="fam1",
+            expires_at=now - timedelta(days=1),
+        )
+        await create_refresh_token(
+            session,
+            user_id=user.id,
+            token_hash="active_hash",
+            family_id="fam2",
+            expires_at=now + timedelta(days=1),
+        )
+
+        old_job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "old@example.com", "username": "old"}),
+        )
+        recent_job = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "new@example.com", "username": "new"}),
+        )
+        await complete_job(session, old_job.id)
+        await complete_job(session, recent_job.id)
+        old_row = (
+            await session.execute(select(Job).where(Job.id == old_job.id))
+        ).scalar_one()
+        old_row.completed_at = now - timedelta(days=10)
+        await session.commit()
+
+    monkeypatch.setattr(worker_module, "SessionLocal", SessionLocal)
+    expired_tokens, deleted_jobs = await worker_module.run_periodic_cleanup(
+        succeeded_retention_days=7
+    )
+    assert (expired_tokens, deleted_jobs) == (1, 1)
+
+    async with SessionLocal() as verify_session:
+        token_hashes = (
+            await verify_session.execute(select(RefreshToken.token_hash))
+        ).scalars().all()
+        job_ids = (await verify_session.execute(select(Job.id))).scalars().all()
+        assert token_hashes == ["active_hash"]
+        assert job_ids == [recent_job.id]
+
+
+async def test_maintenance_loop_runs_reconcile_and_cleanup(monkeypatch):
+    import app.worker as worker_module
+
+    calls = {"recover": 0, "reconcile": 0, "cleanup": 0}
+    cleanup_done = asyncio.Event()
+
+    async def _recover():
+        calls["recover"] += 1
+        return 0
+
+    async def _reconcile():
+        calls["reconcile"] += 1
+        return 0
+
+    async def _cleanup():
+        calls["cleanup"] += 1
+        cleanup_done.set()
+        return (0, 0)
+
+    monkeypatch.setattr(worker_module, "recover_stale_jobs", _recover)
+    monkeypatch.setattr(worker_module, "reconcile_pending_jobs", _reconcile)
+    monkeypatch.setattr(worker_module, "run_periodic_cleanup", _cleanup)
+
+    stop_event = asyncio.Event()
+    task = asyncio.create_task(
+        worker_module._maintenance_loop(
+            stop_event, interval_seconds=0.01, cleanup_every_n_cycles=2
+        )
+    )
+    await asyncio.wait_for(cleanup_done.wait(), timeout=1.0)
+    stop_event.set()
+    await task
+
+    assert calls["recover"] >= 2
+    assert calls["reconcile"] >= 2
+    assert calls["cleanup"] >= 1

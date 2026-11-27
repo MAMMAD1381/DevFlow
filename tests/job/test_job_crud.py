@@ -10,8 +10,10 @@ from app.crud.job import (
     claim_job,
     complete_job,
     create_job,
+    delete_succeeded_jobs,
     fail_job,
     increment_retry,
+    list_orphaned_pending_jobs,
     list_pending,
     recover_stale_running_jobs,
 )
@@ -233,3 +235,86 @@ async def test_recover_stale_running_jobs_resets_and_fails():
             assert j1.retry_count == 1
             assert j2.status == "failed"
             assert j2.retry_count == 1
+
+async def test_list_orphaned_pending_jobs_returns_stale_and_expires_ancient():
+    await _clean_db()
+    async with SessionLocal() as session:
+        fresh = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "fresh@example.com", "username": "f"}),
+        )
+        orphaned = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "orphan@example.com", "username": "o"}),
+        )
+        ancient = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "ancient@example.com", "username": "a"}),
+        )
+
+        now = datetime.now(UTC)
+        orphaned.created_at = now - timedelta(seconds=120)
+        ancient.created_at = now - timedelta(hours=25)
+        await session.commit()
+
+        result = await list_orphaned_pending_jobs(
+            session, older_than_seconds=60, max_age_seconds=86400
+        )
+        assert [j.id for j in result] == [orphaned.id]
+
+        async with SessionLocal() as verify_session:
+            fresh_row = (
+                await verify_session.execute(select(Job).where(Job.id == fresh.id))
+            ).scalar_one()
+            ancient_row = (
+                await verify_session.execute(select(Job).where(Job.id == ancient.id))
+            ).scalar_one()
+            assert fresh_row.status == "pending"
+            assert ancient_row.status == "failed"
+            assert ancient_row.completed_at is not None
+
+
+async def test_delete_succeeded_jobs_removes_only_old_succeeded():
+    await _clean_db()
+    async with SessionLocal() as session:
+        old_done = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "a@example.com", "username": "a"}),
+        )
+        recent_done = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "b@example.com", "username": "b"}),
+        )
+        old_failed = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "c@example.com", "username": "c"}),
+        )
+
+        now = datetime.now(UTC)
+        await complete_job(session, old_done.id)
+        await complete_job(session, recent_done.id)
+        await fail_job(session, old_failed.id, "boom")
+
+        old_done_row = (
+            await session.execute(select(Job).where(Job.id == old_done.id))
+        ).scalar_one()
+        old_failed_row = (
+            await session.execute(select(Job).where(Job.id == old_failed.id))
+        ).scalar_one()
+        old_done_row.completed_at = now - timedelta(days=10)
+        old_failed_row.completed_at = now - timedelta(days=10)
+        await session.commit()
+
+        deleted = await delete_succeeded_jobs(session, older_than_days=7)
+        assert deleted == 1
+
+        remaining_ids = set(
+            (await session.execute(select(Job.id))).scalars().all()
+        )
+        assert remaining_ids == {recent_done.id, old_failed.id}

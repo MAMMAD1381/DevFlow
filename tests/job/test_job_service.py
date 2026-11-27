@@ -6,6 +6,7 @@ from sqlalchemy.pool import NullPool
 from app.config import settings
 from app.crud.job import list_pending
 from app.database import Base
+from app.rabbitmq import RabbitMQ
 from app.service.job import enqueue_login_email, enqueue_welcome_email
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
@@ -54,3 +55,27 @@ async def test_enqueue_login_email_creates_job():
         assert payload["user_id"] == 1
         assert payload["email"] == "ali@example.com"
         assert payload["username"] == "ali"
+
+
+async def test_enqueue_logs_warning_when_publish_returns_false(
+    monkeypatch, caplog
+):
+    await _clean_db()
+
+    async def _fail_publish(queue_name, message):
+        return False
+
+    monkeypatch.setattr(RabbitMQ, "publish", _fail_publish)
+
+    async with SessionLocal() as session:
+        with caplog.at_level("WARNING"):
+            await enqueue_welcome_email(
+                session,
+                user_id=1,
+                email="ali@example.com",
+                username="ali",
+            )
+
+        pending = await list_pending(session)
+        assert len(pending) == 1
+        assert "awaiting reconcile" in caplog.text
