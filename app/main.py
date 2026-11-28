@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from app.cli import create_admin
-from app.config import sanitize_database_url, settings
+from app.config import find_secret_issues, sanitize_database_url, settings
 from app.database import SessionLocal, engine, log_pool_stats
 from app.exceptions.handlers import register_exception_handlers
 from app.logging_config import setup_logging
@@ -60,6 +60,17 @@ def _init_sentry() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    secret_issues = find_secret_issues(settings)
+    if secret_issues:
+        if settings.environment == "production":
+            raise RuntimeError(
+                "Refusing to start in production with invalid secrets: "
+                + "; ".join(secret_issues)
+            )
+        logger.warning(
+            "weak or placeholder secrets configured in non-production environment",
+            extra={"issues": secret_issues},
+        )
     manager = ConnectionManager()
     app.state.manager = manager
 
