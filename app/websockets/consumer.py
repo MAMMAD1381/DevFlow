@@ -4,8 +4,11 @@ import logging
 from contextlib import suppress
 
 from aio_pika import ExchangeType
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
 
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
+from app.tracing import extract_trace_context
 from app.websockets.manager import ConnectionManager
 
 logger = logging.getLogger(__name__)
@@ -35,29 +38,38 @@ async def consume_job_completed(manager: ConnectionManager) -> None:
                 "", exclusive=True, auto_delete=True
             )
             await queue.bind(exchange)
+            tracer = trace.get_tracer(__name__)
             async with queue.iterator() as queue_iter:
                 async for message in queue_iter:
                     async with message.process():
-                        try:
-                            payload = json.loads(message.body.decode())
-                            user_id = payload.get("user_id")
-                            notification = payload.get("notification", {})
-                            if user_id is not None:
-                                await manager.push_notification(
-                                    user_id, notification
+                        parent_ctx = extract_trace_context(
+                            getattr(message, "headers", None)
+                        )
+                        with tracer.start_as_current_span(
+                            f"rabbitmq.consume {JOB_COMPLETED_EXCHANGE}",
+                            context=parent_ctx,
+                            kind=SpanKind.CONSUMER,
+                        ):
+                            try:
+                                payload = json.loads(message.body.decode())
+                                user_id = payload.get("user_id")
+                                notification = payload.get("notification", {})
+                                if user_id is not None:
+                                    await manager.push_notification(
+                                        user_id, notification
+                                    )
+                                    logger.info(
+                                        "pushed job-completed notification",
+                                        extra={
+                                            "user_id": user_id,
+                                            "notification": notification,
+                                        },
+                                    )
+                            except Exception as e:
+                                logger.error(
+                                    "job-completed consumer error",
+                                    extra={"error": str(e)},
                                 )
-                                logger.info(
-                                    "pushed job-completed notification",
-                                    extra={
-                                        "user_id": user_id,
-                                        "notification": notification,
-                                    },
-                                )
-                        except Exception as e:
-                            logger.error(
-                                "job-completed consumer error",
-                                extra={"error": str(e)},
-                            )
         except asyncio.CancelledError:
             logger.info("job-completed consumer cancelled")
             raise

@@ -7,8 +7,11 @@ from typing import Any
 import aio_pika
 from aio_pika import ExchangeType
 from aio_pika.abc import AbstractRobustChannel, AbstractRobustConnection
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, StatusCode
 
 from app.config import settings
+from app.tracing import extract_trace_context, inject_trace_context
 
 logger = logging.getLogger(__name__)
 
@@ -106,23 +109,34 @@ class RabbitMQ:
                 extra={"queue": queue_name, "payload": message},
             )
             return False
-        try:
-            await channel.declare_queue(queue_name, durable=True)
-            await channel.default_exchange.publish(
-                aio_pika.Message(
-                    body=json.dumps(message).encode(),
-                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-                ),
-                routing_key=queue_name,
-            )
-        except Exception as exc:
-            logger.warning(
-                "rabbitmq publish failed (queue=%s): %s",
-                queue_name,
-                exc,
-                extra={"queue": queue_name, "payload": message, "error": str(exc)},
-            )
-            return False
+        tracer = trace.get_tracer(__name__)
+        with tracer.start_as_current_span(
+            f"rabbitmq.publish {queue_name}",
+            kind=SpanKind.PRODUCER,
+        ) as span:
+            span.set_attribute("messaging.system", "rabbitmq")
+            span.set_attribute("messaging.destination.name", queue_name)
+            headers = inject_trace_context()
+            try:
+                await channel.declare_queue(queue_name, durable=True)
+                await channel.default_exchange.publish(
+                    aio_pika.Message(
+                        body=json.dumps(message).encode(),
+                        headers=headers,
+                        delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                    ),
+                    routing_key=queue_name,
+                )
+            except Exception as exc:
+                span.record_exception(exc)
+                span.set_status(StatusCode.ERROR, str(exc))
+                logger.warning(
+                    "rabbitmq publish failed (queue=%s): %s",
+                    queue_name,
+                    exc,
+                    extra={"queue": queue_name, "payload": message, "error": str(exc)},
+                )
+                return False
         logger.debug("published to queue", extra={"queue": queue_name})
         return True
 
@@ -136,16 +150,25 @@ class RabbitMQ:
                 exchange_name,
             )
             return
-        exchange = await channel.declare_exchange(
-            exchange_name, ExchangeType.FANOUT, durable=True
-        )
-        await exchange.publish(
-            aio_pika.Message(
-                body=json.dumps(message).encode(),
-                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-            ),
-            routing_key="",
-        )
+        tracer = trace.get_tracer(__name__)
+        with tracer.start_as_current_span(
+            f"rabbitmq.publish_fanout {exchange_name}",
+            kind=SpanKind.PRODUCER,
+        ) as span:
+            span.set_attribute("messaging.system", "rabbitmq")
+            span.set_attribute("messaging.destination.name", exchange_name)
+            headers = inject_trace_context()
+            exchange = await channel.declare_exchange(
+                exchange_name, ExchangeType.FANOUT, durable=True
+            )
+            await exchange.publish(
+                aio_pika.Message(
+                    body=json.dumps(message).encode(),
+                    headers=headers,
+                    delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
+                ),
+                routing_key="",
+            )
         logger.debug("published to fanout exchange", extra={"exchange": exchange_name})
 
     @classmethod
@@ -169,6 +192,7 @@ class RabbitMQ:
             break
 
         queue = await channel.declare_queue(queue_name, durable=True)
+        tracer = trace.get_tracer(__name__)
 
         async with queue.iterator() as queue_iter:
             async for message in queue_iter:
@@ -182,15 +206,25 @@ class RabbitMQ:
                     await message.nack(requeue=False)
                     continue
 
-                try:
-                    result = await callback(payload)
-                except Exception as e:
-                    logger.error(
-                        "message processing failed, requeuing",
-                        extra={"queue": queue_name, "error": str(e)},
-                    )
-                    await message.nack(requeue=True)
-                    continue
+                parent_ctx = extract_trace_context(getattr(message, "headers", None))
+                with tracer.start_as_current_span(
+                    f"rabbitmq.consume {queue_name}",
+                    context=parent_ctx,
+                    kind=SpanKind.CONSUMER,
+                ) as span:
+                    span.set_attribute("messaging.system", "rabbitmq")
+                    span.set_attribute("messaging.destination.name", queue_name)
+                    try:
+                        result = await callback(payload)
+                    except Exception as e:
+                        span.record_exception(e)
+                        span.set_status(StatusCode.ERROR, str(e))
+                        logger.error(
+                            "message processing failed, requeuing",
+                            extra={"queue": queue_name, "error": str(e)},
+                        )
+                        await message.nack(requeue=True)
+                        continue
 
                 if result is False:
                     await message.nack(requeue=True)

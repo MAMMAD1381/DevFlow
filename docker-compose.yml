@@ -73,6 +73,7 @@ services:
       SMTP_PORT: 1025
       SMTP_USE_TLS: "false"
       SMTP_USE_SSL: "false"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,6 +105,7 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: devflow
       RABBITMQ_PASSWORD: devflow
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
     expose:
       - "8000"
@@ -173,5 +175,14 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: devflow-jaeger
+    profiles: ["tracing"]
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
 volumes:
   devflow-postgres-data:

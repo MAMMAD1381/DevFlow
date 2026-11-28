@@ -5,6 +5,8 @@ import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
 
+from app.tracing import get_current_trace_ids
+
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 _STANDARD_LOG_RECORD_ATTRS = frozenset(
@@ -41,6 +43,11 @@ class JsonFormatter(stdlib_logging.Formatter):
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", "-"),
         }
+
+        trace_id, span_id = get_current_trace_ids()
+        if trace_id is not None:
+            payload["trace_id"] = trace_id
+            payload["span_id"] = span_id
 
         extra = {
             key: value

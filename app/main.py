@@ -14,6 +14,7 @@ from app.middleware import setup_middleware
 from app.rabbitmq import RabbitMQ
 from app.redis import close_redis, init_redis
 from app.routes import include_routers
+from app.tracing import setup_tracing
 from app.websockets.consumer import consume_job_completed
 from app.websockets.manager import ConnectionManager
 
@@ -131,6 +132,14 @@ def create_app(app_settings=settings) -> FastAPI:
     setup_middleware(fastapi_app)
     register_exception_handlers(fastapi_app)
     include_routers(fastapi_app)
+    setup_tracing(
+        service_name="devflow-api",
+        environment=app_settings.environment,
+        app=fastapi_app,
+        db_engine=engine.sync_engine,
+        otel_enabled=app_settings.otel_enabled,
+        otlp_endpoint=app_settings.otel_exporter_otlp_endpoint,
+    )
     return fastapi_app
 
 

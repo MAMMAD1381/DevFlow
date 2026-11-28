@@ -5,6 +5,7 @@ from contextlib import suppress
 
 from sqlalchemy import update
 
+from app.config import settings
 from app.crud.job import (
     claim_job,
     complete_job,
@@ -16,11 +17,12 @@ from app.crud.job import (
     recover_stale_running_jobs,
 )
 from app.crud.refresh_token import delete_expired_refresh_tokens
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 from app.logging_config import setup_logging
 from app.models.job import Job
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
 from app.service.notification import send_login_email, send_welcome_email
+from app.tracing import setup_tracing
 
 logger = logging.getLogger(__name__)
 
@@ -256,7 +258,14 @@ async def worker_loop() -> None:
 
 
 def main() -> None:
-    setup_logging(service="devflow-worker")
+    setup_logging(service="devflow-worker", environment=settings.environment)
+    setup_tracing(
+        service_name="devflow-worker",
+        environment=settings.environment,
+        db_engine=engine.sync_engine,
+        otel_enabled=settings.otel_enabled,
+        otlp_endpoint=settings.otel_exporter_otlp_endpoint,
+    )
     asyncio.run(worker_loop())
 
 

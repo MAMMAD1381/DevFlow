@@ -446,29 +446,29 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 ### 7.3 Security
 
-- [ ] Run the API container as a non-root `USER` in the Dockerfile (with a builder stage).
+- [x] Run the API container as a non-root `USER` in the Dockerfile (with a builder stage).
 - [x] Add startup validation that rejects a missing, too-short, or placeholder `SECRET_KEY` (and health/metrics secrets) — at minimum in production.
 - [x] Remove `nginx/certs/devflow.key`/`.crt` from git; regenerate locally (openssl/mkcert) and gitignore them if local HTTPS is wanted.
-- [ ] Fix Grafana anonymous admin: disable anonymous access (or set role to Viewer) and change the default admin password.
+- [x] Fix Grafana anonymous admin: disable anonymous access (or set role to Viewer) and change the default admin password.
 - [x] Add security headers (`X-Content-Type-Options`, `X-Frame-Options`/CSP frame-ancestors, `Referrer-Policy`, and a CSP where feasible) in nginx or middleware.
 - [x] Rate-limit and cap WebSocket connections (per-user connection cap in `ConnectionManager`; connect-time limit).
 - [x] Validate/truncate the client-supplied `x-request-id` (or always generate it server-side) to prevent log bloat/injection.
 - [x] Move the WebSocket auth token out of the query string (e.g., `Sec-WebSocket-Protocol` or first-message auth) so tokens don't land in nginx/uvicorn access logs.
-- [ ] Re-evaluate token storage: compare `localStorage` vs httpOnly cookie (with CSRF handling) for access/refresh tokens; document the decision and threat assumptions.
+- [x] Re-evaluate token storage: compare `localStorage` vs httpOnly cookie (with CSRF handling) for access/refresh tokens; document the decision and threat assumptions.
 - [x] Use `secrets.compare_digest` instead of `!=` in `verify_health_token` and `verify_metrics_token`.
 - [x] Catch `KeyError` and `ValueError` in `decode_access_token` (`app/security/jwt.py`) so malformed payloads (missing/non-int `sub`) return `None` (401) instead of 500.
 - [x] Disable `/docs`, `/redoc`, and `/openapi.json` when `environment == "production"`, and remove public `/metrics`, `/docs`, and `/openapi.json` proxy blocks from `nginx/nginx.conf`.
-- [ ] Stop hardcoding the Prometheus `bearer_token` in `prometheus.yml`; inject it from the environment, and make CI verify Prometheus actually scrapes `/metrics` (not just that `/metrics` returns a status).
+- [x] Stop hardcoding the Prometheus `bearer_token` in `prometheus.yml`; inject it from the environment, and make CI verify Prometheus actually scrapes `/metrics` (not just that `/metrics` returns a status).
 
 ### 7.4 Observability
 
-- [ ] Ensure 5xx responses are recorded in the request metrics (currently exceptions raised inside routes bypass the metrics middleware).
-- [ ] Collapse unmatched/404 route labels in the metrics middleware to a single bucket to prevent Prometheus label cardinality blowup.
-- [ ] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
+- [x] Ensure 5xx responses are recorded in the request metrics (currently exceptions raised inside routes bypass the metrics middleware).
+- [x] Collapse unmatched/404 route labels in the metrics middleware to a single bucket to prevent Prometheus label cardinality blowup.
+- [x] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
 - [ ] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
 - [ ] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
 - [ ] Add frontend error monitoring (`@sentry/react`) so client-side failures are visible.
-- [ ] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
+- [x] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
 
 ### 7.5 CI, tooling, and API hygiene
 

@@ -126,6 +126,10 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     smtp_timeout: int = 10
 
+    # OpenTelemetry tracing
+    otel_enabled: bool = True
+    otel_exporter_otlp_endpoint: str | None = None
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> Settings:
         if self.environment == "production":
