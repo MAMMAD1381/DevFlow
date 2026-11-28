@@ -149,8 +149,9 @@ def test_websocket_invalid_token_closes_without_calling_get_db():
 
     with TestClient(test_app) as client:
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with client.websocket_connect("/ws/notifications?token=invalid"):
-                pass
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "auth", "token": "invalid"})
+                ws.receive_json()
 
     assert exc_info.value.code == 4001
 
@@ -190,6 +191,20 @@ def test_manager_disconnect_user_closes_all_sockets():
     assert mgr.active_connections == {2: [ws3]}
 
 
+def test_manager_connect_enforces_per_user_cap():
+    mgr = ConnectionManager(max_connections_per_user=2)
+    ws1 = MockWebSocket()
+    ws2 = MockWebSocket()
+    ws3 = MockWebSocket()
+
+    assert asyncio.run(mgr.connect(ws1, user_id=1)) is True
+    assert asyncio.run(mgr.connect(ws2, user_id=1)) is True
+    assert asyncio.run(mgr.connect(ws3, user_id=1)) is False
+    assert ws3.closed is True
+    assert ws3.close_code == 4008
+    assert mgr.active_connections == {1: [ws1, ws2]}
+
+
 def test_websocket_missing_user_rejected_with_4001(monkeypatch):
     async def missing_user(user_id: int) -> bool:
         return False
@@ -203,10 +218,31 @@ def test_websocket_missing_user_rejected_with_4001(monkeypatch):
     token = create_access_token(sub=999999)
     with TestClient(test_app) as client:
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with client.websocket_connect(f"/ws/notifications?token={token}"):
-                pass
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "auth", "token": token})
+                ws.receive_json()
 
     assert exc_info.value.code == 4001
+
+
+def test_websocket_auth_timeout_and_invalid_first_frame_close_with_4001(monkeypatch):
+    monkeypatch.setattr(notification_route.settings, "ws_auth_timeout", 0.05)
+
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    with TestClient(test_app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc_timeout:
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.receive_json()
+        assert exc_timeout.value.code == 4001
+
+        with pytest.raises(WebSocketDisconnect) as exc_bad_type:
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "ping"})
+                ws.receive_json()
+        assert exc_bad_type.value.code == 4001
 
 
 async def test_user_exists_queries_database(client, monkeypatch):
@@ -257,7 +293,8 @@ def test_websocket_heartbeat_pings_idle_client_and_closes_on_pong_timeout(
 
     token = create_access_token(sub=42)
     with TestClient(test_app) as client:
-        with client.websocket_connect(f"/ws/notifications?token={token}") as ws:
+        with client.websocket_connect("/ws/notifications") as ws:
+            ws.send_json({"type": "auth", "token": token})
             ping_msg = ws.receive_json()
             assert ping_msg == {"type": "ping"}
 
@@ -284,7 +321,59 @@ def test_websocket_heartbeat_stays_open_when_client_responds_with_pong(
 
     token = create_access_token(sub=42)
     with TestClient(test_app) as client:
-        with client.websocket_connect(f"/ws/notifications?token={token}") as ws:
+        with client.websocket_connect("/ws/notifications") as ws:
+            ws.send_json({"type": "auth", "token": token})
             assert ws.receive_json() == {"type": "ping"}
             ws.send_json({"type": "pong"})
             assert ws.receive_json() == {"type": "ping"}
+
+
+def test_websocket_route_enforces_per_user_cap_with_4008(monkeypatch):
+    async def existing_user(user_id: int) -> bool:
+        return True
+
+    monkeypatch.setattr(notification_route, "_user_exists", existing_user)
+
+    mgr = ConnectionManager(max_connections_per_user=1)
+    asyncio.run(mgr.connect(MockWebSocket(), user_id=42))
+
+    test_app = FastAPI()
+    test_app.state.manager = mgr
+    test_app.include_router(notification_router)
+
+    token = create_access_token(sub=42)
+    with TestClient(test_app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "auth", "token": token})
+                ws.receive_json()
+
+    assert exc_info.value.code == 4008
+    assert len(mgr.active_connections[42]) == 1
+
+
+def test_websocket_connect_rate_limit_closes_with_4008(monkeypatch):
+    async def existing_user(user_id: int) -> bool:
+        return True
+
+    monkeypatch.setattr(notification_route, "_user_exists", existing_user)
+    monkeypatch.setattr(notification_route.settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(notification_route.settings, "rate_limit_ws_requests", 2)
+    monkeypatch.setattr(notification_route.settings, "rate_limit_ws_window", 60)
+
+    test_app = FastAPI()
+    test_app.state.manager = ConnectionManager()
+    test_app.include_router(notification_router)
+
+    token = create_access_token(sub=42)
+    with TestClient(test_app) as client:
+        for _ in range(2):
+            with client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "auth", "token": token})
+                ws.close()
+
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/ws/notifications"):
+                pass
+
+    assert exc_info.value.code == 4008
