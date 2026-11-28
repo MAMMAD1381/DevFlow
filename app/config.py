@@ -51,7 +51,10 @@ def find_secret_issues(cfg: Settings) -> list[str]:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", ".env.seeder"))
+    model_config = SettingsConfigDict(
+        env_file=(".env", ".env.seeder"),
+        extra="ignore",
+    )
 
     environment: Literal["development", "production"] = "development"
     debug: bool = False

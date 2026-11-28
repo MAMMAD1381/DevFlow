@@ -59,3 +59,14 @@ def test_production_accepts_strong_secrets():
         metrics_secret=_STRONG_METRICS,
     )
     assert find_secret_issues(cfg) == []
+
+
+def test_ignores_unrelated_compose_env_vars():
+    cfg = Settings(
+        environment="development",
+        secret_key=_STRONG_SECRET,
+        health_check_secret=_STRONG_HEALTH,
+        cors_origins="http://localhost:3000",
+        grafana_admin_password="some-grafana-password",
+    )
+    assert cfg.environment == "development"

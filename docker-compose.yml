@@ -131,6 +131,19 @@ services:
     container_name: devflow-prometheus
     env_file:
       - .env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$METRICS_SECRET" ]; then
+          echo "METRICS_SECRET is required for Prometheus scraping" >&2
+          exit 1
+        fi
+        printf '%s' "$$METRICS_SECRET" > /tmp/metrics_token
+        exec /bin/prometheus \
+          --config.file=/etc/prometheus/prometheus.yml \
+          --storage.tsdb.path=/prometheus \
+          --web.console.libraries=/usr/share/prometheus/console_libraries \
+          --web.console.templates=/usr/share/prometheus/consoles
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -141,12 +154,13 @@ services:
   grafana:
     image: grafana/grafana-oss:11.0.0
     container_name: devflow-grafana
+    env_file:
+      - .env
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-devflow-local-admin}
+      - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
@@ -157,7 +171,7 @@ services:
     container_name: devflow-mailpit
     ports:
       - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   devflow-postgres-data:
