@@ -41,7 +41,60 @@ redis.call("EXPIRE", key, window + 1)
 return {1, 0}
 """
 
+async def check_sliding_window_limit(
+    key: str,
+    *,
+    limit: int,
+    window: int,
+) -> tuple[bool | None, int]:
+    """Sliding window rate limit using Redis sorted sets.
 
+    Returns (allowed, retry_after_seconds) where allowed=None means the
+    rate limiter backend is unavailable and fail-closed policy is active.
+    """
+    redis = await ensure_redis()
+    if redis is None:
+        logger.warning("redis unavailable during rate limit check")
+        return (True, 0) if settings.rate_limit_fail_open else (None, 0)
+
+    now = time.time()
+    member = f"{now}:{uuid4().hex}"
+
+    try:
+        if hasattr(redis, "eval"):
+            allowed_int, retry_after = await redis.eval(
+                _SLIDING_WINDOW_LUA,
+                1,
+                key,
+                str(now),
+                str(window),
+                str(limit),
+                member,
+            )
+            return bool(int(allowed_int)), int(retry_after)
+
+        cutoff = now - window
+        await redis.zremrangebyscore(key, 0, cutoff)
+        count = await redis.zcard(key)
+
+        if count >= limit:
+            oldest = await redis.zrange(key, 0, 0, withscores=True)
+            if oldest:
+                retry_after = int(window - (now - oldest[0][1])) + 1
+            else:
+                retry_after = window
+            return False, max(retry_after, 1)
+
+        await redis.zadd(key, {member: now})
+        await redis.expire(key, window + 1)
+        return True, 0
+    except RedisError as exc:
+        logger.warning(
+            "redis error during rate limit check",
+            extra={"error": str(exc)},
+        )
+        return (True, 0) if settings.rate_limit_fail_open else (None, 0)
+    
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: Callable):
         super().__init__(app)

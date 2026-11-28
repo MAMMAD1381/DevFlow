@@ -70,8 +70,10 @@ class Settings(BaseSettings):
     db_pool_recycle: int = 1800
 
     # websocket configs
-    ping_interval: int = 30
-    pong_timeout: int = 10
+    ping_interval: float = 30
+    pong_timeout: float = 10
+    ws_auth_timeout: float = 5.0
+    ws_max_connections_per_user: int = 5
 
     # Rate limiting
     rate_limit_enabled: bool = True
@@ -80,6 +82,8 @@ class Settings(BaseSettings):
     rate_limit_auth_window: int = 60       # seconds
     rate_limit_api_requests: int = 60      # per minute
     rate_limit_api_window: int = 60        # seconds
+    rate_limit_ws_requests: int = 10       # per minute
+    rate_limit_ws_window: int = 60         # seconds
 
     # Reverse proxy trust (comma-separated IPs or CIDRs)
     trusted_proxies: str = "127.0.0.1/32,172.16.0.0/12"
