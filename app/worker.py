@@ -17,6 +17,7 @@ from app.crud.job import (
 )
 from app.crud.refresh_token import delete_expired_refresh_tokens
 from app.database import SessionLocal
+from app.logging_config import setup_logging
 from app.models.job import Job
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
 from app.service.notification import send_login_email, send_welcome_email
@@ -255,7 +256,7 @@ async def worker_loop() -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    setup_logging(service="devflow-worker")
     asyncio.run(worker_loop())
 
 

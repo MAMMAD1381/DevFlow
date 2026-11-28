@@ -47,3 +47,83 @@ async def test_metrics_with_non_ascii_token_returns_404():
     with pytest.raises(HTTPException) as exc_info:
         verify_metrics_token("Bearer caf\u00e9-token")
     assert exc_info.value.status_code == 404
+
+
+async def test_metrics_collapses_unmatched_404_routes(client):
+    await client.get("/definitely-not-a-real-route-xyz-12345")
+
+    resp = await client.get(
+        "/metrics",
+        headers={"Authorization": f"Bearer {settings.metrics_secret}"},
+    )
+    assert resp.status_code == 200
+    text = resp.text
+    assert "/definitely-not-a-real-route-xyz-12345" not in text
+    assert 'route="__unmatched__"' in text
+    assert 'status="404"' in text
+
+
+async def test_metrics_records_5xx_on_route_exception(client):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import create_app
+    from app.metrics import HTTP_REQUESTS_TOTAL
+
+    test_app = create_app()
+
+    @test_app.get("/_test_boom_500")
+    async def _boom():
+        raise RuntimeError("boom")
+
+    before = HTTP_REQUESTS_TOTAL.labels(
+        route="/_test_boom_500", method="GET", status="500"
+    )._value.get()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=test_app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as local_client:
+        resp = await local_client.get("/_test_boom_500")
+        assert resp.status_code == 500
+
+    after = HTTP_REQUESTS_TOTAL.labels(
+        route="/_test_boom_500", method="GET", status="500"
+    )._value.get()
+    assert after == before + 1
+
+    metrics_resp = await client.get(
+        "/metrics",
+        headers={"Authorization": f"Bearer {settings.metrics_secret}"},
+    )
+    assert metrics_resp.status_code == 200
+    assert 'route="/_test_boom_500"' in metrics_resp.text
+    assert 'status="500"' in metrics_resp.text
+
+async def test_metrics_middleware_records_5xx_when_downstream_raises():
+    import pytest
+
+    from app.metrics import HTTP_REQUESTS_TOTAL
+    from app.middleware.metrics import MetricsMiddleware
+
+    async def failing_app(scope, receive, send):
+        raise RuntimeError("unhandled middleware crash")
+
+    wrapped = MetricsMiddleware(failing_app)
+    before = HTTP_REQUESTS_TOTAL.labels(
+        route="__unmatched__", method="GET", status="500"
+    )._value.get()
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        return None
+
+    scope = {"type": "http", "method": "GET", "path": "/unhandled"}
+    with pytest.raises(RuntimeError, match="unhandled middleware crash"):
+        await wrapped(scope, receive, send)
+
+    after = HTTP_REQUESTS_TOTAL.labels(
+        route="__unmatched__", method="GET", status="500"
+    )._value.get()
+    assert after == before + 1

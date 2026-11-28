@@ -1,10 +1,16 @@
 import json
 import logging as stdlib_logging
+import os
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
+
+_STANDARD_LOG_RECORD_ATTRS = frozenset(
+    stdlib_logging.LogRecord("", 0, "", 0, "", (), None).__dict__.keys()
+    | {"message", "asctime", "request_id", "color_message"}
+)
 
 
 class RequestIdFilter(stdlib_logging.Filter):
@@ -14,25 +20,48 @@ class RequestIdFilter(stdlib_logging.Filter):
 
 
 class JsonFormatter(stdlib_logging.Formatter):
+    def __init__(
+        self,
+        service: str = "devflow-api",
+        environment: str | None = None,
+    ) -> None:
+        super().__init__()
+        self.service = service
+        self.environment = environment
+
     def format(self, record: stdlib_logging.LogRecord) -> str:
-        payload = {
+        env = self.environment or os.getenv("ENVIRONMENT", "development")
+        payload: dict[str, object] = {
             "timestamp": datetime.now(UTC).isoformat(),
+            "severity": record.levelname,
             "level": record.levelname,
+            "service": self.service,
+            "environment": env,
             "logger": record.name,
             "message": record.getMessage(),
             "request_id": getattr(record, "request_id", "-"),
         }
-        error = getattr(record, "error", None)
-        if error is not None:
-            payload["error"] = error
+
+        extra = {
+            key: value
+            for key, value in record.__dict__.items()
+            if key not in _STANDARD_LOG_RECORD_ATTRS and not key.startswith("_")
+        }
+        if extra:
+            payload["extra"] = extra
+
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
-        return json.dumps(payload)
+
+        return json.dumps(payload, default=str)
 
 
-def setup_logging() -> None:
+def setup_logging(
+    service: str = "devflow-api",
+    environment: str | None = None,
+) -> None:
     handler = stdlib_logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter())
+    handler.setFormatter(JsonFormatter(service=service, environment=environment))
     handler.addFilter(RequestIdFilter())
 
     root = stdlib_logging.getLogger()
