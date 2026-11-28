@@ -1,6 +1,13 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
-from app.security.jwt import create_access_token
+import jwt
+
+from app.security.jwt import (
+    ALGORITHM,
+    SECRET_KEY,
+    create_access_token,
+    decode_access_token,
+)
 from tests.conftest import USER_PAYLOAD, TestSession
 
 
@@ -59,3 +66,22 @@ async def test_me_returns_full_profile(client, token):
     assert data["username"] == USER_PAYLOAD["username"]
     assert data["phone"] == USER_PAYLOAD["phone"]
     assert data["role"] == "user"
+
+
+async def test_malformed_jwt_sub_returns_none_and_401(client):
+    exp = datetime.now(UTC) + timedelta(minutes=5)
+    missing_sub = jwt.encode({"exp": exp}, SECRET_KEY, algorithm=ALGORITHM)
+    non_int_sub = jwt.encode(
+        {"sub": "not-an-int", "exp": exp}, SECRET_KEY, algorithm=ALGORITHM
+    )
+    null_sub = jwt.encode({"sub": None, "exp": exp}, SECRET_KEY, algorithm=ALGORITHM)
+
+    assert decode_access_token(missing_sub) is None
+    assert decode_access_token(non_int_sub) is None
+    assert decode_access_token(null_sub) is None
+
+    for bad_token in (missing_sub, non_int_sub, null_sub):
+        resp = await client.get(
+            "/users/me", headers={"Authorization": f"Bearer {bad_token}"}
+        )
+        assert resp.status_code == 401

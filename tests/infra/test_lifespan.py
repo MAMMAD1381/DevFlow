@@ -1,6 +1,7 @@
 import asyncio
 from unittest.mock import AsyncMock
 
+from app.config import settings
 from app.database import log_pool_stats
 from app.main import app
 from app.websockets.consumer import consume_job_completed
@@ -13,6 +14,16 @@ def test_log_pool_stats_runs_without_error():
 
 def test_app_has_lifespan_configured():
     assert app.router.lifespan_context is not None
+
+async def test_lifespan_refuses_production_invalid_secrets(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "secret_key", "too-short")
+
+    with pytest.raises(RuntimeError, match="Refusing to start in production"):
+        async with app.router.lifespan_context(app):
+            pass
 
 
 async def test_consume_job_completed_reconnects_and_cancels(monkeypatch):
