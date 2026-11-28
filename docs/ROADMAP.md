@@ -448,16 +448,16 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 - [ ] Run the API container as a non-root `USER` in the Dockerfile (with a builder stage).
 - [x] Add startup validation that rejects a missing, too-short, or placeholder `SECRET_KEY` (and health/metrics secrets) — at minimum in production.
-- [ ] Remove `nginx/certs/devflow.key`/`.crt` from git; regenerate locally (openssl/mkcert) and gitignore them if local HTTPS is wanted.
+- [x] Remove `nginx/certs/devflow.key`/`.crt` from git; regenerate locally (openssl/mkcert) and gitignore them if local HTTPS is wanted.
 - [ ] Fix Grafana anonymous admin: disable anonymous access (or set role to Viewer) and change the default admin password.
-- [ ] Add security headers (`X-Content-Type-Options`, `X-Frame-Options`/CSP frame-ancestors, `Referrer-Policy`, and a CSP where feasible) in nginx or middleware.
+- [x] Add security headers (`X-Content-Type-Options`, `X-Frame-Options`/CSP frame-ancestors, `Referrer-Policy`, and a CSP where feasible) in nginx or middleware.
 - [x] Rate-limit and cap WebSocket connections (per-user connection cap in `ConnectionManager`; connect-time limit).
 - [x] Validate/truncate the client-supplied `x-request-id` (or always generate it server-side) to prevent log bloat/injection.
 - [x] Move the WebSocket auth token out of the query string (e.g., `Sec-WebSocket-Protocol` or first-message auth) so tokens don't land in nginx/uvicorn access logs.
 - [ ] Re-evaluate token storage: compare `localStorage` vs httpOnly cookie (with CSRF handling) for access/refresh tokens; document the decision and threat assumptions.
 - [x] Use `secrets.compare_digest` instead of `!=` in `verify_health_token` and `verify_metrics_token`.
 - [x] Catch `KeyError` and `ValueError` in `decode_access_token` (`app/security/jwt.py`) so malformed payloads (missing/non-int `sub`) return `None` (401) instead of 500.
-- [ ] Disable `/docs`, `/redoc`, and `/openapi.json` when `environment == "production"`, and remove public `/metrics`, `/docs`, and `/openapi.json` proxy blocks from `nginx/nginx.conf`.
+- [x] Disable `/docs`, `/redoc`, and `/openapi.json` when `environment == "production"`, and remove public `/metrics`, `/docs`, and `/openapi.json` proxy blocks from `nginx/nginx.conf`.
 - [ ] Stop hardcoding the Prometheus `bearer_token` in `prometheus.yml`; inject it from the environment, and make CI verify Prometheus actually scrapes `/metrics` (not just that `/metrics` returns a status).
 
 ### 7.4 Observability

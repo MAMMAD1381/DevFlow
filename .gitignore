@@ -227,3 +227,7 @@ __marimo__/
 
 # Roadmap phases
 /docs/roadmaps/
+
+# Local TLS certs
+nginx/certs/*.key
+nginx/certs/*.crt

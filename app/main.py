@@ -118,6 +118,20 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(debug=settings.debug, lifespan=lifespan)
 
-setup_middleware(app)
-register_exception_handlers(app)
-include_routers(app)
+def create_app(app_settings=settings) -> FastAPI:
+    is_prod = app_settings.environment == "production"
+    fastapi_app = FastAPI(
+        debug=app_settings.debug,
+        lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
+    )
+
+    setup_middleware(fastapi_app)
+    register_exception_handlers(fastapi_app)
+    include_routers(fastapi_app)
+    return fastapi_app
+
+
+app = create_app()

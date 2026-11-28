@@ -7,6 +7,7 @@ from app.middleware.metrics import MetricsMiddleware
 from app.middleware.proxy_headers import ProxyHeadersMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIdMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 
 
 def setup_middleware(app: FastAPI) -> None:
@@ -23,3 +24,4 @@ def setup_middleware(app: FastAPI) -> None:
     )
     app.add_middleware(ProxyHeadersMiddleware)
     app.add_middleware(MetricsMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
