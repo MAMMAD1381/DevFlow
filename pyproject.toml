@@ -22,7 +22,6 @@ dependencies = [
     "pydantic-settings>=2.15.0",
     "pyjwt>=2.15.1",
     "redis>=5.0.0",
-    "ruff>=0.16.9",
     "sentry-sdk>=1.40.0",
     "sqlalchemy[asyncio]>=2.1.1",
     "uvicorn[standard]>=0.54.0",
@@ -45,6 +44,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "ruff>=0.17.6",
 ]
 
 [tool.pytest.ini_options]

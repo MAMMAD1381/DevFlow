@@ -82,7 +82,8 @@ async def test_review_missing_word_returns_404(client, auth_headers):
 async def test_review_without_token_returns_401(client, auth_headers):
     word_id = await _create_word(client, auth_headers)
 
-    await client.post(f"/words/{word_id}/review", json={"rating": "good"})
+    resp = await client.post(f"/words/{word_id}/review", json={"rating": "good"})
+    assert resp.status_code == 401
 
 
 async def test_review_creates_history_entry(client, auth_headers):

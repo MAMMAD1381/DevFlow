@@ -22,7 +22,7 @@ class _FakeRedisSortedSet:
     """Minimal fake Redis sorted set for rate limiting tests."""
 
     def __init__(self):
-        self._data: dict[str, dict[float, str]] = {}
+        self._data: dict[str, dict[str, float]] = {}
         self._expiry: dict[str, float] = {}
 
     async def ping(self):
@@ -31,14 +31,16 @@ class _FakeRedisSortedSet:
     async def zremrangebyscore(self, key: str, min_score: float, max_score: float):
         if key not in self._data:
             return 0
-        removed = 0
-        to_remove = [s for s in self._data[key] if min_score <= s <= max_score]
-        for s in to_remove:
-            del self._data[key][s]
-            removed += 1
+        to_remove = [
+            member
+            for member, score in self._data[key].items()
+            if min_score <= score <= max_score
+        ]
+        for member in to_remove:
+            del self._data[key][member]
         if not self._data[key]:
             del self._data[key]
-        return removed
+        return len(to_remove)
 
     async def zcard(self, key: str) -> int:
         if key not in self._data:
@@ -47,17 +49,23 @@ class _FakeRedisSortedSet:
 
     async def zrange(self, key: str, start: int, stop: int, withscores: bool = False):
         if key not in self._data:
-            return [] if not withscores else []
-        items = sorted(self._data[key].items())
+            return []
+        items = sorted(self._data[key].items(), key=lambda item: (item[1], item[0]))
+        n = len(items)
+        if start < 0:
+            start = max(n + start, 0)
+        if stop < 0:
+            stop = n + stop
+        sliced = items[start : stop + 1] if stop >= 0 else []
         if withscores:
-            return [(member, score) for score, member in items]
-        return [member for score, member in items]
+            return sliced
+        return [member for member, _score in sliced]
 
     async def zadd(self, key: str, mapping: dict[str, float]):
         if key not in self._data:
             self._data[key] = {}
         for member, score in mapping.items():
-            self._data[key][score] = member
+            self._data[key][member] = float(score)
 
     async def expire(self, key: str, seconds: int):
         self._expiry[key] = seconds

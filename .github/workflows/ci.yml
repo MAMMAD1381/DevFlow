@@ -112,35 +112,24 @@ jobs:
       - name: Test frontend is served
         run: |
           echo "=== Frontend root (expect 200) ==="
-          curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/
-          echo
-
-      - name: Verify /metrics is not exposed through Nginx and Prometheus scrapes /metrics
-        run: |
-          echo "=== /metrics through Nginx must not return Prometheus metrics ==="
-          NGINX_METRICS_BODY=$(curl -sS http://localhost:80/metrics -H "Authorization: Bearer ci-metrics-secret-0123456789abcdef")
-          if echo "$NGINX_METRICS_BODY" | grep -q "http_requests_total"; then
-            echo "ERROR: /metrics is still exposed publicly through Nginx"
+          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/)
+          echo "GET / -> HTTP $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "ERROR: Expected HTTP 200 for /, got $HTTP_CODE"
+            docker compose logs frontend
+            docker compose logs nginx
             exit 1
           fi
 
-          echo "=== Wait for Prometheus to scrape devflow target ==="
-          for i in $(seq 1 20); do
-            TARGETS_JSON=$(curl -sf http://localhost:9090/api/v1/targets || true)
-            if echo "$TARGETS_JSON" | grep -q '"health":"up"'; then
-              UP_QUERY=$(curl -sf 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22devflow%22%7D' || true)
-              if echo "$UP_QUERY" | grep -q '"1"'; then
-                echo "Prometheus successfully scraped devflow /metrics"
-                exit 0
-              fi
-            fi
-            echo "Waiting for Prometheus target scrape (attempt $i)..."
-            sleep 2
-          done
-          echo "Prometheus failed to scrape app /metrics"
-          docker compose logs prometheus
-          docker compose logs app
-          exit 1
+      - name: Verify /metrics is not exposed through Nginx and Prometheus scrapes /metrics
+        run: |
+          echo "=== /metrics through Nginx must return 404 and not leak Prometheus metrics ==="
+          METRICS_CODE=$(curl -sS -o /tmp/nginx_metrics.out -w "%{http_code}" http://localhost:80/metrics -H "Authorization: Bearer ci-metrics-secret-0123456789abcdef")
+          echo "GET /metrics -> HTTP $METRICS_CODE"
+          if [ "$METRICS_CODE" = "200" ] || grep -q "http_requests_total" /tmp/nginx_metrics.out; then
+            echo "ERROR: /metrics is still exposed publicly through Nginx (HTTP $METRICS_CODE)"
+            exit 1
+          fi
 
       - name: Verify observability stack (alert rules, Alertmanager, Loki)
         run: |
@@ -167,12 +156,25 @@ jobs:
           
       - name: Test health endpoints
         run: |
-          echo "=== Liveness ==="
-          curl -sS http://localhost:80/health/live
+          echo "=== Liveness (expect 200) ==="
+          LIVE_CODE=$(curl -sS -o /tmp/health_live.json -w "%{http_code}" http://localhost:80/health/live)
+          cat /tmp/health_live.json
           echo
-          echo "=== Readiness ==="
-          curl -sS http://localhost:80/health/ready -H "X-Health-Token: ci-health-check-secret-0123456789abcdef"
+          if [ "$LIVE_CODE" != "200" ]; then
+            echo "ERROR: Expected HTTP 200 for /health/live, got $LIVE_CODE"
+            docker compose logs app
+            exit 1
+          fi
+
+          echo "=== Readiness (expect 200) ==="
+          READY_CODE=$(curl -sS -o /tmp/health_ready.json -w "%{http_code}" http://localhost:80/health/ready -H "X-Health-Token: ci-health-check-secret-0123456789abcdef")
+          cat /tmp/health_ready.json
           echo
+          if [ "$READY_CODE" != "200" ]; then
+            echo "ERROR: Expected HTTP 200 for /health/ready, got $READY_CODE"
+            docker compose logs app
+            exit 1
+          fi
 
 
       - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)

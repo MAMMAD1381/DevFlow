@@ -5,9 +5,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIWebSocketRoute
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from starlette.websockets import WebSocketDisconnect
 
-from app.database import get_db
+import app.main as main_module
+from app.database import Base, get_db
 from app.main import app
 from app.routes import notification as notification_route
 from app.routes.notification import router as notification_router
@@ -16,6 +18,7 @@ from app.security.jwt import create_access_token, decode_access_token
 from app.service.notification import send_notification_to_user
 from app.websockets.manager import ConnectionManager
 from tests.conftest import USER_PAYLOAD, TestSession
+from tests.conftest import engine as test_engine
 
 
 class MockWebSocket:
@@ -377,3 +380,71 @@ def test_websocket_connect_rate_limit_closes_with_4008(monkeypatch):
                 pass
 
     assert exc_info.value.code == 4008
+
+
+def test_websocket_real_app_integration_with_postgres(monkeypatch):
+    async def _reset_db() -> None:
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+            await conn.run_sync(Base.metadata.create_all)
+
+    async def _noop(*args, **kwargs) -> None:
+        return None
+
+    async def _override_get_db():
+        async with TestSession() as session:
+            yield session
+
+    async def _wait_for_connection(mgr: ConnectionManager, uid: int) -> None:
+        for _ in range(100):
+            if uid in mgr.active_connections:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError(f"user {uid} did not register on ConnectionManager")
+
+    asyncio.run(_reset_db())
+
+    monkeypatch.setattr(main_module, "init_redis", _noop)
+    monkeypatch.setattr(main_module, "close_redis", _noop)
+    monkeypatch.setattr(main_module, "_seed_initial_admin", _noop)
+    monkeypatch.setattr(main_module, "consume_job_completed", _noop)
+    monkeypatch.setattr(notification_route, "SessionLocal", TestSession)
+    app.dependency_overrides[get_db] = _override_get_db
+
+    try:
+        with TestClient(app) as ws_client:
+            signup = ws_client.post("/auth/signup", json=USER_PAYLOAD)
+            assert signup.status_code == 200
+            data = signup.json()
+            user_id = data["user"]["id"]
+            access_token = data["access_token"]
+
+            with ws_client.websocket_connect("/ws/notifications") as ws:
+                ws.send_json({"type": "auth", "token": access_token})
+                ws_client.portal.call(
+                    _wait_for_connection, app.state.manager, user_id
+                )
+                assert user_id in app.state.manager.active_connections
+
+                ws_client.portal.call(
+                    app.state.manager.push_notification,
+                    user_id,
+                    {"type": "welcome_email", "message": "Welcome!"},
+                )
+                assert ws.receive_json() == {
+                    "type": "welcome_email",
+                    "message": "Welcome!",
+                }
+
+            ws_client.portal.call(asyncio.sleep, 0.02)
+            assert user_id not in app.state.manager.active_connections
+
+            unknown_token = create_access_token(sub=999999)
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                with ws_client.websocket_connect("/ws/notifications") as ws:
+                    ws.send_json({"type": "auth", "token": unknown_token})
+                    ws.receive_json()
+            assert exc_info.value.code == 4001
+    finally:
+        app.dependency_overrides.clear()
