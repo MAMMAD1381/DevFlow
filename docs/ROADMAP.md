@@ -242,7 +242,7 @@ Purpose: close important correctness and security gaps in the current applicatio
 - [x] Add Docker Compose service for Grafana (local dev).
 - [x] Configure Prometheus to scrape the `/metrics` endpoint.
 - [x] Create Grafana dashboard for pool stats, request rate, error rate.
-- [ ] Document alerting thresholds (pool exhaustion, high error rate, slow requests). Deferred
+- [x] Document alerting thresholds (pool exhaustion, high error rate, slow requests). Deferred
 - [x] Add tests for `/metrics` endpoint.
 
 
@@ -465,9 +465,9 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Ensure 5xx responses are recorded in the request metrics (currently exceptions raised inside routes bypass the metrics middleware).
 - [x] Collapse unmatched/404 route labels in the metrics middleware to a single bucket to prevent Prometheus label cardinality blowup.
 - [x] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
-- [ ] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
-- [ ] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
-- [ ] Add frontend error monitoring (`@sentry/react`) so client-side failures are visible.
+- [x] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
+- [x] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
+- [ ] Add frontend error monitoring (@sentry/react) so client-side failures are visible. *(DEFERRED to Phase 8.1 — prototype UI is being rebuilt from scratch)*
 - [x] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
 
 ### 7.5 CI, tooling, and API hygiene
@@ -508,6 +508,7 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 
 - [ ] Rebuild the frontend in TypeScript with a consistent styling system (e.g., Tailwind CSS, replacing ad-hoc inline styles) and clean route/component structure.
 - [ ] Enforce ESLint + Prettier and wire generated OpenAPI types (`openapi-typescript` / `orval`) into all API calls and component props so backend schema changes fail at compile time.
+- [ ] Add frontend error monitoring (@sentry/react + ErrorBoundary + Nginx CSP connect-src) gated by VITE_SENTRY_DSN (deferred from Phase 7.4).
 - [ ] Fix Nginx + Docker SPA serving: copy `frontend/nginx.conf` (with `try_files $uri $uri/ /index.html`) in `frontend/Dockerfile`, remove dead `/api` blocks if unused, and ensure `nginx/nginx.conf` routes `/api/*` + `/ws` to FastAPI and all SPA routes (`/words`, `/words/:id/*`, `/review`, `/profile`, `/admin`) to the frontend.
 - [ ] Derive the WebSocket URL dynamically (`ws://` or `wss://` from `window.location.host` unless overridden via runtime config) instead of hardcoding `ws://localhost:8000`.
 

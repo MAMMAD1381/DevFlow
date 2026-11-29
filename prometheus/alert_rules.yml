@@ -1,0 +1,47 @@
+groups:
+  - name: devflow_alerts
+    rules:
+      - alert: DevFlowTargetDown
+        expr: up{job="devflow"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DevFlow API metrics target is unreachable"
+          description: "Prometheus cannot scrape {{ $labels.instance }} (job={{ $labels.job }}) for more than 1 minute."
+
+      - alert: HighHttp5xxRate
+        expr: (sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate (> 5%)"
+          description: "Over 5% of HTTP requests returned 5xx over the last 5 minutes (current ratio: {{ $value | humanizePercentage }})."
+
+      - alert: SlowHttpRequestsP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP p95 latency (> 1.0s)"
+          description: "95th percentile HTTP request duration exceeded 1.0s for 5 minutes (current value: {{ $value | humanizeDuration }})."
+
+      - alert: DbPoolHighUtilization
+        expr: db_pool_size > 0 and (db_pool_checkedout / db_pool_size) > 0.8
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Database connection pool utilization above 80%"
+          description: "Checked-out SQLAlchemy connections exceed 80% of configured pool size ({{ $value | humanizePercentage }})."
+
+      - alert: DbPoolExhausted
+        expr: db_pool_size > 0 and (db_pool_checkedout / db_pool_size) >= 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool exhausted (100% checked out)"
+          description: "All configured SQLAlchemy pool connections are checked out; requests may block or time out."

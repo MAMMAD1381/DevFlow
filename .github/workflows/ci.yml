@@ -142,6 +142,29 @@ jobs:
           docker compose logs app
           exit 1
 
+      - name: Verify observability stack (alert rules, Alertmanager, Loki)
+        run: |
+          echo "=== Prometheus alert rules loaded ==="
+          RULES_JSON=$(curl -sf http://localhost:9090/api/v1/rules)
+          echo "$RULES_JSON" | grep -q "DevFlowTargetDown"
+
+          echo "=== Alertmanager readiness ==="
+          curl -sf http://localhost:9093/-/ready > /dev/null
+
+          echo "=== Wait for Loki readiness ==="
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:3100/ready > /dev/null; then
+              echo "Loki is ready"
+              exit 0
+            fi
+            echo "Waiting for Loki (attempt $i)..."
+            sleep 2
+          done
+          echo "Loki did not become ready"
+          docker compose logs loki
+          docker compose logs promtail
+          exit 1
+          
       - name: Test health endpoints
         run: |
           echo "=== Liveness ==="
