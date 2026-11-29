@@ -16,11 +16,15 @@ router = APIRouter(prefix="/users", tags=["user"])
 async def me(current_user: Annotated[User, Depends(get_current_user)]):
     return current_user
 
+
 @router.patch("/me", response_model=UserResponse)
-async def update_me(update_info: Annotated[UserUpdate, "user details"], 
-                      current_user: Annotated[User, Depends(get_current_user)], 
-                      db: Annotated[AsyncSession, Depends(get_db)]):
+async def update_me(
+    update_info: Annotated[UserUpdate, "user details"],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
     return await user.update_user(db, update_info, current_user)
+
 
 @router.delete("/me", status_code=204)
 async def delete_me(
@@ -33,4 +37,3 @@ async def delete_me(
     manager = getattr(request.app.state, "manager", None)
     if manager is not None:
         await manager.disconnect_user(user_id, code=4001)
-

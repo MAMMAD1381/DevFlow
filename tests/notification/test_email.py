@@ -31,9 +31,7 @@ def test_render_login_email_includes_timestamp():
     assert "ali&lt;b&gt;" in content.html_body
 
 
-async def test_send_email_skips_in_development_without_smtp_host(
-    monkeypatch, caplog
-):
+async def test_send_email_skips_in_development_without_smtp_host(monkeypatch, caplog):
     monkeypatch.setattr(settings, "smtp_host", None)
     monkeypatch.setattr(settings, "environment", "development")
 

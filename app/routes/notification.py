@@ -48,7 +48,7 @@ async def websocket_notifications(websocket: WebSocket):
             websocket.receive_json(),
             timeout=settings.ws_auth_timeout,
         )
-    except (TimeoutError, WebSocketDisconnect, RuntimeError, ValueError):
+    except TimeoutError, WebSocketDisconnect, RuntimeError, ValueError:
         logger.warning("ws auth failed: missing or invalid auth message")
         with suppress(Exception):
             await websocket.close(code=4001)
@@ -82,9 +82,7 @@ async def websocket_notifications(websocket: WebSocket):
         while True:
             now = loop.time()
             if last_ping is None:
-                wait_seconds = max(
-                    0.0, settings.ping_interval - (now - last_activity)
-                )
+                wait_seconds = max(0.0, settings.ping_interval - (now - last_activity))
             else:
                 wait_seconds = max(0.0, settings.pong_timeout - (now - last_ping))
 
@@ -112,7 +110,7 @@ async def websocket_notifications(websocket: WebSocket):
                         await websocket.close(code=1001)
                     break
 
-    except (WebSocketDisconnect, RuntimeError):
+    except WebSocketDisconnect, RuntimeError:
         logger.info("ws client disconnected", extra={"user_id": user_id})
     finally:
         manager.disconnect(websocket, user_id)

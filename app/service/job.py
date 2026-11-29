@@ -23,9 +23,7 @@ async def enqueue_welcome_email(
         delivery_semantics="at_least_once",
         max_retries=3,
     )
-    published = await RabbitMQ.publish(
-        "devflow_notifications", {"job_id": str(job.id)}
-    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
     if published is False:
         logger.warning(
             "job created but not published to rabbitmq; awaiting reconcile",
@@ -47,9 +45,7 @@ async def enqueue_login_email(
         delivery_semantics="at_least_once",
         max_retries=3,
     )
-    published = await RabbitMQ.publish(
-        "devflow_notifications", {"job_id": str(job.id)}
-    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
     if published is False:
         logger.warning(
             "job created but not published to rabbitmq; awaiting reconcile",

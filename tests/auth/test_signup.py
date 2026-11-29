@@ -21,7 +21,7 @@ async def test_signup_without_phone(client):
     resp = await client.post("/auth/signup", json=payload)
 
     assert resp.status_code == 200
-    assert resp.json()['user']["phone"] is None
+    assert resp.json()["user"]["phone"] is None
 
 
 async def test_signup_omitting_phone_field(client):
@@ -97,7 +97,6 @@ async def test_password_is_hashed_in_db(client):
     await client.post("/auth/signup", json=USER_PAYLOAD)
 
     async with TestSession() as session:
-
         user = await get_user_by_email(session, email=USER_PAYLOAD["email"])
 
     assert user is not None
@@ -109,6 +108,7 @@ async def test_signup_short_password_rejected(client):
     payload = {**USER_PAYLOAD, "password": "short"}
     resp = await client.post("/auth/signup", json=payload)
     assert resp.status_code == 422
+
 
 async def test_signup_race_condition_duplicate_returns_409(client, monkeypatch):
     from app.crud import user as user_crud
@@ -126,6 +126,7 @@ async def test_signup_race_condition_duplicate_returns_409(client, monkeypatch):
         json={**USER_PAYLOAD, "username": "reza", "phone": "09129998877"},
     )
     assert raced.status_code == 409
+
 
 async def test_signup_blank_username_rejected(client):
     resp = await client.post("/auth/signup", json={**USER_PAYLOAD, "username": "   "})

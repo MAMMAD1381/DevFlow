@@ -182,11 +182,17 @@ class RabbitMQ:
         while True:
             channel = cls.get_channel()
             if channel is None:
-                logger.warning("rabbitmq not connected, attempting init before consume", extra={"queue": queue_name})
+                logger.warning(
+                    "rabbitmq not connected, attempting init before consume",
+                    extra={"queue": queue_name},
+                )
                 await cls.init()
                 channel = cls.get_channel()
                 if channel is None:
-                    logger.warning("rabbitmq still not connected, retrying in 2 seconds", extra={"queue": queue_name})
+                    logger.warning(
+                        "rabbitmq still not connected, retrying in 2 seconds",
+                        extra={"queue": queue_name},
+                    )
                     await asyncio.sleep(2)
                     continue
             break

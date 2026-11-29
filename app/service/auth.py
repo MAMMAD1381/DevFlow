@@ -122,6 +122,7 @@ async def refresh_tokens(db: AsyncSession, raw_refresh_token: str) -> dict:
         "user": user,
     }
 
+
 async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
     """Revoke a single refresh token (single-device logout).
 
@@ -133,7 +134,10 @@ async def logout(db: AsyncSession, raw_refresh_token: str) -> None:
 
     if stored is not None and stored.revoked_at is None:
         await refresh_crud.revoke_refresh_token(db, stored.id)
-        logger.info("logged out", extra={"user_id": stored.user_id, "family_id": stored.family_id})
+        logger.info(
+            "logged out",
+            extra={"user_id": stored.user_id, "family_id": stored.family_id},
+        )
     else:
         logger.debug("logout: token not found or already revoked")
 

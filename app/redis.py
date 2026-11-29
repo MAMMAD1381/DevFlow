@@ -28,7 +28,10 @@ async def init_redis() -> None:
         _redis_state["client"] = client
         logger.info(
             "redis connected",
-            extra={"redis_host": settings.redis_host, "redis_port": settings.redis_port},
+            extra={
+                "redis_host": settings.redis_host,
+                "redis_port": settings.redis_port,
+            },
         )
     except Exception:
         await client.close()

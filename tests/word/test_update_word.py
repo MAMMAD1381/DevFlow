@@ -111,6 +111,7 @@ async def test_update_without_token(client, auth_headers):
 
     assert resp.status_code == 401
 
+
 async def test_update_word_to_existing_word_returns_409(client, auth_headers):
     await _create_word(client, auth_headers)
     second = await client.post(

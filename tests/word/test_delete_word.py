@@ -10,9 +10,7 @@ async def _create_word(client, auth_headers) -> int:
 async def test_actually_deletes_word(client, auth_headers):
     word_id = await _create_word(client, auth_headers)
 
-    resp = await client.delete(
-        f"/words/{word_id}", headers=auth_headers
-    )
+    resp = await client.delete(f"/words/{word_id}", headers=auth_headers)
 
     assert resp.status_code == 204
 
@@ -20,12 +18,12 @@ async def test_actually_deletes_word(client, auth_headers):
     assert resp.status_code == 404
 
 
-async def test_delete_foreign_word_returns_404(client, auth_headers, second_auth_headers):
+async def test_delete_foreign_word_returns_404(
+    client, auth_headers, second_auth_headers
+):
     word_id = await _create_word(client, auth_headers)
 
-    resp = await client.delete(
-        f"/words/{word_id}", headers=second_auth_headers
-    )
+    resp = await client.delete(f"/words/{word_id}", headers=second_auth_headers)
 
     assert resp.status_code == 404
 
@@ -38,20 +36,18 @@ async def test_delete_missing_word_returns_404(client, auth_headers):
 
     assert resp.status_code == 404
 
+
 async def test_delete_word_twice_returns_404(client, auth_headers):
     word_id = await _create_word(client, auth_headers)
 
-    resp = await client.delete(
-        f"/words/{word_id}", headers=auth_headers
-    )
+    resp = await client.delete(f"/words/{word_id}", headers=auth_headers)
 
     assert resp.status_code == 204
 
-    resp = await client.delete(
-        f"/words/{word_id}", headers=auth_headers
-    )
+    resp = await client.delete(f"/words/{word_id}", headers=auth_headers)
 
     assert resp.status_code == 404
+
 
 async def test_delete_without_token(client, auth_headers):
     word_id = await _create_word(client, auth_headers)

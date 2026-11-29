@@ -102,7 +102,9 @@ async def client():
         await conn.run_sync(Base.metadata.create_all)
 
     app.dependency_overrides[get_db] = override_get_db
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
     app.dependency_overrides.clear()
 
@@ -188,9 +190,11 @@ async def admin_headers(client, admin_user):
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
+
 @pytest.fixture(autouse=True)
 def rabbitmq_setup(monkeypatch):
     """Stub RabbitMQ in tests so endpoints do not connect to a real broker."""
+
     async def _noop(*args, **kwargs):
         return None
 

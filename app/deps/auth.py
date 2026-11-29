@@ -19,13 +19,14 @@ async def get_current_user(
 ) -> User:
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:
-        raise InvalidCredentialsError('validating credentials failed')
+        raise InvalidCredentialsError("validating credentials failed")
 
     user = await get_user_by_id(db, user_id=user_id)
     if user is None:
-        raise InvalidCredentialsError('validating credentials failed')
+        raise InvalidCredentialsError("validating credentials failed")
 
     return user
+
 
 async def get_admin_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
@@ -33,13 +34,13 @@ async def get_admin_user(
 ) -> User:
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:
-        raise InvalidCredentialsError('validating credentials failed')
+        raise InvalidCredentialsError("validating credentials failed")
 
     user = await get_user_by_id(db, user_id=user_id)
     if user is None:
-        raise InvalidCredentialsError('validating credentials failed')
+        raise InvalidCredentialsError("validating credentials failed")
 
     if user.role != "admin":
-        raise NotAuthorizedError('not authorized')
+        raise NotAuthorizedError("not authorized")
 
     return user

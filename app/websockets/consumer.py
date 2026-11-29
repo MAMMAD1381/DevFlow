@@ -34,9 +34,7 @@ async def consume_job_completed(manager: ConnectionManager) -> None:
             exchange = await channel.declare_exchange(
                 JOB_COMPLETED_EXCHANGE, ExchangeType.FANOUT, durable=True
             )
-            queue = await channel.declare_queue(
-                "", exclusive=True, auto_delete=True
-            )
+            queue = await channel.declare_queue("", exclusive=True, auto_delete=True)
             await queue.bind(exchange)
             tracer = trace.get_tracer(__name__)
             async with queue.iterator() as queue_iter:

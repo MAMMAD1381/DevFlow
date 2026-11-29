@@ -5,6 +5,7 @@ Revises: cb2d84a5bfa6
 Create Date: 2026-11-24 12:26:00.000000
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -18,9 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.create_unique_constraint(
-        "uq_words_user_id_word", "words", ["user_id", "word"]
-    )
+    op.create_unique_constraint("uq_words_user_id_word", "words", ["user_id", "word"])
 
 
 def downgrade() -> None:

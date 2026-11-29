@@ -110,6 +110,7 @@ async def test_expired_refresh_token_rejected(client):
     resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
     assert resp.status_code == 401
 
+
 async def test_concurrent_refresh_allows_only_one_winner_and_revokes_family(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 

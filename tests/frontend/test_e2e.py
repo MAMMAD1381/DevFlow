@@ -6,30 +6,40 @@ async def test_e2e_full_user_flow(client):
     """Complete user journey: signup -> login -> add word -> list -> review -> profile -> delete."""
 
     # 1. Signup
-    resp = await client.post("/auth/signup", json={
-        "username": "e2euser",
-        "email": "e2e@example.com",
-        "password": "secret123",
-        "phone": "09120000000",
-    })
+    resp = await client.post(
+        "/auth/signup",
+        json={
+            "username": "e2euser",
+            "email": "e2e@example.com",
+            "password": "secret123",
+            "phone": "09120000000",
+        },
+    )
     assert resp.status_code == 200
     assert "access_token" in resp.json()
 
     # 2. Login
-    resp = await client.post("/auth/login", json={
-        "email": "e2e@example.com",
-        "password": "secret123",
-    })
+    resp = await client.post(
+        "/auth/login",
+        json={
+            "email": "e2e@example.com",
+            "password": "secret123",
+        },
+    )
     assert resp.status_code == 200
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # 3. Add a word
-    resp = await client.post("/words", json={
-        "word": "hello",
-        "meaning": "a greeting",
-        "example_sentence": "Hello, world!",
-    }, headers=headers)
+    resp = await client.post(
+        "/words",
+        json={
+            "word": "hello",
+            "meaning": "a greeting",
+            "example_sentence": "Hello, world!",
+        },
+        headers=headers,
+    )
     assert resp.status_code == 201
     word_id = resp.json()["id"]
 
@@ -46,16 +56,22 @@ async def test_e2e_full_user_flow(client):
     assert resp.json()["word"] == "hello"
 
     # 6. Update the word
-    resp = await client.patch(f"/words/{word_id}", json={
-        "word": "hello",
-        "meaning": "a friendly greeting",
-        "example_sentence": "Hello, everyone!",
-    }, headers=headers)
+    resp = await client.patch(
+        f"/words/{word_id}",
+        json={
+            "word": "hello",
+            "meaning": "a friendly greeting",
+            "example_sentence": "Hello, everyone!",
+        },
+        headers=headers,
+    )
     assert resp.status_code == 200
     assert resp.json()["meaning"] == "a friendly greeting"
 
     # 7. Review the word
-    resp = await client.post(f"/words/{word_id}/review", json={"rating": "good"}, headers=headers)
+    resp = await client.post(
+        f"/words/{word_id}/review", json={"rating": "good"}, headers=headers
+    )
     assert resp.status_code == 200
     assert resp.json()["word_id"] == word_id
 
@@ -74,10 +90,14 @@ async def test_e2e_full_user_flow(client):
     assert resp.json()["username"] == "e2euser"
 
     # 11. Update profile
-    resp = await client.patch("/users/me", json={
-        "username": "e2euser_updated",
-        "phone": "09129999999",
-    }, headers=headers)
+    resp = await client.patch(
+        "/users/me",
+        json={
+            "username": "e2euser_updated",
+            "phone": "09129999999",
+        },
+        headers=headers,
+    )
     assert resp.status_code == 200
     assert resp.json()["username"] == "e2euser_updated"
 
@@ -95,38 +115,54 @@ async def test_e2e_cross_user_isolation(client):
     """User A cannot access User B's words."""
 
     # User A signs up and adds a word
-    await client.post("/auth/signup", json={
-        "username": "usera",
-        "email": "usera@example.com",
-        "password": "secret123",
-        "phone": "09121111111",
-    })
-    resp = await client.post("/auth/login", json={
-        "email": "usera@example.com",
-        "password": "secret123",
-    })
+    await client.post(
+        "/auth/signup",
+        json={
+            "username": "usera",
+            "email": "usera@example.com",
+            "password": "secret123",
+            "phone": "09121111111",
+        },
+    )
+    resp = await client.post(
+        "/auth/login",
+        json={
+            "email": "usera@example.com",
+            "password": "secret123",
+        },
+    )
     token_a = resp.json()["access_token"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
-    resp = await client.post("/words", json={
-        "word": "secret",
-        "meaning": "only for user A",
-        "example_sentence": "this is secret",
-    }, headers=headers_a)
+    resp = await client.post(
+        "/words",
+        json={
+            "word": "secret",
+            "meaning": "only for user A",
+            "example_sentence": "this is secret",
+        },
+        headers=headers_a,
+    )
     assert resp.status_code == 201
     word_id_a = resp.json()["id"]
 
     # User B signs up
-    await client.post("/auth/signup", json={
-        "username": "userb",
-        "email": "userb@example.com",
-        "password": "secret123",
-        "phone": "09122222222",
-    })
-    resp = await client.post("/auth/login", json={
-        "email": "userb@example.com",
-        "password": "secret123",
-    })
+    await client.post(
+        "/auth/signup",
+        json={
+            "username": "userb",
+            "email": "userb@example.com",
+            "password": "secret123",
+            "phone": "09122222222",
+        },
+    )
+    resp = await client.post(
+        "/auth/login",
+        json={
+            "email": "userb@example.com",
+            "password": "secret123",
+        },
+    )
     token_b = resp.json()["access_token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
@@ -135,11 +171,15 @@ async def test_e2e_cross_user_isolation(client):
     assert resp.status_code == 404
 
     # User B tries to update User A's word -> 404
-    resp = await client.patch(f"/words/{word_id_a}", json={
-        "word": "hacked",
-        "meaning": "nope",
-        "example_sentence": "nope",
-    }, headers=headers_b)
+    resp = await client.patch(
+        f"/words/{word_id_a}",
+        json={
+            "word": "hacked",
+            "meaning": "nope",
+            "example_sentence": "nope",
+        },
+        headers=headers_b,
+    )
     assert resp.status_code == 404
 
     # User B tries to delete User A's word -> 404

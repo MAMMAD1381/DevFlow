@@ -145,7 +145,10 @@ async def test_review_history_empty_for_unreviewed_word(client, auth_headers):
     assert resp.status_code == 200
     assert resp.json() == {"items": [], "total": 0, "offset": 0, "limit": 20}
 
-async def test_review_history_foreign_word_returns_404(client, auth_headers, second_auth_headers):
+
+async def test_review_history_foreign_word_returns_404(
+    client, auth_headers, second_auth_headers
+):
     word_id = await _create_word(client, auth_headers)
 
     resp = await client.get(f"/words/{word_id}/reviews", headers=second_auth_headers)

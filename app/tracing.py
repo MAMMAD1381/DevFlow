@@ -106,9 +106,7 @@ def setup_tracing(
         _state.provider.add_span_processor(BatchSpanProcessor(exporter))
         _state.otlp_configured = True
 
-    if app is not None and not getattr(
-        app, "_is_instrumented_by_opentelemetry", False
-    ):
+    if app is not None and not getattr(app, "_is_instrumented_by_opentelemetry", False):
         FastAPIInstrumentor.instrument_app(
             app,
             tracer_provider=_state.provider,

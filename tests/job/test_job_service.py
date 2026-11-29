@@ -11,7 +11,9 @@ from app.rabbitmq import RabbitMQ
 from app.service.job import enqueue_login_email, enqueue_welcome_email
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
-SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+SessionLocal = async_sessionmaker(
+    bind=engine, class_=AsyncSession, expire_on_commit=False
+)
 
 
 async def _clean_db():
@@ -24,7 +26,9 @@ async def _clean_db():
 async def test_enqueue_welcome_email_creates_job():
     await _clean_db()
     async with SessionLocal() as session:
-        await enqueue_welcome_email(session, user_id=1, email="ali@example.com", username="ali")
+        await enqueue_welcome_email(
+            session, user_id=1, email="ali@example.com", username="ali"
+        )
 
         pending = await list_pending(session)
         assert len(pending) == 1
@@ -43,7 +47,9 @@ async def test_enqueue_welcome_email_creates_job():
 async def test_enqueue_login_email_creates_job():
     await _clean_db()
     async with SessionLocal() as session:
-        await enqueue_login_email(session, user_id=1, email="ali@example.com", username="ali")
+        await enqueue_login_email(
+            session, user_id=1, email="ali@example.com", username="ali"
+        )
 
         pending = await list_pending(session)
         assert len(pending) == 1
@@ -59,9 +65,7 @@ async def test_enqueue_login_email_creates_job():
         assert payload["username"] == "ali"
 
 
-async def test_enqueue_logs_warning_when_publish_returns_false(
-    monkeypatch, caplog
-):
+async def test_enqueue_logs_warning_when_publish_returns_false(monkeypatch, caplog):
     await _clean_db()
 
     async def _fail_publish(queue_name, message):

@@ -14,7 +14,9 @@ from app.models.job import Job
 from app.worker import process_job
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
-SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+SessionLocal = async_sessionmaker(
+    bind=engine, class_=AsyncSession, expire_on_commit=False
+)
 
 
 async def _clean_db():
@@ -34,15 +36,22 @@ async def test_process_job_success_marks_succeeded():
         )
 
         import app.worker as worker_module
+
         original = worker_module.send_welcome_email
+
         async def _mock_send(email, username):
             return None
+
         worker_module.send_welcome_email = _mock_send
 
         try:
             result = await process_job(
                 session,
-                {"job_id": job.id, "type": job.type, "payload": json.loads(job.payload)},
+                {
+                    "job_id": job.id,
+                    "type": job.type,
+                    "payload": json.loads(job.payload),
+                },
             )
             assert result is True
 
@@ -64,15 +73,22 @@ async def test_process_job_failure_increments_retry():
         )
 
         import app.worker as worker_module
+
         original = worker_module.send_welcome_email
+
         async def _mock_send(email, username):
             raise Exception("API down")
+
         worker_module.send_welcome_email = _mock_send
 
         try:
             result = await process_job(
                 session,
-                {"job_id": job.id, "type": job.type, "payload": json.loads(job.payload)},
+                {
+                    "job_id": job.id,
+                    "type": job.type,
+                    "payload": json.loads(job.payload),
+                },
             )
             assert result is False
 
@@ -84,14 +100,20 @@ async def test_process_job_failure_increments_retry():
 
             result = await process_job(
                 session,
-                {"job_id": job.id, "type": job.type, "payload": json.loads(job.payload)},
+                {
+                    "job_id": job.id,
+                    "type": job.type,
+                    "payload": json.loads(job.payload),
+                },
             )
             assert result is True
 
             # Second failure: max retries reached, job failed
             # Use fresh session to avoid identity map caching
             async with SessionLocal() as verify_session:
-                result_q = await verify_session.execute(select(Job).where(Job.id == job.id))
+                result_q = await verify_session.execute(
+                    select(Job).where(Job.id == job.id)
+                )
                 updated = result_q.scalar_one()
                 assert updated.status == "failed"
                 assert updated.error_message == "API down"
@@ -109,7 +131,9 @@ async def test_process_job_unknown_type_fails():
             payload=json.dumps({}),
         )
 
-        result = await process_job(session, {"job_id": job.id, "type": job.type, "payload": {}})
+        result = await process_job(
+            session, {"job_id": job.id, "type": job.type, "payload": {}}
+        )
         assert result is True
 
         result_q = await session.execute(select(Job).where(Job.id == job.id))
@@ -151,6 +175,7 @@ async def test_handle_message_opens_fresh_session_per_message(monkeypatch):
     assert opened_sessions == 2
     assert processed_payloads[0][0] is not processed_payloads[1][0]
 
+
 async def test_process_job_login_email_succeeds(monkeypatch):
     await _clean_db()
     async with SessionLocal() as session:
@@ -185,6 +210,7 @@ async def test_process_job_login_email_succeeds(monkeypatch):
 
         result_q = await session.execute(select(Job).where(Job.id == job.id))
         assert result_q.scalar_one().status == "succeeded"
+
 
 async def test_process_job_duplicate_delivery_is_skipped(monkeypatch):
     await _clean_db()
@@ -284,9 +310,7 @@ async def test_recover_stale_jobs_republishes_and_completes(monkeypatch):
         result = await process_job(session, published[0][1])
         assert result is True
 
-        row = (
-            await session.execute(select(Job).where(Job.id == job.id))
-        ).scalar_one()
+        row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one()
         assert row.status == "succeeded"
         assert row.retry_count == 1
         assert sent_calls == [("ali@example.com", "ali")]
@@ -432,8 +456,10 @@ async def test_run_periodic_cleanup_deletes_expired_tokens_and_old_jobs(monkeypa
 
     async with SessionLocal() as verify_session:
         token_hashes = (
-            await verify_session.execute(select(RefreshToken.token_hash))
-        ).scalars().all()
+            (await verify_session.execute(select(RefreshToken.token_hash)))
+            .scalars()
+            .all()
+        )
         job_ids = (await verify_session.execute(select(Job.id))).scalars().all()
         assert token_hashes == ["active_hash"]
         assert job_ids == [recent_job.id]
@@ -475,6 +501,7 @@ async def test_maintenance_loop_runs_reconcile_and_cleanup(monkeypatch):
     assert calls["recover"] >= 2
     assert calls["reconcile"] >= 2
     assert calls["cleanup"] >= 1
+
 
 async def test_process_job_permanent_email_error_fails_immediately_without_retry(
     monkeypatch,

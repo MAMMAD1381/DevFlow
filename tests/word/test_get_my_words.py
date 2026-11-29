@@ -4,13 +4,14 @@ from tests.conftest import WORD_PAYLOAD
 async def test_get_my_words_new_user(client, auth_headers):
     resp = await client.get("/words", headers=auth_headers)
     assert resp.status_code == 200
-    assert resp.json()['items'] == []
+    assert resp.json()["items"] == []
+
 
 async def test_two_words(client, auth_headers):
     WORD_PAYLOAD_2 = {
-    "word": "hello 2",
-    "meaning": "hello world 2",
-    "example_sentence": "hello world 2",
+        "word": "hello 2",
+        "meaning": "hello world 2",
+        "example_sentence": "hello world 2",
     }
 
     await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
@@ -19,8 +20,8 @@ async def test_two_words(client, auth_headers):
     resp = await client.get("/words", headers=auth_headers)
 
     assert resp.status_code == 200
-    assert len(resp.json()['items']) == 2
-    word2, word1 = resp.json()['items']
+    assert len(resp.json()["items"]) == 2
+    word2, word1 = resp.json()["items"]
     assert word1["word"] == WORD_PAYLOAD["word"]
     assert word2["word"] == WORD_PAYLOAD_2["word"]
     assert word1["meaning"] == WORD_PAYLOAD["meaning"]
@@ -33,7 +34,8 @@ async def test_ownership_words(client, auth_headers, second_auth_headers):
     await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
     resp = await client.get("/words", headers=second_auth_headers)
     assert resp.status_code == 200
-    assert resp.json()['items'] == []
+    assert resp.json()["items"] == []
+
 
 async def test_get_words_no_token(client):
     resp = await client.get("/words")

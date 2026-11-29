@@ -8,19 +8,21 @@ async def registered_user(client):
     await client.post("/auth/signup", json=USER_PAYLOAD)
     return USER_PAYLOAD
 
+
 async def test_login_success(client, registered_user):
     resp = await client.post("/auth/login", json=registered_user)
 
     assert resp.status_code == 200
-    data = resp.json()['user']
+    data = resp.json()["user"]
     assert "id" in data
-    assert data['username'] == USER_PAYLOAD['username']
-    assert data['email'] == USER_PAYLOAD['email']
+    assert data["username"] == USER_PAYLOAD["username"]
+    assert data["email"] == USER_PAYLOAD["email"]
     assert "created_at" in data
-    assert data["phone"]  == USER_PAYLOAD["phone"]
+    assert data["phone"] == USER_PAYLOAD["phone"]
     assert data["role"] == "user"
     assert "password" not in data
     assert "password_hash" not in data
+
 
 async def test_login_wrong_password(client, registered_user):
     payload = {**registered_user, "password": "wrongpass"}
@@ -64,6 +66,7 @@ async def test_login_error_does_not_leak(client, registered_user):
 
     assert wrong_pass.status_code == unknown_email.status_code == 401
     assert wrong_pass.json() == unknown_email.json()
+
 
 async def test_login_returns_token(client, registered_user):
     resp = await client.post("/auth/login", json=registered_user)

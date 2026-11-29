@@ -13,15 +13,14 @@ async def create_word(
     word: str,
     meaning: str,
     example_sentence: str | None,
-    user_id: int
+    user_id: int,
 ) -> Word_model:
     new_word = Word_model(
         word=word,
         meaning=meaning,
         example_sentence=example_sentence,
         user_id=user_id,
-        )
-
+    )
 
     db.add(new_word)
     await db.commit()
@@ -29,12 +28,15 @@ async def create_word(
 
     return new_word
 
+
 async def get_word_by_id(
     db: AsyncSession,
     user_id: int,
     word_id: int,
 ) -> Word_model | None:
-    statement = select(Word_model).where(Word_model.user_id == user_id, Word_model.id == word_id)
+    statement = select(Word_model).where(
+        Word_model.user_id == user_id, Word_model.id == word_id
+    )
 
     result = await db.execute(statement)
 
@@ -46,7 +48,9 @@ async def get_word_by_word(
     user_id: int,
     word: str,
 ) -> Word_model | None:
-    statement = select(Word_model).where(Word_model.user_id == user_id, Word_model.word == word)
+    statement = select(Word_model).where(
+        Word_model.user_id == user_id, Word_model.word == word
+    )
 
     result = await db.execute(statement)
 
@@ -64,9 +68,7 @@ async def get_user_words(
     offset: int = 0,
     limit: int = 100,
 ) -> list[Word_model]:
-    statement = select(Word_model).where(
-        Word_model.user_id == user_id
-    )
+    statement = select(Word_model).where(Word_model.user_id == user_id)
 
     if search:
         search_pattern = f"%{_escape_like(search)}%"
@@ -78,10 +80,7 @@ async def get_user_words(
         )
 
     statement = (
-        statement
-        .order_by(Word_model.created_at.desc())
-        .offset(offset)
-        .limit(limit)
+        statement.order_by(Word_model.created_at.desc()).offset(offset).limit(limit)
     )
 
     result = await db.execute(statement)
@@ -94,9 +93,7 @@ async def count_user_words(
     user_id: int,
     search: str | None = None,
 ) -> int:
-    statement = select(func.count(Word_model.id)).where(
-        Word_model.user_id == user_id
-    )
+    statement = select(func.count(Word_model.id)).where(Word_model.user_id == user_id)
 
     if search:
         search_pattern = f"%{_escape_like(search)}%"
@@ -122,6 +119,7 @@ async def update_word(
     await db.commit()
     await db.refresh(word)
     return word
+
 
 async def delete_word(db: AsyncSession, word: Word_model) -> None:
     await db.delete(word)
@@ -212,6 +210,7 @@ async def count_reviews_for_word(
     )
     result = await db.execute(statement)
     return result.scalar_one()
+
 
 async def create_review(
     db: AsyncSession,

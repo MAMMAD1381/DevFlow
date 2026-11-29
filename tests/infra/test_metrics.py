@@ -99,6 +99,7 @@ async def test_metrics_records_5xx_on_route_exception(client):
     assert 'route="/_test_boom_500"' in metrics_resp.text
     assert 'status="500"' in metrics_resp.text
 
+
 async def test_metrics_middleware_records_5xx_when_downstream_raises():
     import pytest
 

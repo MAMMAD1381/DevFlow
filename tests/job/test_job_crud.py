@@ -21,7 +21,9 @@ from app.database import Base
 from app.models.job import Job
 
 engine = create_async_engine(settings.database_url, poolclass=NullPool)
-SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+SessionLocal = async_sessionmaker(
+    bind=engine, class_=AsyncSession, expire_on_commit=False
+)
 
 
 async def _clean_db():
@@ -133,8 +135,16 @@ async def test_increment_retry():
 async def test_list_pending_filters_completed():
     await _clean_db()
     async with SessionLocal() as session:
-        job1 = await create_job(session, type="send_welcome_email", payload=json.dumps({"email": "a@example.com", "username": "a"}))
-        job2 = await create_job(session, type="send_login_email", payload=json.dumps({"email": "b@example.com", "username": "b"}))
+        job1 = await create_job(
+            session,
+            type="send_welcome_email",
+            payload=json.dumps({"email": "a@example.com", "username": "a"}),
+        )
+        job2 = await create_job(
+            session,
+            type="send_login_email",
+            payload=json.dumps({"email": "b@example.com", "username": "b"}),
+        )
 
         await claim_job(session, job1.id)
         await complete_job(session, job1.id)
@@ -142,6 +152,7 @@ async def test_list_pending_filters_completed():
         pending = await list_pending(session)
         assert len(pending) == 1
         assert pending[0].id == job2.id
+
 
 async def test_claim_job_does_not_steal_active_running_job():
     await _clean_db()
@@ -237,6 +248,7 @@ async def test_recover_stale_running_jobs_resets_and_fails():
             assert j2.status == "failed"
             assert j2.retry_count == 1
 
+
 async def test_list_orphaned_pending_jobs_returns_stale_and_expires_ancient():
     await _clean_db()
     async with SessionLocal() as session:
@@ -315,7 +327,5 @@ async def test_delete_succeeded_jobs_removes_only_old_succeeded():
         deleted = await delete_succeeded_jobs(session, older_than_days=7)
         assert deleted == 1
 
-        remaining_ids = set(
-            (await session.execute(select(Job.id))).scalars().all()
-        )
+        remaining_ids = set((await session.execute(select(Job.id))).scalars().all())
         assert remaining_ids == {recent_done.id, old_failed.id}

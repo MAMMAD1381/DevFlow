@@ -47,13 +47,18 @@ def _run_pg_dump(params: dict[str, str | int], output_path: Path) -> None:
 
     cmd = [
         "pg_dump",
-        "-h", str(params["host"]),
-        "-p", str(params["port"]),
-        "-U", str(params["user"]),
-        "-d", str(params["dbname"]),
+        "-h",
+        str(params["host"]),
+        "-p",
+        str(params["port"]),
+        "-U",
+        str(params["user"]),
+        "-d",
+        str(params["dbname"]),
         "--no-owner",
         "--no-privileges",
-        "-f", str(output_path),
+        "-f",
+        str(output_path),
     ]
 
     subprocess.run(cmd, env=env, check=True)
@@ -65,7 +70,11 @@ def _rotate_backups(backup_dir: Path, retention_count: int) -> None:
         return
 
     backups = sorted(
-        (p for p in backup_dir.iterdir() if p.is_file() and p.name.startswith("backup_")),
+        (
+            p
+            for p in backup_dir.iterdir()
+            if p.is_file() and p.name.startswith("backup_")
+        ),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )

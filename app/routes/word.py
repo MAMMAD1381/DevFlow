@@ -22,6 +22,7 @@ from app.service import word as word_service
 
 router = APIRouter(prefix="/words", tags=["word"])
 
+
 @router.post("", response_model=WordResponse, status_code=201)
 async def create_word(
     data: Annotated[WordCreate, "word details"],
@@ -29,6 +30,7 @@ async def create_word(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await word_service.create_word(db, current_user, data)
+
 
 @router.get("", response_model=WordPaginatedResponse)
 async def get_words(
@@ -40,6 +42,7 @@ async def get_words(
 ):
     return await word_service.get_my_words(db, q, offset, limit, current_user)
 
+
 @router.get("/due", response_model=DueWordPaginatedResponse)
 async def get_due_words(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -48,6 +51,7 @@ async def get_due_words(
     limit: Annotated[int, Query(ge=1, le=100), "limit"] = 20,
 ):
     return await word_service.get_due_words(db, current_user, offset, limit)
+
 
 @router.post("/{word_id}/review", response_model=ReviewResponse)
 async def review_word(
@@ -58,11 +62,12 @@ async def review_word(
 ):
     return await word_service.review_word(db, current_user, word_id, data.rating)
 
+
 @router.get("/{word_id}", response_model=WordResponse)
 async def get_word(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    word_id: int
+    word_id: int,
 ):
     return await word_service.get_word(db, current_user, word_id)
 
@@ -79,6 +84,7 @@ async def get_review_history(
         db, current_user, word_id, offset, limit
     )
 
+
 @router.patch("/{word_id}", response_model=WordResponse)
 async def update_word(
     word_id: int,
@@ -88,9 +94,11 @@ async def update_word(
 ):
     return await word_service.update_word(db, current_user, word_id, data)
 
+
 @router.delete("/{word_id}", status_code=204)
-async def delete_word( 
+async def delete_word(
     word_id: int,
-    current_user: Annotated[User, Depends(get_current_user)], 
-                      db: Annotated[AsyncSession, Depends(get_db)]):
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
     await word_service.delete_word(db, current_user, word_id)

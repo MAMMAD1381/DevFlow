@@ -67,7 +67,9 @@ async def test_update_without_token(client):
 
 
 async def test_update_with_bad_phone(client, auth_headers):
-    resp = await client.patch("/users/me", json={"phone": "12345"}, headers=auth_headers)
+    resp = await client.patch(
+        "/users/me", json={"phone": "12345"}, headers=auth_headers
+    )
 
     assert resp.status_code == 422
 
@@ -75,7 +77,11 @@ async def test_update_with_bad_phone(client, auth_headers):
 async def test_update_to_duplicate_username(client, auth_headers):
     await client.post("/auth/signup", json=SECOND_USER_PAYLOAD)
 
-    resp = await client.patch("/users/me", json={"username": SECOND_USER_PAYLOAD["username"]}, headers=auth_headers)
+    resp = await client.patch(
+        "/users/me",
+        json={"username": SECOND_USER_PAYLOAD["username"]},
+        headers=auth_headers,
+    )
 
     assert resp.status_code == 409
 
@@ -83,13 +89,17 @@ async def test_update_to_duplicate_username(client, auth_headers):
 async def test_update_to_duplicate_phone(client, auth_headers):
     await client.post("/auth/signup", json=SECOND_USER_PAYLOAD)
 
-    resp = await client.patch("/users/me", json={"phone": SECOND_USER_PAYLOAD["phone"]}, headers=auth_headers)
+    resp = await client.patch(
+        "/users/me", json={"phone": SECOND_USER_PAYLOAD["phone"]}, headers=auth_headers
+    )
 
     assert resp.status_code == 409
 
 
 async def test_update_own_username_again_is_not_a_conflict(client, auth_headers):
-    resp = await client.patch("/users/me", json={"username": USER_PAYLOAD["username"]}, headers=auth_headers)
+    resp = await client.patch(
+        "/users/me", json={"username": USER_PAYLOAD["username"]}, headers=auth_headers
+    )
 
     assert resp.status_code == 200
     assert resp.json()["username"] == USER_PAYLOAD["username"]
@@ -105,9 +115,7 @@ async def test_update_password_short_rejected(client, auth_headers):
 
 
 async def test_clear_phone_with_explicit_null(client, auth_headers):
-    resp = await client.patch(
-        "/users/me", json={"phone": None}, headers=auth_headers
-    )
+    resp = await client.patch("/users/me", json={"phone": None}, headers=auth_headers)
     assert resp.status_code == 200
     assert resp.json()["phone"] is None
 
@@ -178,9 +186,7 @@ async def test_password_change_revokes_existing_refresh_tokens(client):
     assert refresh_resp.status_code == 401
 
 
-async def test_password_change_rolls_back_when_revocation_fails(
-    client, monkeypatch
-):
+async def test_password_change_rolls_back_when_revocation_fails(client, monkeypatch):
     signup_resp = await client.post("/auth/signup", json=USER_PAYLOAD)
     assert signup_resp.status_code == 200
     tokens = signup_resp.json()

@@ -53,7 +53,9 @@ def _send_smtp_sync(msg: EmailMessage) -> None:
 
     try:
         smtp_cls = smtplib.SMTP_SSL if settings.smtp_use_ssl else smtplib.SMTP
-        with smtp_cls(host, settings.smtp_port, timeout=settings.smtp_timeout) as server:
+        with smtp_cls(
+            host, settings.smtp_port, timeout=settings.smtp_timeout
+        ) as server:
             if not settings.smtp_use_ssl and settings.smtp_use_tls:
                 server.starttls()
             if settings.smtp_user and settings.smtp_password:

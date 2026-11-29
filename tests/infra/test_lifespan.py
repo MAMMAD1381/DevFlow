@@ -15,6 +15,7 @@ def test_log_pool_stats_runs_without_error():
 def test_app_has_lifespan_configured():
     assert app.router.lifespan_context is not None
 
+
 async def test_lifespan_refuses_production_invalid_secrets(monkeypatch):
     import pytest
 

@@ -16,16 +16,21 @@ from app.schemas.review import Rating
 logger = logging.getLogger(__name__)
 
 
-async def create_word(db: AsyncSession, current_user: User, data: word_schema.WordCreate):
+async def create_word(
+    db: AsyncSession, current_user: User, data: word_schema.WordCreate
+):
     user_id = current_user.id
     if await word_crud.get_word_by_word(db, user_id, data.word):
-        logger.warning("user tried to add duplicate word", extra={"user_id": user_id, "word": data.word})
-        raise DuplicateValueError('Word with this word_field already exists for this user')
+        logger.warning(
+            "user tried to add duplicate word",
+            extra={"user_id": user_id, "word": data.word},
+        )
+        raise DuplicateValueError(
+            "Word with this word_field already exists for this user"
+        )
 
     try:
-        word = await word_crud.create_word(
-            db, **data.model_dump(), user_id=user_id
-        )
+        word = await word_crud.create_word(db, **data.model_dump(), user_id=user_id)
     except IntegrityError as exc:
         await db.rollback()
         if is_unique_violation(exc):
@@ -40,24 +45,35 @@ async def create_word(db: AsyncSession, current_user: User, data: word_schema.Wo
     logger.info("word created", extra={"user_id": user_id, "word": data.word})
     return word
 
-async def get_my_words(db: AsyncSession, query: str | None, offset: int, limit: int, current_user: User):
+
+async def get_my_words(
+    db: AsyncSession, query: str | None, offset: int, limit: int, current_user: User
+):
     search = (query or "").strip() or None
     words = await word_crud.get_user_words(db, current_user.id, search, offset, limit)
     total = await word_crud.count_user_words(db, current_user.id, search)
     return {"items": words, "total": total, "offset": offset, "limit": limit}
 
+
 async def get_word(db: AsyncSession, current_user: User, word_id: int):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
-        logger.warning("user tried to get word that does not exist", extra={"user_id": current_user.id, "word_id": word_id})
-        raise NotFoundError('Word with this id does not exist')
+        logger.warning(
+            "user tried to get word that does not exist",
+            extra={"user_id": current_user.id, "word_id": word_id},
+        )
+        raise NotFoundError("Word with this id does not exist")
     return word
+
 
 async def update_word(db, current_user, word_id, data):
     user_id = current_user.id
     word = await word_crud.get_word_by_id(db, user_id, word_id)
     if word is None:
-        logger.warning("user tried to update word that does not exist, or doesn't belong to them", extra={"user_id": user_id, "word_id": word_id})
+        logger.warning(
+            "user tried to update word that does not exist, or doesn't belong to them",
+            extra={"user_id": user_id, "word_id": word_id},
+        )
         raise NotFoundError("word not found")
 
     updates = {}
@@ -77,11 +93,15 @@ async def update_word(db, current_user, word_id, data):
                 "Word with this word_field already exists for this user"
             ) from exc
         raise
-    
+
+
 async def delete_word(db, current_user, word_id):
     word = await word_crud.get_word_by_id(db, current_user.id, word_id)
     if word is None:
-        logger.warning("user tried to delete word that does not exist, or doesn't belong to them", extra={"user_id": current_user.id, "word_id": word_id})
+        logger.warning(
+            "user tried to delete word that does not exist, or doesn't belong to them",
+            extra={"user_id": current_user.id, "word_id": word_id},
+        )
         raise NotFoundError("word not found")
     return await word_crud.delete_word(db, word)
 
@@ -95,7 +115,10 @@ async def review_word(
     user_id = current_user.id
     word = await word_crud.get_word_by_id(db, user_id, word_id)
     if word is None:
-        logger.warning("user tried to review word that does not exist, or doesn't belong to them", extra={"user_id": user_id, "word_id": word_id})
+        logger.warning(
+            "user tried to review word that does not exist, or doesn't belong to them",
+            extra={"user_id": user_id, "word_id": word_id},
+        )
         raise NotFoundError("Word with this id does not exist")
 
     new_interval = next_interval(word.interval_days, rating)
@@ -122,7 +145,10 @@ async def review_word(
         await db.rollback()
         raise
 
-    logger.info("word reviewed", extra={"user_id": user_id, "word_id": word_id, "rating": rating})
+    logger.info(
+        "word reviewed",
+        extra={"user_id": user_id, "word_id": word_id, "rating": rating},
+    )
 
     return {
         "word_id": target_word_id,

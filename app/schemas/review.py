@@ -25,6 +25,7 @@ class ReviewHistoryResponse(BaseModel):
     interval_after: int
     reviewed_at: datetime
 
+
 class ReviewHistoryPaginatedResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     items: list[ReviewHistoryResponse]

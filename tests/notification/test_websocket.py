@@ -43,6 +43,7 @@ class MockWebSocket:
 
 # --- ConnectionManager tests ---
 
+
 def test_manager_connect_stores_connection():
     mgr = ConnectionManager()
     ws = MockWebSocket()
@@ -76,6 +77,7 @@ def test_manager_push_notification_cleans_dead_connection():
     # Make send_json raise to simulate dead connection
     async def failing_send(message):
         raise Exception("connection dead")
+
     ws.send_json = failing_send
 
     asyncio.run(mgr.push_notification(1, {"type": "test"}))
@@ -95,6 +97,7 @@ def test_manager_broadcast_notification():
 
 # --- JWT auth tests ---
 
+
 def test_decode_access_token_valid():
     token = create_access_token(sub=42)
     user_id = decode_access_token(token)
@@ -108,22 +111,28 @@ def test_decode_access_token_invalid():
 
 # --- Service layer test ---
 
+
 def test_send_notification_to_user_calls_manager():
     # Use a fresh manager instance to avoid cross-test contamination
     from app.websockets.manager import ConnectionManager
+
     test_mgr = ConnectionManager()
     ws = MockWebSocket()
     asyncio.run(test_mgr.connect(ws, user_id=7))
 
-    asyncio.run(send_notification_to_user(test_mgr, 7, {"type": "test", "message": "hi"}))
+    asyncio.run(
+        send_notification_to_user(test_mgr, 7, {"type": "test", "message": "hi"})
+    )
     assert ws.sent_messages == [{"type": "test", "message": "hi"}]
 
 
 # --- Route-level auth tests (HTTP, not WebSocket) ---
 
+
 def test_route_imports():
     """Verify the notification route module can be imported."""
     from app.routes.notification import router
+
     assert router is not None
 
 
@@ -422,9 +431,7 @@ def test_websocket_real_app_integration_with_postgres(monkeypatch):
 
             with ws_client.websocket_connect("/ws/notifications") as ws:
                 ws.send_json({"type": "auth", "token": access_token})
-                ws_client.portal.call(
-                    _wait_for_connection, app.state.manager, user_id
-                )
+                ws_client.portal.call(_wait_for_connection, app.state.manager, user_id)
                 assert user_id in app.state.manager.active_connections
 
                 ws_client.portal.call(

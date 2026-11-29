@@ -70,9 +70,12 @@ async def test_health_live_not_rate_limited(client):
 async def test_health_ready_not_rate_limited(client):
     """Health ready endpoint is exempt from rate limiting."""
     for _ in range(20):
-        resp = await client.get("/health/ready", headers={"X-Health-Token": settings.health_check_secret})
+        resp = await client.get(
+            "/health/ready", headers={"X-Health-Token": settings.health_check_secret}
+        )
         assert resp.status_code == 200
         assert resp.status_code != 429
+
 
 async def test_rate_limit_runtime_redis_error_fail_open_allows_request(
     client, monkeypatch

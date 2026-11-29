@@ -34,6 +34,7 @@ async def count_pending(db) -> int:
     from sqlalchemy import func, select
 
     from app.models.job import Job
+
     result = await db.execute(select(func.count(Job.id)).where(Job.status == "pending"))
     return result.scalar_one()
 
@@ -58,7 +59,9 @@ async def process_job(db, payload: dict) -> bool:
         job.status = "pending"
         job.started_at = None
         await db.commit()
-        logger.warning("backpressure threshold reached, releasing job", extra={"job_id": job_id})
+        logger.warning(
+            "backpressure threshold reached, releasing job", extra={"job_id": job_id}
+        )
         return False  # Don't ack, message will be requeued
 
     try:
@@ -66,10 +69,16 @@ async def process_job(db, payload: dict) -> bool:
 
         if job.type == "send_welcome_email":
             await send_welcome_email(data["email"], data["username"])
-            message = {"type": "welcome_email", "message": f"Welcome, {data['username']}!"}
+            message = {
+                "type": "welcome_email",
+                "message": f"Welcome, {data['username']}!",
+            }
         elif job.type == "send_login_email":
             await send_login_email(data["email"], data["username"])
-            message = {"type": "login_email", "message": f"{data['username']} logged in."}
+            message = {
+                "type": "login_email",
+                "message": f"{data['username']} logged in.",
+            }
         else:
             logger.error("unknown job type", extra={"type": job.type, "job_id": job_id})
             await fail_job(db, job_id, f"unknown job type: {job.type}")
@@ -139,9 +148,7 @@ async def recover_stale_jobs(lease_seconds: int = 300) -> int:
             republished += 1
 
     if republished:
-        logger.info(
-            "re-published recovered stale jobs", extra={"count": republished}
-        )
+        logger.info("re-published recovered stale jobs", extra={"count": republished})
     return republished
 
 
@@ -169,9 +176,7 @@ async def reconcile_pending_jobs(
             )
 
     if republished:
-        logger.info(
-            "re-published orphaned pending jobs", extra={"count": republished}
-        )
+        logger.info("re-published orphaned pending jobs", extra={"count": republished})
     return republished
 
 

@@ -47,9 +47,11 @@ class LimitBodySizeMiddleware:
 
         has_transfer_encoding = b"transfer-encoding" in headers
         method = scope.get("method", "GET")
-        if (
-            not has_transfer_encoding
-            and (parsed_length == 0 or (parsed_length is None and method in {"GET", "HEAD", "OPTIONS", "DELETE"}))
+        if not has_transfer_encoding and (
+            parsed_length == 0
+            or (
+                parsed_length is None and method in {"GET", "HEAD", "OPTIONS", "DELETE"}
+            )
         ):
             await self.app(scope, receive, send)
             return

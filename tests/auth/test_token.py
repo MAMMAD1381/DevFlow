@@ -39,6 +39,7 @@ async def test_me_with_garbage_token(client):
 
     assert resp.status_code == 401
 
+
 async def test_expired_token(client, token):
     from app.crud.user import get_user_by_email
 
@@ -53,7 +54,9 @@ async def test_expired_token(client, token):
 
 async def test_tampered_token(client, token):
     tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
-    resp = await client.get("/users/me", headers={"Authorization": f"Bearer {tampered}"})
+    resp = await client.get(
+        "/users/me", headers={"Authorization": f"Bearer {tampered}"}
+    )
 
     assert resp.status_code == 401
 

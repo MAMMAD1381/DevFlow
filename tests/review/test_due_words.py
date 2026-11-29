@@ -52,9 +52,7 @@ async def test_word_with_again_rating_stays_due(client, auth_headers):
     assert data["items"][0]["next_review_at"] is not None
 
 
-async def test_due_words_are_scoped_to_owner(
-    client, auth_headers, second_auth_headers
-):
+async def test_due_words_are_scoped_to_owner(client, auth_headers, second_auth_headers):
     await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
 
     resp = await client.get("/words/due", headers=second_auth_headers)
@@ -97,7 +95,11 @@ async def test_due_words_pagination_and_bounds(client, auth_headers):
     assert len(p2["items"]) == 1
     assert {w["word"] for w in p1["items"] + p2["items"]} == {"alpha", "beta", "gamma"}
 
-    bad_limit = await client.get("/words/due", params={"limit": 101}, headers=auth_headers)
-    bad_offset = await client.get("/words/due", params={"offset": -1}, headers=auth_headers)
+    bad_limit = await client.get(
+        "/words/due", params={"limit": 101}, headers=auth_headers
+    )
+    bad_offset = await client.get(
+        "/words/due", params={"offset": -1}, headers=auth_headers
+    )
     assert bad_limit.status_code == 422
     assert bad_offset.status_code == 422
