@@ -1,0 +1,2 @@
+# Historical self-signed local-dev cert already removed and gitignored in Phase 7.3
+b053aa52b814320a7614f5c040b9f3fabd281a1e:nginx/certs/devflow.key:private-key:1
