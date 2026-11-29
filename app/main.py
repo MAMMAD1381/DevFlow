@@ -119,9 +119,6 @@ async def lifespan(app: FastAPI):
     logger.info("application shutting down")
 
 
-app = FastAPI(debug=settings.debug, lifespan=lifespan)
-
-
 def create_app(app_settings=settings) -> FastAPI:
     is_prod = app_settings.environment == "production"
     fastapi_app = FastAPI(

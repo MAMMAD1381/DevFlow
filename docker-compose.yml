@@ -57,6 +57,8 @@ services:
     build: .
     command: ["/app/.venv/bin/python", "-m", "app.worker"]
     restart: on-failure
+    healthcheck:
+      disable: true
     env_file:
       - .env
       - path: .env.seeder

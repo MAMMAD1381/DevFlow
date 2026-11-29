@@ -175,7 +175,6 @@ async def test_review_history_without_token_returns_401(client, auth_headers):
 
     resp = await client.get(f"/api/v1/words/{word_id}/reviews")
     assert resp.status_code == 401
-    assert resp.status_code == 401
 
 
 async def test_review_rolls_back_word_state_when_history_insert_fails(
