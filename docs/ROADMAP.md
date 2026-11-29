@@ -485,16 +485,16 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [ ] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time.(deferred)
 - [x] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.
 - [ ] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications (completed in Phase 8).
-- [ ] Decide and apply API versioning/prefix (`/api/v1`) before public use, and separate backend proxy routes from React SPA routes in `nginx/nginx.conf` + `frontend/Dockerfile` (`COPY nginx.conf`) so browser reloads on `/words`, `/words/:id/*`, and `/admin` hit the SPA instead of FastAPI.(deferred)
+- [x] Decide and apply API versioning/prefix (`/api/v1`) before public use, and separate backend proxy routes from React SPA routes in `nginx/nginx.conf` + `frontend/Dockerfile` (`COPY nginx.conf`) so browser reloads on `/words`, `/words/:id/*`, and `/admin` hit the SPA instead of FastAPI. *(`/api/v1` + `nginx/nginx.conf` `/api/` proxy split applied; `frontend/Dockerfile` `COPY nginx.conf` finishes in Phase 8.1)*
 
 ### 7.6 Documentation and repository hygiene
 
-- [ ] Write a real `README.md`: prerequisites, setup, run, migrate, test, and the Compose services (including the new PostgreSQL GUI).
-- [ ] Version the `docs/roadmaps/` phase documents (remove the gitignore entry) so phase history is tracked.
-- [ ] Remove the 261KB `New Text Document.txt` from `.github/workflows`.
-- [ ] Fix `seed_admin.ps1` (`Copy-Path` is not a PowerShell cmdlet; use `Copy-Item`).
-- [ ] Document the custom PyPI mirror in `pyproject.toml` and its availability requirement (or move to the default index).
-- [ ] Remove the dead `env_file: .env` from the `prometheus` Compose service.
+- [x] Write a real `README.md`: prerequisites, setup, run, migrate, test, and the Compose services (including the new PostgreSQL GUI).
+- [x] Version the `docs/roadmaps/` phase documents (remove the gitignore entry) so phase history is tracked. *(removed unnecessary local `docs/roadmaps/` directory and `/docs/roadmaps/` gitignore rule)*
+- [x] Remove the 261KB `New Text Document.txt` from `.github/workflows`.
+- [x] Fix `seed_admin.ps1` (`Copy-Path` is not a PowerShell cmdlet; use `Copy-Item`).
+- [x] Document the custom PyPI mirror in `pyproject.toml` and its availability requirement (or move to the default index).
+- [x] Remove the dead `env_file: .env` from the `prometheus` Compose service. *(removed `env_file: .env`; scoped `METRICS_SECRET` explicitly under `environment`)*
 
 **Exit criteria:** The app runs on a single database engine (PostgreSQL) with a GUI for local inspection; the known correctness, security, and observability gaps are closed with test evidence; and CI enforces lint, types, coverage, security, and frontend quality before merge.
 

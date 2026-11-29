@@ -1,7 +1,7 @@
 # ADR-001: Browser Token Storage (`localStorage` vs `httpOnly` Cookies)
 
 - **Status:** Accepted (revisit before multi-tenant / sensitive-data expansion or third-party script integration)
-- **Context:** DevFlow serves a React SPA and a FastAPI API (`/auth/login`, `/auth/signup`, `/auth/refresh`, `/auth/logout`) plus a WebSocket notification stream (`/ws/notifications`).
+- **Context:** DevFlow serves a React SPA and a FastAPI API (`/api/v1/auth/login`, `/api/v1/auth/signup`, `/api/v1/auth/refresh`, `/api/v1/auth/logout`) plus a WebSocket notification stream (`/ws/notifications`).
 
 ## Options Evaluated
 
@@ -22,8 +22,8 @@
   - Requires CSRF token plumbing on every mutating request (`POST`/`PATCH`/`DELETE`), cookie domain/path management, and a dedicated cookie/ticket flow for WebSocket connections and non-browser API clients.
 
 ### 3. Hybrid (Recommended Migration Target Later)
-- Store only the **refresh token** in an `HttpOnly; Secure; SameSite=Strict; Path=/auth/refresh` cookie, and keep the short-lived **access token** strictly in JavaScript memory (never `localStorage`).
-- **Why this is the strongest future upgrade:** Refresh rotation happens solely via `/auth/refresh` (small CSRF surface), while closing a tab wipes the in-memory access token.
+- Store only the **refresh token** in an `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth/refresh` cookie, and keep the short-lived **access token** strictly in JavaScript memory (never `localStorage`).
+- **Why this is the strongest future upgrade:** Refresh rotation happens solely via `/api/v1/auth/refresh` (small CSRF surface), while closing a tab wipes the in-memory access token.
 
 ## Threat Model & Current Mitigations
 
@@ -35,7 +35,7 @@ Under the current `localStorage` design, our primary threat is **XSS**:
 2. **React auto-escaping:** No unescaped `dangerouslySetInnerHTML` sinks are used in the SPA.
 3. **Short-lived access tokens & rotating refresh tokens:**
    - Access tokens expire in `15` minutes (`ACCESS_TOKEN_EXPIRE_MINUTES=15`).
-   - Refresh tokens rotate atomically per use (`jti` tracking in PostgreSQL) and support explicit `/auth/logout` revocation and full-session revocation on password change.
+   - Refresh tokens rotate atomically per use (`jti` tracking in PostgreSQL) and support explicit `/api/v1/auth/logout` revocation and full-session revocation on password change.
 4. **WebSocket URL hygiene:** The access token is sent in the first WebSocket JSON frame instead of `?token=...`, keeping tokens out of Nginx/Uvicorn access logs and browser history.
 
 ## Decision

@@ -9,7 +9,7 @@ $seederEnv = Join-Path $scriptDir ".env.seeder"
 
 if (-not (Test-Path $seederEnv)) {
     Write-Host "Creating .env.seeder from .env.seeder.example..." -ForegroundColor Cyan
-    Copy-Path -Path (Join-Path $scriptDir ".env.seeder.example") -Destination $seederEnv
+    Copy-Item -Path (Join-Path $scriptDir ".env.seeder.example") -Destination $seederEnv
     Write-Host "Please edit .env.seeder with your admin credentials, then re-run this script." -ForegroundColor Yellow
     exit 1
 }
@@ -36,4 +36,4 @@ if ($missing) {
 }
 
 Write-Host "Running admin seeder..." -ForegroundColor Cyan
-python -m app.cli
+uv run python -m app.cli

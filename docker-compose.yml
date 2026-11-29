@@ -131,8 +131,8 @@ services:
   prometheus:
     image: prom/prometheus:v2.53.0
     container_name: devflow-prometheus
-    env_file:
-      - .env
+    environment:
+      - METRICS_SECRET=${METRICS_SECRET:-}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
