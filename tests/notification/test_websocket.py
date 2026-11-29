@@ -258,7 +258,7 @@ def test_websocket_auth_timeout_and_invalid_first_frame_close_with_4001(monkeypa
 
 
 async def test_user_exists_queries_database(client, monkeypatch):
-    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
     assert resp.status_code == 200
     user_id = resp.json()["user"]["id"]
 
@@ -268,7 +268,7 @@ async def test_user_exists_queries_database(client, monkeypatch):
 
 
 async def test_delete_user_closes_active_websockets(client, auth_headers):
-    me_resp = await client.get("/users/me", headers=auth_headers)
+    me_resp = await client.get("/api/v1/users/me", headers=auth_headers)
     assert me_resp.status_code == 200
     user_id = me_resp.json()["id"]
 
@@ -279,7 +279,7 @@ async def test_delete_user_closes_active_websockets(client, auth_headers):
     await mgr.connect(ws, user_id)
 
     try:
-        del_resp = await client.delete("/users/me", headers=auth_headers)
+        del_resp = await client.delete("/api/v1/users/me", headers=auth_headers)
         assert del_resp.status_code == 204
     finally:
         app.state.manager = previous_manager
@@ -423,7 +423,7 @@ def test_websocket_real_app_integration_with_postgres(monkeypatch):
 
     try:
         with TestClient(app) as ws_client:
-            signup = ws_client.post("/auth/signup", json=USER_PAYLOAD)
+            signup = ws_client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
             assert signup.status_code == 200
             data = signup.json()
             user_id = data["user"]["id"]

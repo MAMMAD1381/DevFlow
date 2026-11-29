@@ -111,15 +111,15 @@ async def client():
 
 @pytest.fixture
 async def token(client):
-    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
     return resp.json()["access_token"]
 
 
 @pytest.fixture
 async def auth_headers(client):
-    await client.post("/auth/signup", json=USER_PAYLOAD)
+    await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
     )
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
@@ -148,7 +148,7 @@ USER_PAYLOAD_2 = {
 
 @pytest.fixture
 async def second_auth_headers(client):
-    resp = await client.post("/auth/signup", json=USER_PAYLOAD_2)
+    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD_2)
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
@@ -180,7 +180,7 @@ async def admin_user(client):
 async def admin_headers(client, admin_user):
     """Log in as the admin and return auth headers."""
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={
             "email": ADMIN_USER_PAYLOAD["email"],
             "password": ADMIN_USER_PAYLOAD["password"],

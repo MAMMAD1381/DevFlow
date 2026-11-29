@@ -7,7 +7,7 @@ async def test_e2e_full_user_flow(client):
 
     # 1. Signup
     resp = await client.post(
-        "/auth/signup",
+        "/api/v1/auth/signup",
         json={
             "username": "e2euser",
             "email": "e2e@example.com",
@@ -20,7 +20,7 @@ async def test_e2e_full_user_flow(client):
 
     # 2. Login
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={
             "email": "e2e@example.com",
             "password": "secret123",
@@ -32,7 +32,7 @@ async def test_e2e_full_user_flow(client):
 
     # 3. Add a word
     resp = await client.post(
-        "/words",
+        "/api/v1/words",
         json={
             "word": "hello",
             "meaning": "a greeting",
@@ -44,20 +44,20 @@ async def test_e2e_full_user_flow(client):
     word_id = resp.json()["id"]
 
     # 4. List words
-    resp = await client.get("/words", headers=headers)
+    resp = await client.get("/api/v1/words", headers=headers)
     assert resp.status_code == 200
     data = resp.json()
     results = data["items"]
     assert any(w["id"] == word_id for w in results)
 
     # 5. Get the word
-    resp = await client.get(f"/words/{word_id}", headers=headers)
+    resp = await client.get(f"/api/v1/words/{word_id}", headers=headers)
     assert resp.status_code == 200
     assert resp.json()["word"] == "hello"
 
     # 6. Update the word
     resp = await client.patch(
-        f"/words/{word_id}",
+        f"/api/v1/words/{word_id}",
         json={
             "word": "hello",
             "meaning": "a friendly greeting",
@@ -70,28 +70,28 @@ async def test_e2e_full_user_flow(client):
 
     # 7. Review the word
     resp = await client.post(
-        f"/words/{word_id}/review", json={"rating": "good"}, headers=headers
+        f"/api/v1/words/{word_id}/review", json={"rating": "good"}, headers=headers
     )
     assert resp.status_code == 200
     assert resp.json()["word_id"] == word_id
 
     # 8. Get due words (may be empty if next_review is in the future)
-    resp = await client.get("/words/due", headers=headers)
+    resp = await client.get("/api/v1/words/due", headers=headers)
     assert resp.status_code == 200
 
     # 9. Get review history
-    resp = await client.get(f"/words/{word_id}/reviews", headers=headers)
+    resp = await client.get(f"/api/v1/words/{word_id}/reviews", headers=headers)
     assert resp.status_code == 200
     assert len(resp.json()["items"]) >= 1
 
     # 10. Get profile
-    resp = await client.get("/users/me", headers=headers)
+    resp = await client.get("/api/v1/users/me", headers=headers)
     assert resp.status_code == 200
     assert resp.json()["username"] == "e2euser"
 
     # 11. Update profile
     resp = await client.patch(
-        "/users/me",
+        "/api/v1/users/me",
         json={
             "username": "e2euser_updated",
             "phone": "09129999999",
@@ -102,11 +102,11 @@ async def test_e2e_full_user_flow(client):
     assert resp.json()["username"] == "e2euser_updated"
 
     # 12. Delete account
-    resp = await client.delete("/users/me", headers=headers)
+    resp = await client.delete("/api/v1/users/me", headers=headers)
     assert resp.status_code == 204
 
     # 13. Verify token no longer works
-    resp = await client.get("/users/me", headers=headers)
+    resp = await client.get("/api/v1/users/me", headers=headers)
     assert resp.status_code == 401
 
 
@@ -116,7 +116,7 @@ async def test_e2e_cross_user_isolation(client):
 
     # User A signs up and adds a word
     await client.post(
-        "/auth/signup",
+        "/api/v1/auth/signup",
         json={
             "username": "usera",
             "email": "usera@example.com",
@@ -125,7 +125,7 @@ async def test_e2e_cross_user_isolation(client):
         },
     )
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={
             "email": "usera@example.com",
             "password": "secret123",
@@ -135,7 +135,7 @@ async def test_e2e_cross_user_isolation(client):
     headers_a = {"Authorization": f"Bearer {token_a}"}
 
     resp = await client.post(
-        "/words",
+        "/api/v1/words",
         json={
             "word": "secret",
             "meaning": "only for user A",
@@ -148,7 +148,7 @@ async def test_e2e_cross_user_isolation(client):
 
     # User B signs up
     await client.post(
-        "/auth/signup",
+        "/api/v1/auth/signup",
         json={
             "username": "userb",
             "email": "userb@example.com",
@@ -157,7 +157,7 @@ async def test_e2e_cross_user_isolation(client):
         },
     )
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={
             "email": "userb@example.com",
             "password": "secret123",
@@ -167,12 +167,12 @@ async def test_e2e_cross_user_isolation(client):
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     # User B tries to access User A's word -> 404 (not found / not owned)
-    resp = await client.get(f"/words/{word_id_a}", headers=headers_b)
+    resp = await client.get(f"/api/v1/words/{word_id_a}", headers=headers_b)
     assert resp.status_code == 404
 
     # User B tries to update User A's word -> 404
     resp = await client.patch(
-        f"/words/{word_id_a}",
+        f"/api/v1/words/{word_id_a}",
         json={
             "word": "hacked",
             "meaning": "nope",
@@ -183,11 +183,11 @@ async def test_e2e_cross_user_isolation(client):
     assert resp.status_code == 404
 
     # User B tries to delete User A's word -> 404
-    resp = await client.delete(f"/words/{word_id_a}", headers=headers_b)
+    resp = await client.delete(f"/api/v1/words/{word_id_a}", headers=headers_b)
     assert resp.status_code == 404
 
     # User B's word list should not contain User A's word
-    resp = await client.get("/words", headers=headers_b)
+    resp = await client.get("/api/v1/words", headers=headers_b)
     assert resp.status_code == 200
     data = resp.json()
     results = data["items"]

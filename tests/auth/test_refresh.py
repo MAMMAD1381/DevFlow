@@ -11,7 +11,7 @@ from tests.conftest import USER_PAYLOAD, TestSession
 
 
 async def _signup_and_get_tokens(client):
-    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
     assert resp.status_code == 200
     data = resp.json()
     return data["access_token"], data["refresh_token"], data["user"]
@@ -20,7 +20,9 @@ async def _signup_and_get_tokens(client):
 async def test_refresh_issues_new_pair(client):
     _, refresh_token, user = await _signup_and_get_tokens(client)
 
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
 
     assert resp.status_code == 200
     data = resp.json()
@@ -33,7 +35,7 @@ async def test_refresh_issues_new_pair(client):
 
 
 async def test_refresh_with_invalid_token(client):
-    resp = await client.post("/auth/refresh", json={"refresh_token": "garbage"})
+    resp = await client.post("/api/v1/auth/refresh", json={"refresh_token": "garbage"})
 
     assert resp.status_code == 401
 
@@ -42,11 +44,15 @@ async def test_logout_revokes_refresh_token(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
     # Logout should succeed
-    resp = await client.post("/auth/logout", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/logout", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 204
 
     # Refresh with the same token should now fail
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 401
 
 
@@ -54,11 +60,15 @@ async def test_logout_twice_is_idempotent(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
     # First logout
-    resp = await client.post("/auth/logout", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/logout", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 204
 
     # Second logout — should not error
-    resp = await client.post("/auth/logout", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/logout", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 204
 
 
@@ -66,16 +76,22 @@ async def test_refresh_rotates_old_token(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
     # First refresh — should succeed and rotate
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 200
     new_refresh_token = resp.json()["refresh_token"]
 
     # Old token is now revoked (rotated away)
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 401
 
     # Reusing the old token triggers family revocation — new token is also dead
-    resp = await client.post("/auth/refresh", json={"refresh_token": new_refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": new_refresh_token}
+    )
     assert resp.status_code == 401
 
 
@@ -83,16 +99,22 @@ async def test_reusing_rotated_token_revokes_entire_family(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
     # Rotate once — new token issued, old revoked
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 200
     rotated_token = resp.json()["refresh_token"]
 
     # Reuse the already-rotated (old) token → reuse detection
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 401
 
     # The new token should also be dead — entire family revoked
-    resp = await client.post("/auth/refresh", json={"refresh_token": rotated_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": rotated_token}
+    )
     assert resp.status_code == 401
 
 
@@ -107,7 +129,9 @@ async def test_expired_refresh_token_rejected(client):
         stored.expires_at = datetime.now(UTC) - timedelta(days=1)
         await session.commit()
 
-    resp = await client.post("/auth/refresh", json={"refresh_token": refresh_token})
+    resp = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
+    )
     assert resp.status_code == 401
 
 
@@ -115,8 +139,8 @@ async def test_concurrent_refresh_allows_only_one_winner_and_revokes_family(clie
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
     resp1, resp2 = await asyncio.gather(
-        client.post("/auth/refresh", json={"refresh_token": refresh_token}),
-        client.post("/auth/refresh", json={"refresh_token": refresh_token}),
+        client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token}),
+        client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token}),
     )
 
     assert sorted([resp1.status_code, resp2.status_code]) == [200, 401]
@@ -126,7 +150,7 @@ async def test_concurrent_refresh_allows_only_one_winner_and_revokes_family(clie
 
     # The concurrent loser triggered reuse detection, revoking the entire family
     resp_after = await client.post(
-        "/auth/refresh", json={"refresh_token": new_refresh_token}
+        "/api/v1/auth/refresh", json={"refresh_token": new_refresh_token}
     )
     assert resp_after.status_code == 401
 

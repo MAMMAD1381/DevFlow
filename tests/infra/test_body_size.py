@@ -10,7 +10,7 @@ async def test_body_size_normal_request(client):
 async def test_body_size_oversized_request(client):
     """Request body exceeding the limit returns 413 Payload Too Large."""
     large_body = {"padding": "x" * 2_000_000}
-    resp = await client.post("/auth/signup", json=large_body)
+    resp = await client.post("/api/v1/auth/signup", json=large_body)
     assert resp.status_code == 413
     assert "too large" in resp.json()["detail"].lower()
 
@@ -23,7 +23,7 @@ async def test_body_size_oversized_chunked_request_returns_413(client):
             yield b"x" * 100_000
 
     resp = await client.post(
-        "/auth/signup",
+        "/api/v1/auth/signup",
         content=_oversized_chunks(),
         headers={"content-type": "application/json"},
     )
@@ -47,7 +47,7 @@ async def test_body_size_small_chunked_request_succeeds(client):
         yield payload[midpoint:]
 
     resp = await client.post(
-        "/auth/signup",
+        "/api/v1/auth/signup",
         content=_small_chunks(),
         headers={"content-type": "application/json"},
     )

@@ -25,7 +25,7 @@ async def test_api_db_and_rabbitmq_propagate_same_trace_id(client, monkeypatch):
         exporter.clear()
 
         await client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "trace@example.com", "password": "wrong-password"},
         )
 
@@ -123,12 +123,12 @@ async def test_api_db_and_rabbitmq_propagate_same_trace_id(client, monkeypatch):
 
         spans = exporter.get_finished_spans()
         span_names = {s.name for s in spans}
-        assert "POST /auth/login" in span_names
+        assert "POST /api/v1/auth/login" in span_names
         assert any("SELECT" in s.name.upper() for s in spans)
         assert "rabbitmq.publish devflow_notifications" in span_names
         assert "rabbitmq.consume devflow_notifications" in span_names
 
-        http_span = next(s for s in spans if s.name == "POST /auth/login")
+        http_span = next(s for s in spans if s.name == "POST /api/v1/auth/login")
         sql_span = next(s for s in spans if "SELECT" in s.name.upper())
         assert sql_span.context.trace_id == http_span.context.trace_id
 

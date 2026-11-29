@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_BASE || ''
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
+const API_PREFIX = '/api/v1'
 const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000'
 
 const ACCESS_KEY = 'access_token'
@@ -122,7 +123,7 @@ async function tryRefresh() {
   if (refreshPromise) return refreshPromise
   refreshPromise = (async () => {
     try {
-      const res = await fetch(API_BASE + '/auth/refresh', {
+      const res = await fetch(API_BASE + API_PREFIX + '/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: rt }),
@@ -147,7 +148,7 @@ export async function apiRequest(path, options = {}) {
     headers: { ...authHeaders(), ...options.headers },
   })
 
-  let res = await fetch(API_BASE + path, buildInit())
+  let res = await fetch(API_BASE + API_PREFIX + path, buildInit())
 
   if (res.status === 401 && !path.startsWith('/auth/')) {
     const newAccess = await tryRefresh()
@@ -156,7 +157,7 @@ export async function apiRequest(path, options = {}) {
         ...options,
         headers: { ...authHeaders(), ...options.headers },
       }
-      res = await fetch(API_BASE + path, retryInit)
+      res = await fetch(API_BASE + API_PREFIX + path, retryInit)
     } else {
       window.location.pathname = '/login'
       throw new Error('Session expired')

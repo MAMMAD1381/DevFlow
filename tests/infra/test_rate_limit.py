@@ -9,7 +9,7 @@ async def test_auth_rate_limit_under_limit(client):
     """First few login attempts should not be rate limited."""
     for _ in range(4):
         resp = await client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "nonexistent@example.com", "password": "wrong"},
         )
         # 401 (invalid credentials) is expected; 429 (rate limited) is not
@@ -21,12 +21,12 @@ async def test_auth_rate_limit_exceeded(client):
     # Auth limit is 5 per minute
     for _ in range(5):
         await client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "nonexistent@example.com", "password": "wrong"},
         )
 
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": "nonexistent@example.com", "password": "wrong"},
     )
     assert resp.status_code == 429
@@ -36,12 +36,12 @@ async def test_auth_rate_limit_retry_after(client):
     """429 response includes Retry-After header."""
     for _ in range(5):
         await client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "nonexistent@example.com", "password": "wrong"},
         )
 
     resp = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": "nonexistent@example.com", "password": "wrong"},
     )
     assert resp.status_code == 429
@@ -55,7 +55,7 @@ async def test_api_rate_limit_higher_than_auth(client, auth_headers):
     """General API endpoints have a higher rate limit than auth."""
     # Auth limit is 5/min; API limit is 60/min. 10 requests should be fine.
     for _ in range(10):
-        resp = await client.get("/words", headers=auth_headers)
+        resp = await client.get("/api/v1/words", headers=auth_headers)
         assert resp.status_code != 429
 
 
@@ -88,7 +88,7 @@ async def test_rate_limit_runtime_redis_error_fail_open_allows_request(
         redis_module._redis_state["client"], "zremrangebyscore", _broken_zrem
     )
 
-    resp = await client.get("/words/due")
+    resp = await client.get("/api/v1/words/due")
     assert resp.status_code == 401
 
 
@@ -103,7 +103,7 @@ async def test_rate_limit_runtime_redis_error_fail_closed_returns_503(
         redis_module._redis_state["client"], "zremrangebyscore", _broken_zrem
     )
 
-    resp = await client.get("/words/due")
+    resp = await client.get("/api/v1/words/due")
     assert resp.status_code == 503
     assert resp.json()["detail"] == "rate limiter unavailable"
 
@@ -115,7 +115,7 @@ async def test_rate_limit_missing_redis_respects_fail_closed(client, monkeypatch
     monkeypatch.setattr(settings, "rate_limit_fail_open", False)
     monkeypatch.setattr(rate_limit_module, "ensure_redis", _no_redis)
 
-    resp = await client.get("/words/due")
+    resp = await client.get("/api/v1/words/due")
     assert resp.status_code == 503
 
 
@@ -143,9 +143,15 @@ async def test_rate_limit_same_timestamp_uses_unique_members_and_eval(
     monkeypatch.setattr(rate_limit_module, "ensure_redis", _get_eval_redis)
     monkeypatch.setattr(rate_limit_module.time, "time", _fixed_time)
 
-    r1 = await client.post("/auth/login", json={"email": "x@y.com", "password": "pw"})
-    r2 = await client.post("/auth/login", json={"email": "x@y.com", "password": "pw"})
-    r3 = await client.post("/auth/login", json={"email": "x@y.com", "password": "pw"})
+    r1 = await client.post(
+        "/api/v1/auth/login", json={"email": "x@y.com", "password": "pw"}
+    )
+    r2 = await client.post(
+        "/api/v1/auth/login", json={"email": "x@y.com", "password": "pw"}
+    )
+    r3 = await client.post(
+        "/api/v1/auth/login", json={"email": "x@y.com", "password": "pw"}
+    )
 
     assert r1.status_code != 429
     assert r2.status_code != 429

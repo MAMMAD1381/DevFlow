@@ -71,18 +71,18 @@ async def test_rate_limit_uses_resolved_client_ip_and_blocks_spoofing(
     monkeypatch.setattr(settings, "rate_limit_auth_requests", 1)
 
     r1 = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": "a@b.com", "password": "pw"},
         headers={"X-Forwarded-For": "9.9.9.9, 203.0.113.10, 172.18.0.5"},
     )
     r2 = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": "a@b.com", "password": "pw"},
         headers={"X-Forwarded-For": "8.8.8.8, 203.0.113.11, 172.18.0.5"},
     )
     # Same real client IP (203.0.113.10) with spoofed leftmost IP changed -> 429
     r3 = await client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         json={"email": "a@b.com", "password": "pw"},
         headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.10, 172.18.0.5"},
     )

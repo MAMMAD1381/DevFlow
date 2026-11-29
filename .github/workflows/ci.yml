@@ -197,7 +197,7 @@ jobs:
       - name: Test full job pipeline (signup → RabbitMQ → worker → succeeded)
         run: |
           # Sign up a user — this enqueues a welcome_email job via RabbitMQ
-          HTTP_CODE=$(curl -sS -w "%{http_code}" -o /dev/null -X POST http://localhost:80/auth/signup \
+          HTTP_CODE=$(curl -sS -w "%{http_code}" -o /dev/null -X POST http://localhost:80/api/v1/auth/signup \
             -H "Content-Type: application/json" \
             -d '{"username":"ciuser","email":"ciuser@example.com","password":"secret123","phone":"09120000000"}')
 

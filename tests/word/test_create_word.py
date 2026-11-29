@@ -6,7 +6,7 @@ from tests.conftest import WORD_PAYLOAD, TestSession
 
 
 async def test_create_word(client, auth_headers):
-    resp = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    resp = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
 
     assert resp.status_code == 201
     data = resp.json()
@@ -19,21 +19,25 @@ async def test_create_word(client, auth_headers):
 
 
 async def test_create_word_no_token(client):
-    resp = await client.post("/words", json=WORD_PAYLOAD)
+    resp = await client.post("/api/v1/words", json=WORD_PAYLOAD)
 
     assert resp.status_code == 401
 
 
 async def test_create_word_no_meaning(client, auth_headers):
     NO_MEANING_PAYLOAD = {**WORD_PAYLOAD, "meaning": None}
-    resp = await client.post("/words", json=NO_MEANING_PAYLOAD, headers=auth_headers)
+    resp = await client.post(
+        "/api/v1/words", json=NO_MEANING_PAYLOAD, headers=auth_headers
+    )
 
     assert resp.status_code == 422
 
 
 async def test_create_word_blank_word(client, auth_headers):
     blank_WORD_PAYLOAD = {**WORD_PAYLOAD, "word": " "}
-    resp = await client.post("/words", json=blank_WORD_PAYLOAD, headers=auth_headers)
+    resp = await client.post(
+        "/api/v1/words", json=blank_WORD_PAYLOAD, headers=auth_headers
+    )
 
     assert resp.status_code == 422
 
@@ -43,13 +47,15 @@ async def test_create_long_word(client, auth_headers):
         **WORD_PAYLOAD,
         "word": "pneumonoultramicroscopicsilicovolcanoconiosis_extraordinarily_long_word_for_testing_validation_limits_1234567890",
     }
-    resp = await client.post("/words", json=long_WORD_PAYLOAD, headers=auth_headers)
+    resp = await client.post(
+        "/api/v1/words", json=long_WORD_PAYLOAD, headers=auth_headers
+    )
 
     assert resp.status_code == 422
 
 
 async def test_persistence_word_create(client, auth_headers):
-    resp = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    resp = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
 
     assert resp.status_code == 201
 
@@ -75,8 +81,8 @@ async def test_persistence_word_create(client, auth_headers):
 
 
 async def test_duplicate_word_rejected(client, auth_headers):
-    first = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
-    second = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    first = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
+    second = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
 
     assert first.status_code == 201
     assert second.status_code == 409
@@ -85,15 +91,17 @@ async def test_duplicate_word_rejected(client, auth_headers):
 async def test_different_users_can_create_same_word(
     client, auth_headers, second_auth_headers
 ):
-    first = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
-    second = await client.post("/words", json=WORD_PAYLOAD, headers=second_auth_headers)
+    first = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
+    second = await client.post(
+        "/api/v1/words", json=WORD_PAYLOAD, headers=second_auth_headers
+    )
 
     assert first.status_code == 201
     assert second.status_code == 201
 
 
 async def test_db_unique_constraint_words_user_id_word(client, auth_headers):
-    resp = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    resp = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
     assert resp.status_code == 201
     user_id = resp.json()["user_id"]
 
@@ -113,7 +121,7 @@ async def test_create_word_race_condition_duplicate_returns_409(
 ):
     from app.crud import word as word_crud
 
-    first = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    first = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
     assert first.status_code == 201
 
     async def _bypass_precheck(db, user_id: int, word: str):
@@ -121,5 +129,5 @@ async def test_create_word_race_condition_duplicate_returns_409(
 
     monkeypatch.setattr(word_crud, "get_word_by_word", _bypass_precheck)
 
-    raced = await client.post("/words", json=WORD_PAYLOAD, headers=auth_headers)
+    raced = await client.post("/api/v1/words", json=WORD_PAYLOAD, headers=auth_headers)
     assert raced.status_code == 409

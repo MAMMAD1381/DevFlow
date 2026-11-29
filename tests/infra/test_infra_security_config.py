@@ -6,6 +6,9 @@ def test_nginx_does_not_expose_metrics_or_docs_routes():
     assert "location /metrics" not in nginx_conf
     assert "location /docs" not in nginx_conf
     assert "location /openapi.json" not in nginx_conf
+    assert "location /api/" in nginx_conf
+    assert "location /words" not in nginx_conf
+    assert "location /admin" not in nginx_conf
 
 
 def test_prometheus_uses_credentials_file_without_hardcoded_secret():

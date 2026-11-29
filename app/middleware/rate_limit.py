@@ -108,7 +108,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return path.startswith("/health")
 
     def _is_auth(self, path: str) -> bool:
-        return path.startswith("/auth")
+        return path.startswith("/api/v1/auth")
 
     def _redis_key(self, client_ip: str, path: str) -> str:
         if self._is_auth(path):

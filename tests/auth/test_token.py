@@ -12,14 +12,16 @@ from tests.conftest import USER_PAYLOAD, TestSession
 
 
 async def test_signup_returns_token(client):
-    resp = await client.post("/auth/signup", json=USER_PAYLOAD)
+    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
 
     assert resp.status_code == 200
     assert resp.json()["access_token"]  # non-empty string
 
 
 async def test_me_with_valid_token(client, token):
-    resp = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    resp = await client.get(
+        "/api/v1/users/me", headers={"Authorization": f"Bearer {token}"}
+    )
 
     assert resp.status_code == 200
     assert resp.json()["email"] == USER_PAYLOAD["email"]
@@ -27,14 +29,14 @@ async def test_me_with_valid_token(client, token):
 
 
 async def test_me_without_token(client):
-    resp = await client.get("/users/me")
+    resp = await client.get("/api/v1/users/me")
 
     assert resp.status_code == 401
 
 
 async def test_me_with_garbage_token(client):
     resp = await client.get(
-        "/users/me", headers={"Authorization": "Bearer not-a-real-token"}
+        "/api/v1/users/me", headers={"Authorization": "Bearer not-a-real-token"}
     )
 
     assert resp.status_code == 401
@@ -47,7 +49,9 @@ async def test_expired_token(client, token):
         user = await get_user_by_email(session, email=USER_PAYLOAD["email"])
 
     expired = create_access_token(sub=user.id, expires_delta=timedelta(seconds=-1))
-    resp = await client.get("/users/me", headers={"Authorization": f"Bearer {expired}"})
+    resp = await client.get(
+        "/api/v1/users/me", headers={"Authorization": f"Bearer {expired}"}
+    )
 
     assert resp.status_code == 401
 
@@ -55,14 +59,16 @@ async def test_expired_token(client, token):
 async def test_tampered_token(client, token):
     tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
     resp = await client.get(
-        "/users/me", headers={"Authorization": f"Bearer {tampered}"}
+        "/api/v1/users/me", headers={"Authorization": f"Bearer {tampered}"}
     )
 
     assert resp.status_code == 401
 
 
 async def test_me_returns_full_profile(client, token):
-    resp = await client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+    resp = await client.get(
+        "/api/v1/users/me", headers={"Authorization": f"Bearer {token}"}
+    )
 
     assert resp.status_code == 200
     data = resp.json()
@@ -85,6 +91,6 @@ async def test_malformed_jwt_sub_returns_none_and_401(client):
 
     for bad_token in (missing_sub, non_int_sub, null_sub):
         resp = await client.get(
-            "/users/me", headers={"Authorization": f"Bearer {bad_token}"}
+            "/api/v1/users/me", headers={"Authorization": f"Bearer {bad_token}"}
         )
         assert resp.status_code == 401

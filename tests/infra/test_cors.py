@@ -6,7 +6,7 @@ ALLOWED_ORIGIN = settings.cors_origins.split(",")[0].strip()
 async def test_cors_preflight_returns_200(client):
     """Preflight OPTIONS request should be allowed with CORS headers."""
     resp = await client.options(
-        "/words",
+        "/api/v1/words",
         headers={
             "Origin": ALLOWED_ORIGIN,
             "Access-Control-Request-Method": "GET",

@@ -14,7 +14,7 @@ async def test_security_headers_present_on_api_and_error_responses(client):
     assert ok_resp.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "frame-ancestors 'none'" in ok_resp.headers["content-security-policy"]
 
-    err_resp = await client.get("/users/me")
+    err_resp = await client.get("/api/v1/users/me")
     assert err_resp.status_code == 401
     assert err_resp.headers["x-content-type-options"] == "nosniff"
     assert err_resp.headers["x-frame-options"] == "DENY"
