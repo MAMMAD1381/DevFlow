@@ -1,6 +1,8 @@
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
-from app.review.scheduler import Rating, next_interval
+from app.review.scheduler import VALID_RATINGS, Rating, next_interval
 
 
 @pytest.mark.parametrize(
@@ -65,3 +67,51 @@ def test_negative_interval_raises_value_error():
 def test_non_integer_interval_raises_type_error():
     with pytest.raises(TypeError):
         next_interval("1", "good")  # type: ignore[arg-type]
+
+
+@given(current_interval=st.integers(min_value=0, max_value=10_000))
+def test_property_again_always_resets_to_zero(current_interval: int):
+    assert next_interval(current_interval, "again") == 0
+
+
+@given(
+    current_interval=st.integers(min_value=0, max_value=10_000),
+    rating=st.sampled_from(VALID_RATINGS),
+)
+def test_property_next_interval_is_non_negative_int(
+    current_interval: int, rating: Rating
+):
+    result = next_interval(current_interval, rating)
+    assert type(result) is int
+    assert result >= 0
+
+
+@given(current_interval=st.integers(min_value=0, max_value=10_000))
+def test_property_easy_strictly_exceeds_good_and_both_increase(
+    current_interval: int,
+):
+    good = next_interval(current_interval, "good")
+    easy = next_interval(current_interval, "easy")
+    assert easy > good > current_interval
+
+
+@given(
+    a=st.integers(min_value=0, max_value=10_000),
+    delta=st.integers(min_value=0, max_value=10_000),
+    rating=st.sampled_from(["good", "easy"]),
+)
+def test_property_positive_ratings_are_monotonic(a: int, delta: int, rating: Rating):
+    b = a + delta
+    assert next_interval(b, rating) >= next_interval(a, rating)
+
+
+@given(current_interval=st.integers(max_value=-1))
+def test_property_negative_intervals_always_rejected(current_interval: int):
+    with pytest.raises(ValueError):
+        next_interval(current_interval, "good")
+
+
+@given(flag=st.booleans())
+def test_property_booleans_rejected_as_intervals(flag: bool):
+    with pytest.raises(TypeError):
+        next_interval(flag, "good")  # type: ignore[arg-type]

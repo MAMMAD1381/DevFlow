@@ -1,0 +1,13 @@
+title = "DevFlow Gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow documented dummy CI placeholders"
+regexes = [
+  '''ci-only-not-a-real-secret-[0-9a-f]+''',
+  '''ci-health-check-secret-[0-9a-f]+''',
+  '''ci-metrics-secret-[0-9a-f]+''',
+  '''ci-grafana-admin-secret-[0-9a-f]+''',
+]

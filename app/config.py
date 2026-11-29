@@ -81,12 +81,12 @@ class Settings(BaseSettings):
     # Rate limiting
     rate_limit_enabled: bool = True
     rate_limit_fail_open: bool = True
-    rate_limit_auth_requests: int = 5      # per minute
-    rate_limit_auth_window: int = 60       # seconds
-    rate_limit_api_requests: int = 60      # per minute
-    rate_limit_api_window: int = 60        # seconds
-    rate_limit_ws_requests: int = 10       # per minute
-    rate_limit_ws_window: int = 60         # seconds
+    rate_limit_auth_requests: int = 5  # per minute
+    rate_limit_auth_window: int = 60  # seconds
+    rate_limit_api_requests: int = 60  # per minute
+    rate_limit_api_window: int = 60  # seconds
+    rate_limit_ws_requests: int = 10  # per minute
+    rate_limit_ws_window: int = 60  # seconds
 
     # Reverse proxy trust (comma-separated IPs or CIDRs)
     trusted_proxies: str = "127.0.0.1/32,172.16.0.0/12"
@@ -111,10 +111,10 @@ class Settings(BaseSettings):
     seeder_admin_password: str | None = None
 
     # Rabbit MQ
-    rabbitmq_host: str = 'rabbitmq'
+    rabbitmq_host: str = "rabbitmq"
     rabbitmq_port: int = 5672
-    rabbitmq_user: str = 'devflow'
-    rabbitmq_password: str = 'devflow'
+    rabbitmq_user: str = "devflow"
+    rabbitmq_password: str = "devflow"
 
     # Email / SMTP
     smtp_host: str | None = None
@@ -136,10 +136,10 @@ class Settings(BaseSettings):
             issues = find_secret_issues(self)
             if issues:
                 raise ValueError(
-                    "Invalid secrets for production environment: "
-                    + "; ".join(issues)
+                    "Invalid secrets for production environment: " + "; ".join(issues)
                 )
         return self
+
 
 settings = Settings()
 
@@ -155,7 +155,7 @@ def sanitize_database_url(database_url: str) -> str:
     parsed = urlparse(database_url)
     if parsed.password is None:
         return database_url
-    netloc = parsed.hostname
+    netloc = parsed.hostname or ""
     if parsed.port:
         netloc = f"{netloc}:{parsed.port}"
     sanitized = parsed._replace(netloc=netloc)

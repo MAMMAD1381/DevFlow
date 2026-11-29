@@ -8,6 +8,20 @@ repos:
         types: [python]
         pass_filenames: false
 
+      - id: ruff-format
+        name: ruff-format
+        entry: uv run ruff format --check .
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: mypy
+        name: mypy
+        entry: uv run mypy app
+        language: system
+        types: [python]
+        pass_filenames: false
+
       - id: pytest
         name: pytest
         entry: uv run pytest -q

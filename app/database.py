@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import QueuePool
 
 from app.config import settings
 
@@ -37,13 +38,14 @@ def log_pool_stats() -> None:
     """Log current connection pool statistics."""
     try:
         pool = engine.pool
-        logger.info(
-            "database pool stats: size=%d, checkedin=%d, checkedout=%d, overflow=%d",
-            pool.size(),
-            pool.checkedin(),
-            pool.checkedout(),
-            pool.overflow(),
-        )
+        if isinstance(pool, QueuePool):
+            logger.info(
+                "database pool stats: size=%d, checkedin=%d, checkedout=%d, overflow=%d",
+                pool.size(),
+                pool.checkedin(),
+                pool.checkedout(),
+                pool.overflow(),
+            )
     except Exception:
         logger.warning("could not retrieve database pool stats", exc_info=True)
 

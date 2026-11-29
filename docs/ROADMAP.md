@@ -472,15 +472,15 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 
 ### 7.5 CI, tooling, and API hygiene
 
-- [ ] Add type checking (mypy) with a strictness baseline; run it in CI and pre-commit.
-- [ ] Add `ruff format --check` and coverage (`pytest-cov`) with a threshold to CI.
+- [x] Add type checking (mypy) with a strictness baseline; run it in CI and pre-commit.
+- [x] Add `ruff format --check` and coverage (`pytest-cov`) with a threshold to CI.
 - [x] Fix broken/missing tests: add the missing `assert resp.status_code == 401` in `tests/review/test_review_words.py:test_review_without_token_returns_401` (and remove duplicate assert), add real `/ws/notifications` WebSocket integration tests in `tests/notification/test_websocket.py`, and fix `_FakeRedisSortedSet` in `tests/conftest.py` (`{member: score}` instead of `{score: member}`).
 - [x] Make `test-docker-smoke` `curl` checks (`/` and `/metrics` 200/404) assert expected status codes and fail on mismatch instead of printing status codes and exiting 0.
-- [ ] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
+- [x] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
 - [ ] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes.(deferred)
 - [ ] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows.(deferred)
 - [ ] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors.(deffered)
-- [ ] Add property-based testing (`hypothesis`) for the review scheduler.
+- [x] Add property-based testing (`hypothesis`) for the review scheduler.
 - [x] Add `.dockerignore` files (root + frontend) and a builder-stage backend image so host `node_modules`/`.env`/`.git` never enter images; add a Dockerfile `HEALTHCHECK`.
 - [ ] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time.(deferred)
 - [x] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.

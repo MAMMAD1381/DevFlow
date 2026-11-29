@@ -1,9 +1,16 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.user import User
+    from app.models.word import Word
 
 
 class WordReview(Base):
@@ -23,5 +30,5 @@ class WordReview(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
 
-    user: Mapped["User"] = relationship(back_populates="reviews")  # noqa: UP037, F821
-    word: Mapped["Word"] = relationship(back_populates="reviews")  # noqa: UP037, F821
+    user: Mapped[User] = relationship(back_populates="reviews")
+    word: Mapped[Word] = relationship(back_populates="reviews")

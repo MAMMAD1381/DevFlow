@@ -1,9 +1,17 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.refresh_token import RefreshToken
+    from app.models.review_word import WordReview
+    from app.models.word import Word
 
 
 class User(Base):
@@ -11,12 +19,22 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    role: Mapped[str] = mapped_column(String(10), nullable=False, default="user", server_default="user")
+    role: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="user", server_default="user"
+    )
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     phone: Mapped[str] = mapped_column(String(11), unique=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
 
-    words: Mapped[list["Word"]] = relationship(back_populates="user", passive_deletes=True)  # noqa: UP037, F821
-    reviews: Mapped[list["WordReview"]] = relationship(back_populates="user", passive_deletes=True)  # noqa: UP037, F821
-    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(back_populates="user", passive_deletes=True)  # noqa: UP037, F821
+    words: Mapped[list[Word]] = relationship(
+        back_populates="user", passive_deletes=True
+    )
+    reviews: Mapped[list[WordReview]] = relationship(
+        back_populates="user", passive_deletes=True
+    )
+    refresh_tokens: Mapped[list[RefreshToken]] = relationship(
+        back_populates="user", passive_deletes=True
+    )

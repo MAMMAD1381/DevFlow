@@ -65,7 +65,7 @@ class ProxyHeadersMiddleware(BaseHTTPMiddleware):
         peer_addr = _parse_ip(peer_host) if peer_host else None
         networks = _parse_trusted_networks(settings.trusted_proxies)
 
-        if peer_addr is not None and _is_trusted(peer_addr, networks):
+        if peer_host and peer_addr is not None and _is_trusted(peer_addr, networks):
             raw_proto = request.headers.get("x-forwarded-proto", "")
             proto = raw_proto.split(",")[0].strip().lower()
             if proto in ("http", "https"):

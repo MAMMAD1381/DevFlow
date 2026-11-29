@@ -41,6 +41,7 @@ redis.call("EXPIRE", key, window + 1)
 return {1, 0}
 """
 
+
 async def check_sliding_window_limit(
     key: str,
     *,
@@ -80,7 +81,7 @@ async def check_sliding_window_limit(
         if count >= limit:
             oldest = await redis.zrange(key, 0, 0, withscores=True)
             if oldest:
-                retry_after = int(window - (now - oldest[0][1])) + 1
+                retry_after = int(window - (now - float(oldest[0][1]))) + 1
             else:
                 retry_after = window
             return False, max(retry_after, 1)
@@ -94,7 +95,8 @@ async def check_sliding_window_limit(
             extra={"error": str(exc)},
         )
         return (True, 0) if settings.rate_limit_fail_open else (None, 0)
-    
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: Callable):
         super().__init__(app)
@@ -162,7 +164,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if count >= limit:
                 oldest = await redis.zrange(key, 0, 0, withscores=True)
                 if oldest:
-                    retry_after = int(window - (now - oldest[0][1])) + 1
+                    retry_after = int(window - (now - float(oldest[0][1]))) + 1
                 else:
                     retry_after = window
                 return False, max(retry_after, 1)

@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
+from sqlalchemy.pool import QueuePool
 
 from app.cli import create_admin
 from app.config import find_secret_issues, sanitize_database_url, settings
@@ -28,7 +29,7 @@ async def _seed_initial_admin() -> None:
     admin_email = settings.seeder_admin_email
     admin_username = settings.seeder_admin_username
     admin_password = settings.seeder_admin_password
-    if not all([admin_email, admin_username, admin_password]):
+    if not admin_email or not admin_username or not admin_password:
         logger.info(
             "admin seeder skipped: SEEDER_ADMIN_EMAIL/USERNAME/PASSWORD not set"
         )
@@ -98,8 +99,9 @@ async def lifespan(app: FastAPI):
     app.state.job_completed_task = asyncio.create_task(consume_job_completed(manager))
 
     pool = engine.pool
-    DB_POOL_CHECKEDOUT.set(pool.checkedout())
-    DB_POOL_SIZE.set(pool.size())
+    if isinstance(pool, QueuePool):
+        DB_POOL_CHECKEDOUT.set(pool.checkedout())
+        DB_POOL_SIZE.set(pool.size())
 
     _init_sentry()
 
@@ -118,6 +120,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(debug=settings.debug, lifespan=lifespan)
+
 
 def create_app(app_settings=settings) -> FastAPI:
     is_prod = app_settings.environment == "production"

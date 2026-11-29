@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import CursorResult, and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job import Job
@@ -94,16 +95,16 @@ async def fail_job(db: AsyncSession, job_id: str, error_message: str) -> None:
     await db.execute(
         update(Job)
         .where(Job.id == job_id)
-        .values(status="failed", error_message=error_message, completed_at=datetime.now(UTC))
+        .values(
+            status="failed", error_message=error_message, completed_at=datetime.now(UTC)
+        )
     )
     await db.commit()
 
 
 async def increment_retry(db: AsyncSession, job_id: str) -> None:
     await db.execute(
-        update(Job)
-        .where(Job.id == job_id)
-        .values(retry_count=Job.retry_count + 1)
+        update(Job).where(Job.id == job_id).values(retry_count=Job.retry_count + 1)
     )
     await db.commit()
 
@@ -113,6 +114,7 @@ async def list_pending(db: AsyncSession) -> list[Job]:
         select(Job).where(Job.status == "pending").order_by(Job.created_at)
     )
     return list(result.scalars().all())
+
 
 async def recover_stale_running_jobs(
     db: AsyncSession,
@@ -147,6 +149,7 @@ async def recover_stale_running_jobs(
     if stale_jobs:
         await db.commit()
     return requeued
+
 
 async def list_orphaned_pending_jobs(
     db: AsyncSession,
@@ -194,12 +197,15 @@ async def delete_succeeded_jobs(
 ) -> int:
     """Delete succeeded jobs whose completed_at is older than older_than_days."""
     cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
-    result = await db.execute(
-        delete(Job)
-        .where(Job.status == "succeeded")
-        .where(Job.completed_at.is_not(None))
-        .where(Job.completed_at <= cutoff)
-        .execution_options(synchronize_session=False)
+    result = cast(
+        CursorResult[Any],
+        await db.execute(
+            delete(Job)
+            .where(Job.status == "succeeded")
+            .where(Job.completed_at.is_not(None))
+            .where(Job.completed_at <= cutoff)
+            .execution_options(synchronize_session=False)
+        ),
     )
     await db.commit()
-    return result.rowcount or 0
+    return int(result.rowcount or 0)

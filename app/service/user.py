@@ -17,15 +17,26 @@ logger = logging.getLogger(__name__)
 
 async def signup(db: AsyncSession, user: user_schema.UserCreate):
     if await user_crud.get_user_by_email(db, email=user.email):
-        logger.warning("user tried to signup with email that already exists", extra={"user_id": None, "email": user.email})
-        raise DuplicateValueError('User with this email already exists')
+        logger.warning(
+            "user tried to signup with email that already exists",
+            extra={"user_id": None, "email": user.email},
+        )
+        raise DuplicateValueError("User with this email already exists")
 
     if await user_crud.get_user_by_username(db, username=user.username):
-        logger.warning("user tried to signup with username that already exists", extra={"user_id": None, "username": user.username})
-        raise DuplicateValueError('User with this username already exists')
+        logger.warning(
+            "user tried to signup with username that already exists",
+            extra={"user_id": None, "username": user.username},
+        )
+        raise DuplicateValueError("User with this username already exists")
 
-    if user.phone is not None and await user_crud.get_user_by_phone(db, phone=user.phone):
-        logger.warning("user tried to signup with phone number that already exists", extra={"user_id": None, "phone": user.phone})
+    if user.phone is not None and await user_crud.get_user_by_phone(
+        db, phone=user.phone
+    ):
+        logger.warning(
+            "user tried to signup with phone number that already exists",
+            extra={"user_id": None, "phone": user.phone},
+        )
         raise DuplicateValueError("User with this phone number already exists")
 
     password_hash = hash_password(user.password)
@@ -50,12 +61,26 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
                 "User with this email, username, or phone already exists"
             ) from exc
         raise
-    user = created_user
-    logger.info("user signed up", extra={"user_id": user.id, "role": user.role, "email": user.email, "username": user.username, "phone": user.phone})
 
-    await enqueue_welcome_email(db, user_id=user.id, email=user.email, username=user.username)
+    logger.info(
+        "user signed up",
+        extra={
+            "user_id": created_user.id,
+            "role": created_user.role,
+            "email": created_user.email,
+            "username": created_user.username,
+            "phone": created_user.phone,
+        },
+    )
 
-    return await auth_service.issue_tokens(db, user)
+    await enqueue_welcome_email(
+        db,
+        user_id=created_user.id,
+        email=created_user.email,
+        username=created_user.username,
+    )
+
+    return await auth_service.issue_tokens(db, created_user)
 
 
 async def login(db: AsyncSession, user: user_schema.UserLogin):
@@ -64,18 +89,32 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
         email=user.email,
     )
 
-    if existing_user is None or not verify_password(user.password, existing_user.password_hash):
-        logger.warning("user tried to login with wrong email or password", extra={"user_id": None, "email": user.email})
-        raise InvalidCredentialsError('wrong email or password')
+    if existing_user is None or not verify_password(
+        user.password, existing_user.password_hash
+    ):
+        logger.warning(
+            "user tried to login with wrong email or password",
+            extra={"user_id": None, "email": user.email},
+        )
+        raise InvalidCredentialsError("wrong email or password")
 
-    logger.info("user logged in", extra={"user_id": existing_user.id, "email": user.email})
+    logger.info(
+        "user logged in", extra={"user_id": existing_user.id, "email": user.email}
+    )
 
-    await enqueue_login_email(db, user_id=existing_user.id, email=existing_user.email, username=existing_user.username)
+    await enqueue_login_email(
+        db,
+        user_id=existing_user.id,
+        email=existing_user.email,
+        username=existing_user.username,
+    )
 
     return await auth_service.issue_tokens(db, existing_user)
 
 
-async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, current_user: User):
+async def update_user(
+    db: AsyncSession, update_info: user_schema.UserUpdate, current_user: User
+):
     user_id = current_user.id
     conflict = await user_crud.find_conflicting_user(
         db,
@@ -84,7 +123,14 @@ async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, cur
         exclude_id=user_id,
     )
     if conflict:
-        logger.warning("user tried to update username or phone that already taken", extra={"user_id": user_id, "username": update_info.username, "phone": update_info.phone})
+        logger.warning(
+            "user tried to update username or phone that already taken",
+            extra={
+                "user_id": user_id,
+                "username": update_info.username,
+                "phone": update_info.phone,
+            },
+        )
         raise DuplicateValueError("username or phone already taken")
 
     updates: dict[str, str | None] = {}
@@ -96,9 +142,7 @@ async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, cur
         updates["password_hash"] = hash_password(update_info.password)
 
     try:
-        new_user = await user_crud.update_user(
-            db, current_user, updates, commit=False
-        )
+        new_user = await user_crud.update_user(db, current_user, updates, commit=False)
         if update_info.password is not None:
             await auth_service.revoke_all_for_user(db, user_id, commit=False)
         await db.commit()
@@ -117,9 +161,19 @@ async def update_user(db: AsyncSession, update_info: user_schema.UserUpdate, cur
         raise
 
     if update_info.password is not None:
-        logger.info("revoked all refresh tokens after password change", extra={"user_id": user_id})
+        logger.info(
+            "revoked all refresh tokens after password change",
+            extra={"user_id": user_id},
+        )
 
-    logger.info("user updated", extra={"user_id": new_user.id, "username": update_info.username, "phone": update_info.phone})
+    logger.info(
+        "user updated",
+        extra={
+            "user_id": new_user.id,
+            "username": update_info.username,
+            "phone": update_info.phone,
+        },
+    )
 
     return new_user
 

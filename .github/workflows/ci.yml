@@ -13,6 +13,23 @@ jobs:
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
       - run: uv sync --locked            # install deps exactly as uv.lock says
       - run: uv run ruff check .         # lint (fast — fail first)
+      - run: uv run ruff format --check . # verify formatting
+      - run: uv run mypy app             # static type checking
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            detect --source=/repo --config=/repo/.gitleaks.toml --redact --verbose
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Dependency vulnerability scan (pip-audit)
+        run: uv run pip-audit
 
   test-postgresql:
     runs-on: ubuntu-latest
@@ -61,7 +78,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5      # install the uv package manager
       - run: uv sync --locked            # install deps exactly as uv.lock says
       - run: uv run alembic upgrade head # verify migrations apply on PostgreSQL
-      - run: uv run pytest -q            # run the same test suite against PostgreSQL
+      - run: uv run pytest -q --cov=app --cov-report=term-missing --cov-fail-under=75
 
   test-docker-smoke:
     runs-on: ubuntu-latest

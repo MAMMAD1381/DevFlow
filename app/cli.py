@@ -45,15 +45,20 @@ if __name__ == "__main__":
     username = settings.seeder_admin_username
     password = settings.seeder_admin_password
 
-    if not all([email, username, password]):
+    if not email or not username or not password:
         print(
             "Error: SEEDER_ADMIN_EMAIL, SEEDER_ADMIN_USERNAME, and SEEDER_ADMIN_PASSWORD must be set",
             file=sys.stderr,
         )
         sys.exit(1)
 
-    async def _run():
+    async def _run(admin_email: str, admin_username: str, admin_password: str) -> None:
         async with SessionLocal() as db:
-            await create_admin(db, email=email, username=username, password=password)
+            await create_admin(
+                db,
+                email=admin_email,
+                username=admin_username,
+                password=admin_password,
+            )
 
-    asyncio.run(_run())
+    asyncio.run(_run(email, username, password))

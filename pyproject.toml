@@ -41,9 +41,13 @@ default = true
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.24",
+    "mypy>=2.4.1",
+    "pip-audit>=2.10.1",
     "pre-commit>=4.7.0",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -66,3 +70,25 @@ select = [
     "PLW",  # pylint warnings — caught your int(os.getenv(..., 30)) bug (PLW1508)
 ]
 
+[tool.mypy]
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true
+files = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["app.review.*", "app.security.*"]
+disallow_untyped_defs = true
+warn_return_any = true
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

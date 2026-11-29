@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.refresh_token import RefreshToken
@@ -12,7 +13,7 @@ async def create_refresh_token(
     user_id: int,
     token_hash: str,
     family_id: str,
-    expires_at: datetime | None = None
+    expires_at: datetime | None = None,
 ) -> RefreshToken:
 
     if expires_at is None:
@@ -31,6 +32,7 @@ async def create_refresh_token(
 
     return refresh_token
 
+
 async def get_refresh_token_by_hash(
     db: AsyncSession,
     token_hash: str,
@@ -45,9 +47,10 @@ async def get_refresh_token_by_hash(
 
     return result.scalar_one_or_none()
 
+
 async def revoke_refresh_token(
-        db: AsyncSession,
-        token_id: int,
+    db: AsyncSession,
+    token_id: int,
 ) -> None:
     statement = (
         update(RefreshToken)
@@ -59,9 +62,10 @@ async def revoke_refresh_token(
     await db.execute(statement)
     await db.commit()
 
+
 async def revoke_family_refresh_token(
-        db: AsyncSession,
-        family_id: str,
+    db: AsyncSession,
+    family_id: str,
 ) -> None:
     statement = (
         update(RefreshToken)
@@ -72,6 +76,7 @@ async def revoke_family_refresh_token(
     await db.execute(statement, execution_options={"synchronize_session": False})
     await db.commit()
 
+
 async def delete_expired_refresh_tokens(
     db: AsyncSession,
 ) -> int:
@@ -81,10 +86,11 @@ async def delete_expired_refresh_tokens(
         .execution_options(synchronize_session=False)
     )
 
-    result = await db.execute(statement)
+    result = cast(CursorResult[Any], await db.execute(statement))
     await db.commit()
 
-    return result.rowcount
+    return int(result.rowcount or 0)
+
 
 async def revoke_all_for_user(
     db: AsyncSession,
@@ -102,6 +108,7 @@ async def revoke_all_for_user(
     await db.execute(statement)
     if commit:
         await db.commit()
+
 
 async def rotate_refresh_token(
     db: AsyncSession,
@@ -126,12 +133,15 @@ async def rotate_refresh_token(
     await db.flush()  # get new_token.id
 
     # 2. Revoke old + link to new only if not already revoked
-    result = await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.id == old_token.id)
-        .where(RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now, replaced_by_id=new_token.id)
-        .execution_options(synchronize_session=False)
+    result = cast(
+        CursorResult[Any],
+        await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.id == old_token.id)
+            .where(RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now, replaced_by_id=new_token.id)
+            .execution_options(synchronize_session=False)
+        ),
     )
     if result.rowcount != 1:
         await db.rollback()
