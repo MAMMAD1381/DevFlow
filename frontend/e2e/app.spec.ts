@@ -62,28 +62,32 @@ test.describe('DevFlow end-to-end user journeys behind Nginx', () => {
     await expect(bell).toHaveAttribute('aria-expanded', 'false')
 
     await page.getByRole('button', { name: 'Add word' }).click()
-    await page.getByLabel('Word').fill('concise')
-    await page.getByLabel('Meaning').fill('giving information clearly and briefly')
+    await page.getByLabel('Word', { exact: true }).fill('concise')
+    await page.getByLabel('Meaning', { exact: true }).fill('giving information clearly and briefly')
     await page.getByRole('button', { name: 'Save word' }).click()
     await expect(page.getByText('Added "concise" to your vocabulary.')).toBeVisible()
 
-    await page.getByLabel('Word').fill('lucid')
-    await page.getByLabel('Meaning').fill('expressed clearly and easy to understand')
-    await page.getByLabel('Example sentence (optional)').fill('Her explanation was lucid.')
+    await page.getByLabel('Word', { exact: true }).fill('lucid')
+    await page
+      .getByLabel('Meaning', { exact: true })
+      .fill('expressed clearly and easy to understand')
+    await page
+      .getByLabel('Example sentence (optional)', { exact: true })
+      .fill('Her explanation was lucid.')
     await page.getByRole('button', { name: 'Save word' }).click()
     await expect(page.getByText('Added "lucid" to your vocabulary.')).toBeVisible()
 
     // Reload /words directly via Nginx SPA fallback
     await page.reload()
     await expect(page).toHaveURL(/\/words$/)
-    await expect(page.getByRole('cell', { name: 'concise' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'lucid' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'None' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'concise', exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'lucid', exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'None', exact: true })).toBeVisible()
 
     // Edit word flow
     await page.locator('tr', { hasText: 'concise' }).getByRole('link', { name: 'Edit' }).click()
     await expect(page).toHaveURL(/\/words\/\d+\/edit$/)
-    await page.getByLabel('Meaning').fill('brief and clear')
+    await page.getByLabel('Meaning', { exact: true }).fill('brief and clear')
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('Changes saved.')).toBeVisible()
 
@@ -99,13 +103,13 @@ test.describe('DevFlow end-to-end user journeys behind Nginx', () => {
     await page.getByRole('link', { name: 'Profile' }).click()
     await expect(page).toHaveURL(/\/profile$/)
     const updatedUsername = `${username}_ed`
-    await page.getByLabel('Username').fill(updatedUsername)
+    await page.getByLabel('Username', { exact: true }).fill(updatedUsername)
     await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('Profile updated.')).toBeVisible()
 
     await page.reload()
     await expect(page).toHaveURL(/\/profile$/)
-    await expect(page.getByLabel('Username')).toHaveValue(updatedUsername)
+    await expect(page.getByLabel('Username', { exact: true })).toHaveValue(updatedUsername)
 
     await page.getByRole('button', { name: 'Log out' }).click()
     await expect(page).toHaveURL(/\/login$/)
