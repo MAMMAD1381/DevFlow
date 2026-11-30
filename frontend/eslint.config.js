@@ -7,7 +7,15 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules', 'public/env-config.js', 'src/types/openapi.d.ts'],
+    ignores: [
+      'dist',
+      'node_modules',
+      'public/env-config.js',
+      'src/types/openapi.d.ts',
+      'playwright-report',
+      'test-results',
+      'blob-report',
+    ],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended, prettier],

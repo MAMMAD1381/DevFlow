@@ -231,3 +231,8 @@ nginx/certs/*.crt
 
 # Generated temporary OpenAPI JSON for frontend codegen
 frontend/openapi.json
+
+# Playwright test artifacts
+playwright-report/
+test-results/
+blob-report/

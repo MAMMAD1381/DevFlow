@@ -527,8 +527,8 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 
 ### 8.4 Frontend testing and CI verification
 
-- [ ] Add Vitest + React Testing Library tests covering auth refresh, word CRUD + 422 error rendering, optional fields, review flow, profile updates, and `NotificationBell` toggle/dismiss behavior.
-- [ ] Add end-to-end browser tests (e.g., Playwright) running through the Nginx gateway to verify full user journeys, direct navigation/F5 reloads on `/words` and `/admin`, and real-time WebSocket notifications in CI.
+- [x] Add Vitest + React Testing Library tests covering auth refresh, word CRUD + 422 error rendering, optional fields, review flow, profile updates, and `NotificationBell` toggle/dismiss behavior.
+- [x] Add end-to-end browser tests (e.g., Playwright) running through the Nginx gateway to verify full user journeys, direct navigation/F5 reloads on `/words` and `/admin`, and real-time WebSocket notifications in CI.
 
 **Exit criteria:** The frontend builds with zero TypeScript/ESLint errors, survives browser reloads behind Nginx on all routes, stays synchronized across token refresh and WebSockets, and passes unit, component, and browser E2E checks in CI.
 
