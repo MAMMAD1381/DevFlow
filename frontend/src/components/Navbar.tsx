@@ -18,8 +18,8 @@ export default function Navbar() {
       if (rt) {
         await apiRequest('/auth/logout', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: rt }),
+          json: { refresh_token: rt },
+          skipAuthRefresh: true,
         })
       }
     } catch {

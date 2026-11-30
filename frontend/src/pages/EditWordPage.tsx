@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
 import type {
-  ApiErrorBody,
   ReviewHistoryPaginatedResponse,
   ReviewHistoryResponse,
   WordResponse,
@@ -30,22 +29,20 @@ export default function EditWordPage() {
 
   const loadWord = useCallback(async (): Promise<void> => {
     if (!id) return
+    setError('')
     try {
-      const res = await apiRequest(`/words/${id}`)
-      if (!res.ok) throw new Error('Failed to load word')
-      const data = (await res.json()) as WordResponse
+      const [wordData, reviewData] = await Promise.all([
+        apiRequest<WordResponse>(`/words/${id}`),
+        apiRequest<ReviewHistoryPaginatedResponse>(`/words/${id}/reviews`),
+      ])
       setWord({
-        word: data.word,
-        meaning: data.meaning,
-        example_sentence: data.example_sentence ?? '',
+        word: wordData.word,
+        meaning: wordData.meaning,
+        example_sentence: wordData.example_sentence ?? '',
       })
-      const r = await apiRequest(`/words/${id}/reviews`)
-      if (r.ok) {
-        const revData = (await r.json()) as ReviewHistoryPaginatedResponse
-        setReviews(revData.items)
-      }
+      setReviews(reviewData.items)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load word')
+      setError(getErrorMessage(err, 'Failed to load word'))
     }
   }, [id])
 
@@ -65,25 +62,20 @@ export default function EditWordPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     if (!id) return
+    setError('')
     try {
       const payload: WordUpdate = {
         word: word.word,
         meaning: word.meaning,
         example_sentence: word.example_sentence || null,
       }
-      const res = await apiRequest(`/words/${id}`, {
+      await apiRequest<WordResponse>(`/words/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        json: payload,
       })
-      if (res.ok) {
-        navigate('/words')
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Failed to update word'))
-      }
+      navigate('/words')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update word')
+      setError(getErrorMessage(err, 'Failed to update word'))
     }
   }
 

@@ -28,6 +28,8 @@ export interface ApiErrorBody {
 }
 
 export interface NotificationItem {
-  id: number
+  id: string
+  type?: string
   message: string
+  receivedAt: string
 }

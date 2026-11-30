@@ -514,9 +514,9 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 
 ### 8.2 Centralized API client, auth state, and WebSocket sync
 
-- [ ] Build a single `apiRequest()` client that always verifies `res.ok` before parsing responses and normalizes all FastAPI error payloads (including 422 validation arrays) so UI components never render raw error objects or crash React.
-- [ ] Synchronize `AuthContext` state with silent token refresh (`tryRefresh()`), profile updates (`updateUser()`), and password changes (clear/re-auth revoked refresh tokens cleanly without stale UI or full-page reload hacks).
-- [ ] Reconnect the notification WebSocket with the latest access token after refresh, and make `NotificationBell` toggleable/dismissible with explicit open/close state.
+- [x] Build a single `apiRequest()` client that always verifies `res.ok` before parsing responses and normalizes all FastAPI error payloads (including 422 validation arrays) so UI components never render raw error objects or crash React.
+- [x] Synchronize `AuthContext` state with silent token refresh (`tryRefresh()`), profile updates (`updateUser()`), and password changes (clear/re-auth revoked refresh tokens cleanly without stale UI or full-page reload hacks).
+- [x] Reconnect the notification WebSocket with the latest access token after refresh, and make `NotificationBell` toggleable/dismissible with explicit open/close state.
 
 ### 8.3 Redesigned learning workflows and UX
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
-import type { ApiErrorBody, WordCreate, WordPaginatedResponse, WordResponse } from '../types/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
+import type { WordCreate, WordPaginatedResponse, WordResponse } from '../types/api'
 
 const PAGE_SIZE = 20
 
@@ -22,33 +22,30 @@ export default function WordsPage() {
   })
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [activeQuery, setActiveQuery] = useState('')
   const [offset, setOffset] = useState(0)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
-  const loadWords = useCallback(
-    async (newOffset = 0, query = search): Promise<void> => {
-      setLoading(true)
-      setError('')
-      try {
-        const params = new URLSearchParams()
-        if (query) params.set('q', query)
-        params.set('offset', String(newOffset))
-        params.set('limit', String(PAGE_SIZE))
-        const res = await apiRequest(`/words?${params.toString()}`)
-        const data = (await res.json()) as WordPaginatedResponse
-        setWords(data.items)
-        setTotal(data.total)
-        setOffset(newOffset)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load words')
-      } finally {
-        setLoading(false)
-      }
-    },
-    [search],
-  )
+  const loadWords = useCallback(async (newOffset: number, query: string): Promise<void> => {
+    setLoading(true)
+    setError('')
+    try {
+      const params = new URLSearchParams()
+      if (query) params.set('q', query)
+      params.set('offset', String(newOffset))
+      params.set('limit', String(PAGE_SIZE))
+      const data = await apiRequest<WordPaginatedResponse>(`/words?${params.toString()}`)
+      setWords(data.items)
+      setTotal(data.total)
+      setOffset(newOffset)
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load words'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (!token) {
@@ -65,36 +62,32 @@ export default function WordsPage() {
 
   const handleCreateWord = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
+    setError('')
     try {
       const payload: WordCreate = {
         word: newWord.word,
         meaning: newWord.meaning,
         example_sentence: newWord.example_sentence || null,
       }
-      const res = await apiRequest('/words', {
+      await apiRequest<WordResponse>('/words', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        json: payload,
       })
-      if (res.ok) {
-        setNewWord({ word: '', meaning: '', example_sentence: '' })
-        await loadWords(0, search)
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Failed to create word'))
-      }
+      setNewWord({ word: '', meaning: '', example_sentence: '' })
+      await loadWords(0, activeQuery)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create word')
+      setError(getErrorMessage(err, 'Failed to create word'))
     }
   }
 
   const deleteWord = async (id: number): Promise<void> => {
     if (!confirm('Delete this word?')) return
+    setError('')
     try {
-      const res = await apiRequest(`/words/${id}`, { method: 'DELETE' })
-      if (res.ok) await loadWords(offset, search)
+      await apiRequest(`/words/${id}`, { method: 'DELETE' })
+      await loadWords(offset, activeQuery)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete word')
+      setError(getErrorMessage(err, 'Failed to delete word'))
     }
   }
 
@@ -105,7 +98,9 @@ export default function WordsPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void loadWords(0, search)
+          const trimmed = search.trim()
+          setActiveQuery(trimmed)
+          void loadWords(0, trimmed)
         }}
         className="flex flex-wrap gap-2"
       >
@@ -123,7 +118,7 @@ export default function WordsPage() {
         </button>
         <button
           type="button"
-          onClick={() => void loadWords(offset, search)}
+          onClick={() => void loadWords(offset, activeQuery)}
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Refresh
@@ -155,7 +150,7 @@ export default function WordsPage() {
                   <tr key={w.id} className="border-b border-slate-100 last:border-b-0">
                     <td className="px-4 py-3 font-semibold text-slate-900">{w.word}</td>
                     <td className="px-4 py-3 text-slate-700">{w.meaning}</td>
-                    <td className="px-4 py-3 text-slate-600">{w.example_sentence ?? '?'}</td>
+                    <td className="px-4 py-3 text-slate-600">{w.example_sentence ?? '-'}</td>
                     <td className="space-x-3 px-4 py-3">
                       <Link to={`/words/${w.id}/edit`} className="text-blue-600 hover:underline">
                         Edit
@@ -186,7 +181,7 @@ export default function WordsPage() {
               <button
                 type="button"
                 disabled={offset <= 0}
-                onClick={() => void loadWords(Math.max(0, offset - PAGE_SIZE), search)}
+                onClick={() => void loadWords(Math.max(0, offset - PAGE_SIZE), activeQuery)}
                 className="rounded border border-slate-300 bg-white px-3 py-1 disabled:opacity-50"
               >
                 Prev
@@ -194,7 +189,7 @@ export default function WordsPage() {
               <button
                 type="button"
                 disabled={offset + PAGE_SIZE >= total}
-                onClick={() => void loadWords(offset + PAGE_SIZE, search)}
+                onClick={() => void loadWords(offset + PAGE_SIZE, activeQuery)}
                 className="rounded border border-slate-300 bg-white px-3 py-1 disabled:opacity-50"
               >
                 Next

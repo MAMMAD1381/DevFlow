@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest } from '../lib/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
 import type { UserResponse } from '../types/api'
 
 const PAGE_SIZE = 20
@@ -21,13 +21,11 @@ export default function AdminPage() {
       const params = new URLSearchParams()
       params.set('offset', String(newOffset))
       params.set('limit', String(PAGE_SIZE))
-      const res = await apiRequest(`/admin/users?${params.toString()}`)
-      if (!res.ok) throw new Error('Failed to load users')
-      const data = (await res.json()) as UserResponse[]
+      const data = await apiRequest<UserResponse[]>(`/admin/users?${params.toString()}`)
       setUsers(data)
       setOffset(newOffset)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load users')
+      setError(getErrorMessage(err, 'Failed to load users'))
     } finally {
       setLoading(false)
     }
@@ -47,7 +45,7 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-bold text-slate-900">Admin ? Users</h2>
+      <h2 className="text-2xl font-bold text-slate-900">Admin - Users</h2>
       {error && (
         <div className="rounded-lg bg-red-100 p-3 text-sm text-red-700" role="alert">
           {error}
@@ -75,7 +73,7 @@ export default function AdminPage() {
                     <td className="px-4 py-3">{u.username}</td>
                     <td className="px-4 py-3">{u.email}</td>
                     <td className="px-4 py-3">{u.role}</td>
-                    <td className="px-4 py-3">{u.phone ?? '?'}</td>
+                    <td className="px-4 py-3">{u.phone ?? '-'}</td>
                   </tr>
                 ))}
               </tbody>

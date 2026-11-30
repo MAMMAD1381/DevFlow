@@ -1,15 +1,15 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
-import type { ApiErrorBody, TokenResponse, UserLogin } from '../types/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
+import type { TokenResponse, UserLogin } from '../types/api'
 
 export default function LoginPage() {
   const [form, setForm] = useState<UserLogin>({ email: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const { login } = useAuth()
+  const { login, sessionMessage, clearSessionMessage } = useAuth()
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const { name, value } = e.target
@@ -19,23 +19,17 @@ export default function LoginPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     setError('')
+    clearSessionMessage()
     setLoading(true)
     try {
-      const res = await apiRequest('/auth/login', {
+      const data = await apiRequest<TokenResponse>('/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        json: form,
       })
-      if (res.ok) {
-        const data = (await res.json()) as TokenResponse
-        login(data.access_token, data.refresh_token, data.user)
-        navigate('/words')
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Login failed'))
-      }
+      login(data.access_token, data.refresh_token, data.user)
+      navigate('/words')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      setError(getErrorMessage(err, 'Login failed'))
     } finally {
       setLoading(false)
     }
@@ -44,6 +38,11 @@ export default function LoginPage() {
   return (
     <div className="space-y-4">
       <h2 className="text-2xl font-bold text-slate-900">Log In</h2>
+      {sessionMessage && (
+        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          {sessionMessage}
+        </div>
+      )}
       {error && (
         <div className="rounded-lg bg-red-100 p-3 text-sm text-red-700" role="alert">
           {error}

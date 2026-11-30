@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
 import type {
-  ApiErrorBody,
   DueWordPaginatedResponse,
   DueWordResponse,
   ReviewCreate,
   ReviewRating,
+  ReviewResponse,
 } from '../types/api'
 
 const RATINGS: ReviewRating[] = ['again', 'good', 'easy']
@@ -20,12 +20,12 @@ export default function ReviewPage() {
   const [error, setError] = useState('')
 
   const loadDueWords = useCallback(async (): Promise<void> => {
+    setError('')
     try {
-      const res = await apiRequest('/words/due')
-      const data = (await res.json()) as DueWordPaginatedResponse
+      const data = await apiRequest<DueWordPaginatedResponse>('/words/due')
       setDueWords(data.items)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load due words')
+      setError(getErrorMessage(err, 'Failed to load due words'))
     }
   }, [])
 
@@ -44,26 +44,21 @@ export default function ReviewPage() {
   const submitReview = async (id: number): Promise<void> => {
     const rating = selectedRating[id]
     if (!rating) return
+    setError('')
     try {
       const payload: ReviewCreate = { rating }
-      const res = await apiRequest(`/words/${id}/review`, {
+      await apiRequest<ReviewResponse>(`/words/${id}/review`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        json: payload,
       })
-      if (res.ok) {
-        setSelectedRating((prev) => {
-          const next = { ...prev }
-          delete next[id]
-          return next
-        })
-        await loadDueWords()
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Failed to submit review'))
-      }
+      setSelectedRating((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+      await loadDueWords()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit review')
+      setError(getErrorMessage(err, 'Failed to submit review'))
     }
   }
 

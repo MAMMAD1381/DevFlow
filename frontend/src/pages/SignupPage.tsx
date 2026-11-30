@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
-import type { ApiErrorBody, TokenResponse, UserCreate } from '../types/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
+import type { TokenResponse, UserCreate } from '../types/api'
 
 interface SignupFormState {
   username: string
@@ -21,7 +21,7 @@ export default function SignupPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const { login } = useAuth()
+  const { login, clearSessionMessage } = useAuth()
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const { name, value } = e.target
@@ -31,6 +31,7 @@ export default function SignupPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     setError('')
+    clearSessionMessage()
     setLoading(true)
     try {
       const body: UserCreate = {
@@ -39,21 +40,14 @@ export default function SignupPage() {
         password: form.password,
         phone: form.phone || null,
       }
-      const res = await apiRequest('/auth/signup', {
+      const data = await apiRequest<TokenResponse>('/auth/signup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        json: body,
       })
-      if (res.ok) {
-        const data = (await res.json()) as TokenResponse
-        login(data.access_token, data.refresh_token, data.user)
-        navigate('/words')
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Signup failed'))
-      }
+      login(data.access_token, data.refresh_token, data.user)
+      navigate('/words')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Signup failed')
+      setError(getErrorMessage(err, 'Signup failed'))
     } finally {
       setLoading(false)
     }

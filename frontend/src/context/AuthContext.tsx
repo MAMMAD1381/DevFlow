@@ -1,121 +1,180 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  clearStoredSession,
+  getAccessToken,
+  getRefreshToken,
+  getStoredUser,
+  registerAuthHandlers,
+  setStoredSession,
+  setStoredUser,
+  tryRefresh,
+} from '../lib/api'
 import { connectWebSocket, type WebSocketConnection } from '../lib/ws'
-import type { NotificationItem, UserResponse } from '../types/api'
+import type { NotificationItem, TokenResponse, UserResponse } from '../types/api'
 import { AuthContext } from './useAuth'
 
-const ACCESS_KEY = 'access_token'
-const REFRESH_KEY = 'refresh_token'
-const USER_KEY = 'user'
-
-function parseStoredUser(raw: string | null): UserResponse | null {
-  if (!raw) return null
-  try {
-    return JSON.parse(raw) as UserResponse
-  } catch {
-    return null
+function parseWsNotification(payload: unknown): { type?: string; message: string } {
+  if (typeof payload === 'string') {
+    return { message: payload }
   }
+  if (typeof payload === 'object' && payload !== null) {
+    const record = payload as { type?: unknown; message?: unknown }
+    const type = typeof record.type === 'string' ? record.type : undefined
+    if (typeof record.message === 'string' && record.message.trim() !== '') {
+      return { type, message: record.message }
+    }
+    return { type, message: JSON.stringify(payload) }
+  }
+  return { message: String(payload) }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(ACCESS_KEY))
-  const [refreshToken, setRefreshToken] = useState<string | null>(() =>
-    localStorage.getItem(REFRESH_KEY),
-  )
-  const [user, setUser] = useState<UserResponse | null>(() =>
-    parseStoredUser(localStorage.getItem(USER_KEY)),
-  )
+  const [token, setToken] = useState<string | null>(() => getAccessToken())
+  const [refreshToken, setRefreshToken] = useState<string | null>(() => getRefreshToken())
+  const [user, setUser] = useState<UserResponse | null>(() => getStoredUser())
+  const [sessionMessage, setSessionMessage] = useState<string | null>(null)
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const wsRef = useRef<WebSocketConnection | null>(null)
-  const timeoutRefs = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
 
-  useEffect(() => {
-    const handleStorage = (): void => {
-      setToken(localStorage.getItem(ACCESS_KEY))
-      setRefreshToken(localStorage.getItem(REFRESH_KEY))
-      setUser(parseStoredUser(localStorage.getItem(USER_KEY)))
-    }
-    window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
-  }, [])
-
-  useEffect(() => {
-    if (!token) return
-
-    const timeouts = timeoutRefs.current
-    wsRef.current = connectWebSocket(token, (notification) => {
-      const id = Date.now() + Math.random()
-      let message: string
-      if (typeof notification === 'string') {
-        message = notification
-      } else if (
-        typeof notification === 'object' &&
-        notification !== null &&
-        'message' in notification &&
-        typeof (notification as { message?: unknown }).message === 'string'
-      ) {
-        message = (notification as { message: string }).message
-      } else {
-        message = JSON.stringify(notification)
-      }
-
-      setNotifications((prev) => [{ id, message }, ...prev])
-
-      const timeout = setTimeout(() => {
-        setNotifications((prev) => prev.filter((n) => n.id !== id))
-        delete timeouts[id]
-      }, 5000)
-      timeouts[id] = timeout
-    })
-
-    return () => {
-      Object.values(timeouts).forEach((t) => clearTimeout(t))
-      for (const key of Object.keys(timeouts)) {
-        delete timeouts[Number(key)]
-      }
-      if (wsRef.current) {
-        wsRef.current.disconnect()
-        wsRef.current = null
-      }
-    }
-  }, [token])
-
-  const login = (
-    newToken: string,
-    newRefreshToken: string | null = null,
-    newUser: UserResponse | null = null,
-  ): void => {
-    localStorage.setItem(ACCESS_KEY, newToken)
-    if (newRefreshToken) localStorage.setItem(REFRESH_KEY, newRefreshToken)
-    if (newUser) localStorage.setItem(USER_KEY, JSON.stringify(newUser))
-    setToken(newToken)
-    setRefreshToken(newRefreshToken)
-    if (newUser) setUser(newUser)
-  }
-
-  const updateUser = (newUser: UserResponse | null): void => {
-    if (newUser) localStorage.setItem(USER_KEY, JSON.stringify(newUser))
-    setUser(newUser)
-  }
-
-  const logout = (): void => {
+  const clearClientSession = useCallback((message?: string | null): void => {
     if (wsRef.current) {
       wsRef.current.disconnect()
       wsRef.current = null
     }
+    clearStoredSession()
     setNotifications([])
-    localStorage.removeItem(ACCESS_KEY)
-    localStorage.removeItem(REFRESH_KEY)
-    localStorage.removeItem(USER_KEY)
     setToken(null)
     setRefreshToken(null)
     setUser(null)
-  }
+    if (message !== undefined) {
+      setSessionMessage(message)
+    }
+  }, [])
 
-  return (
-    <AuthContext.Provider
-      value={{ token, refreshToken, user, notifications, login, logout, updateUser }}
-    >
-      {children}
-    </AuthContext.Provider>
+  useEffect(() => {
+    const unregister = registerAuthHandlers({
+      onSessionRefreshed: (tokens: TokenResponse) => {
+        setToken(tokens.access_token)
+        setRefreshToken(tokens.refresh_token)
+        setUser(tokens.user)
+        setSessionMessage(null)
+      },
+      onSessionCleared: (reason?: string | null) => {
+        clearClientSession(reason ?? null)
+      },
+    })
+
+    const handleStorage = (): void => {
+      setToken(getAccessToken())
+      setRefreshToken(getRefreshToken())
+      setUser(getStoredUser())
+    }
+    window.addEventListener('storage', handleStorage)
+
+    return () => {
+      unregister()
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [clearClientSession])
+
+  const isAuthenticated = Boolean(token)
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+
+    const connection = connectWebSocket({
+      getToken: getAccessToken,
+      onRefreshToken: tryRefresh,
+      onAuthFailure: () => {
+        clearClientSession('Your session has expired. Please log in again.')
+      },
+      onMessage: (payload) => {
+        const parsed = parseWsNotification(payload)
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        const receivedAt = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+        setNotifications((prev) => [{ id, ...parsed, receivedAt }, ...prev])
+      },
+    })
+    wsRef.current = connection
+
+    return () => {
+      connection.disconnect()
+      if (wsRef.current === connection) {
+        wsRef.current = null
+      }
+    }
+  }, [isAuthenticated, clearClientSession])
+
+  const login = useCallback(
+    (
+      newToken: string,
+      newRefreshToken: string | null = null,
+      newUser: UserResponse | null = null,
+    ): void => {
+      setStoredSession(newToken, newRefreshToken, newUser ?? undefined)
+      setSessionMessage(null)
+      setToken(newToken)
+      setRefreshToken(newRefreshToken)
+      if (newUser) setUser(newUser)
+    },
+    [],
   )
+
+  const updateUser = useCallback((newUser: UserResponse | null): void => {
+    setStoredUser(newUser)
+    setUser(newUser)
+  }, [])
+
+  const logout = useCallback(
+    (message: string | null = null): void => {
+      clearClientSession(message)
+    },
+    [clearClientSession],
+  )
+
+  const clearSessionMessage = useCallback((): void => {
+    setSessionMessage(null)
+  }, [])
+
+  const dismissNotification = useCallback((id: string): void => {
+    setNotifications((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const clearNotifications = useCallback((): void => {
+    setNotifications([])
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      token,
+      refreshToken,
+      user,
+      sessionMessage,
+      notifications,
+      login,
+      logout,
+      updateUser,
+      clearSessionMessage,
+      dismissNotification,
+      clearNotifications,
+    }),
+    [
+      token,
+      refreshToken,
+      user,
+      sessionMessage,
+      notifications,
+      login,
+      logout,
+      updateUser,
+      clearSessionMessage,
+      dismissNotification,
+      clearNotifications,
+    ],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

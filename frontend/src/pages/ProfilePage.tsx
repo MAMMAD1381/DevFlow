@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { apiRequest, normalizeApiError } from '../lib/api'
-import type { ApiErrorBody, UserResponse, UserUpdate } from '../types/api'
+import { apiRequest, getErrorMessage } from '../lib/api'
+import type { UserResponse, UserUpdate } from '../types/api'
 
 interface ProfileFormState {
   username: string
@@ -20,16 +20,16 @@ export default function ProfilePage() {
     password: '',
   })
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   const loadProfile = useCallback(async (): Promise<void> => {
     try {
-      const res = await apiRequest('/users/me')
-      const data = (await res.json()) as UserResponse
+      const data = await apiRequest<UserResponse>('/users/me')
       setUser(data)
       updateUser(data)
       setProfileForm({ username: data.username, phone: data.phone ?? '', password: '' })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load profile')
+      setError(getErrorMessage(err, 'Failed to load profile'))
     }
   }, [updateUser])
 
@@ -49,40 +49,43 @@ export default function ProfilePage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     setError('')
+    setSuccess('')
+    const changedPassword = profileForm.password.trim() !== ''
     try {
       const body: UserUpdate = {
         username: profileForm.username || undefined,
         phone: profileForm.phone || null,
-        password: profileForm.password || undefined,
+        password: changedPassword ? profileForm.password : undefined,
       }
-      const res = await apiRequest('/users/me', {
+      const updated = await apiRequest<UserResponse>('/users/me', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        json: body,
       })
-      if (res.ok) {
-        await loadProfile()
-      } else {
-        const err = (await res.json()) as ApiErrorBody
-        setError(normalizeApiError(err.detail, 'Failed to update profile'))
+
+      if (changedPassword) {
+        logout('Password updated. Please log in with your new password.')
+        navigate('/login', { replace: true })
+        return
       }
+
+      setUser(updated)
+      updateUser(updated)
+      setProfileForm({ username: updated.username, phone: updated.phone ?? '', password: '' })
+      setSuccess('Profile updated.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update profile')
+      setError(getErrorMessage(err, 'Failed to update profile'))
     }
   }
 
   const handleDeleteAccount = async (): Promise<void> => {
     if (!confirm('Delete your account? This cannot be undone.')) return
+    setError('')
     try {
-      const res = await apiRequest('/users/me', { method: 'DELETE' })
-      if (res.ok) {
-        logout()
-        navigate('/')
-      } else {
-        setError('Failed to delete account')
-      }
+      await apiRequest('/users/me', { method: 'DELETE' })
+      logout()
+      navigate('/')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete account')
+      setError(getErrorMessage(err, 'Failed to delete account'))
     }
   }
 
@@ -99,8 +102,14 @@ export default function ProfilePage() {
             <strong>Email:</strong> {user.email}
           </p>
           <p>
-            <strong>Phone:</strong> {user.phone ?? '?'}
+            <strong>Phone:</strong> {user.phone ?? '-'}
           </p>
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-lg bg-emerald-100 p-3 text-sm text-emerald-800" role="status">
+          {success}
         </div>
       )}
 
