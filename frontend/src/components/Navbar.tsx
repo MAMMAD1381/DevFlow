@@ -1,15 +1,19 @@
 import type { MouseEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { apiRequest, getRefreshToken } from '../lib/api'
 import NotificationBell from './NotificationBell'
 
+const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
+  `whitespace-nowrap shrink-0 border-b-2 py-1 text-sm font-medium transition-colors ${
+    isActive
+      ? 'border-blue-700 text-slate-950'
+      : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-950'
+  }`
+
 export default function Navbar() {
   const { token, user, logout } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
-
-  const isAuthPage = location.pathname === '/signup' || location.pathname === '/login'
 
   const handleLogout = async (e: MouseEvent<HTMLButtonElement>): Promise<void> => {
     e.preventDefault()
@@ -23,7 +27,7 @@ export default function Navbar() {
         })
       }
     } catch {
-      // Ignore logout network failures and clear client session
+      // Clear local session even if logout request fails
     } finally {
       logout()
       navigate('/login')
@@ -31,64 +35,65 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="sticky top-0 z-40 bg-slate-800 px-6 py-4 text-white shadow-sm">
-      <div className="mx-auto max-w-4xl">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link to="/" className="text-xl font-semibold text-white hover:text-blue-200">
-            DevFlow
-          </Link>
-          <div className="flex flex-wrap items-center gap-4 text-sm">
-            <Link to="/" className="text-blue-300 hover:text-white">
-              Home
-            </Link>
-            {!token && (
-              <Link to="/signup" className="text-blue-300 hover:text-white">
-                Signup
-              </Link>
-            )}
-            {!token && (
-              <Link to="/login" className="text-blue-300 hover:text-white">
-                Login
-              </Link>
-            )}
-            {token && (
-              <Link to="/words" className="text-blue-300 hover:text-white">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        <Link
+          to="/"
+          className="shrink-0 text-lg font-bold tracking-tight whitespace-nowrap text-slate-950"
+        >
+          DevFlow
+        </Link>
+
+        <nav aria-label="Main navigation" className="flex items-center gap-5 overflow-x-auto">
+          <NavLink to="/" end className={navLinkClass}>
+            Home
+          </NavLink>
+          {token ? (
+            <>
+              <NavLink to="/words" className={navLinkClass}>
                 Words
-              </Link>
-            )}
-            {token && (
-              <Link to="/review" className="text-blue-300 hover:text-white">
+              </NavLink>
+              <NavLink to="/review" className={navLinkClass}>
                 Review
-              </Link>
-            )}
-            {token && (
-              <Link to="/profile" className="text-blue-300 hover:text-white">
+              </NavLink>
+              <NavLink to="/profile" className={navLinkClass}>
                 Profile
-              </Link>
-            )}
-            {token && user?.role === 'admin' && (
-              <Link to="/admin" className="text-blue-300 hover:text-white">
-                Admin
-              </Link>
-            )}
-            {token && (
+              </NavLink>
+              {user?.role === 'admin' && (
+                <NavLink to="/admin" className={navLinkClass}>
+                  Admin
+                </NavLink>
+              )}
+            </>
+          ) : (
+            <NavLink to="/login" className={navLinkClass}>
+              Log in
+            </NavLink>
+          )}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-3">
+          {token ? (
+            <>
+              <NotificationBell />
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded border border-red-300 px-3 py-1 text-red-200 hover:bg-red-500/20"
+                className="shrink-0 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
               >
-                Logout
+                Log out
               </button>
-            )}
-            {token && <NotificationBell />}
-          </div>
+            </>
+          ) : (
+            <Link
+              to="/signup"
+              className="shrink-0 rounded-lg bg-blue-700 px-4 py-1.5 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-blue-800 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
+            >
+              Sign up
+            </Link>
+          )}
         </div>
-        {!isAuthPage && token && (
-          <p className="mt-2 text-xs text-slate-300">
-            Logged in{user ? ` as ${user.username}` : ''}
-          </p>
-        )}
       </div>
-    </nav>
+    </header>
   )
 }

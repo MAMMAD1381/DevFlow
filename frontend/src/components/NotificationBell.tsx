@@ -38,7 +38,7 @@ export default function NotificationBell() {
         aria-expanded={isOpen}
         aria-controls="notifications-popover"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative flex items-center rounded p-1.5 text-lg text-white transition-colors hover:bg-slate-700 hover:text-blue-200 focus:ring-2 focus:ring-blue-400 focus:outline-none"
+        className="relative flex items-center rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none"
       >
         <svg
           aria-hidden="true"
@@ -55,7 +55,7 @@ export default function NotificationBell() {
           />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-500 px-1.5 py-0.5 text-center text-xs leading-none font-bold text-white">
+          <span className="absolute -top-0.5 -right-0.5 min-w-4.5 rounded-full bg-red-600 px-1 py-0.5 text-center font-mono text-[11px] leading-none font-semibold text-white tabular-nums">
             {unreadCount}
           </span>
         )}
@@ -66,16 +66,16 @@ export default function NotificationBell() {
           id="notifications-popover"
           role="region"
           aria-label="Notifications list"
-          className="absolute top-10 right-0 z-50 w-72 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-lg"
+          className="absolute top-11 right-0 z-50 w-72 rounded-xl border border-slate-200 bg-white text-slate-800 shadow-lg"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-            <span className="text-sm font-semibold text-slate-800">Notifications</span>
+          <div className="flex items-center justify-between border-b border-slate-200 px-3.5 py-2.5">
+            <span className="text-sm font-semibold text-slate-900">Notifications</span>
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={clearNotifications}
-                  className="text-xs font-medium text-blue-600 hover:underline"
+                  className="text-xs font-medium text-blue-700 hover:underline"
                 >
                   Clear all
                 </button>
@@ -84,7 +84,7 @@ export default function NotificationBell() {
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setIsOpen(false)}
-                className="rounded px-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
                 &times;
               </button>
@@ -92,17 +92,19 @@ export default function NotificationBell() {
           </div>
 
           {unreadCount === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-slate-500">No new notifications.</p>
+            <p className="px-3.5 py-6 text-center text-xs text-slate-500">No new notifications.</p>
           ) : (
-            <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+            <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
               {notifications.map((n) => (
                 <li
                   key={n.id}
-                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-sm text-slate-700"
+                  className="flex items-start justify-between gap-2 px-3.5 py-2.5 text-sm text-slate-700"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-slate-800">{n.message}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">{n.receivedAt}</p>
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 tabular-nums">
+                      {n.receivedAt}
+                    </p>
                   </div>
                   <button
                     type="button"

@@ -520,10 +520,10 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 
 ### 8.3 Redesigned learning workflows and UX
 
-- [ ] Redesign Auth flows (Login, Signup) with clear field validation and accessible error/loading states.
-- [ ] Redesign Vocabulary management (list, search, pagination, create, edit, review history): make `example_sentence` properly optional (no bogus `required` attribute or `null` controlled-input warnings) and fix search/pagination state transitions.
-- [ ] Redesign the Spaced-Repetition Review flow (flashcard/reveal UX): safely format `next_review_at` (no `"Invalid Date"` or `1970-01-01` fallback on `null`), omit empty quotes when `example_sentence` is `null`, and support paginated due-word batches.
-- [ ] Redesign Profile (including clearing optional `phone: null` and instant `Navbar` username sync) and Admin user management views.
+- [x] Redesign Auth flows (Login, Signup) with clear field validation and accessible error/loading states.
+- [x] Redesign Vocabulary management (list, search, pagination, create, edit, review history): make `example_sentence` properly optional (no bogus `required` attribute or `null` controlled-input warnings) and fix search/pagination state transitions.
+- [x] Redesign the Spaced-Repetition Review flow (flashcard/reveal UX): safely format `next_review_at` (no `"Invalid Date"` or `1970-01-01` fallback on `null`), omit empty quotes when `example_sentence` is `null`, and support paginated due-word batches.
+- [x] Redesign Profile (including clearing optional `phone: null` and instant `Navbar` username sync) and Admin user management views.
 
 ### 8.4 Frontend testing and CI verification
 
