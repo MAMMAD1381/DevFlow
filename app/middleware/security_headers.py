@@ -12,7 +12,10 @@ _CSP_VALUE = (
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
-    "connect-src 'self' ws: wss:; "
+    "connect-src 'self' ws: wss: "
+    "https://*.ingest.sentry.io "
+    "https://*.ingest.us.sentry.io "
+    "https://*.ingest.de.sentry.io; "
     "frame-ancestors 'none'"
 )
 

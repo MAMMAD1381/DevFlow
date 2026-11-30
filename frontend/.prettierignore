@@ -1,0 +1,6 @@
+dist
+node_modules
+package-lock.json
+openapi.json
+public/env-config.js
+src/types/openapi.d.ts

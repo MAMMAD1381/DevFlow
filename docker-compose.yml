@@ -90,6 +90,11 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: devflow-frontend
+    environment:
+      VITE_API_BASE: ${VITE_API_BASE:-}
+      VITE_WS_URL: ${VITE_WS_URL:-}
+      VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+      VITE_ENVIRONMENT: ${ENVIRONMENT:-development}
     expose:
       - "80"
 

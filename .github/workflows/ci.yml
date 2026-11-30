@@ -16,6 +16,35 @@ jobs:
       - run: uv run ruff format --check . # verify formatting
       - run: uv run mypy app             # static type checking
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - uses: astral-sh/setup-uv@v5
+        with:
+          working-directory: .
+      - name: Verify OpenAPI TypeScript types are in sync
+        working-directory: .
+        run: |
+          uv sync --locked --no-dev
+          uv run python scripts/export_openapi.py --output /tmp/openapi.json
+          ./frontend/node_modules/.bin/openapi-typescript /tmp/openapi.json -o frontend/src/types/openapi.d.ts
+          git diff --exit-code frontend/src/types/openapi.d.ts
+
   security:
     runs-on: ubuntu-latest
     steps:
@@ -126,7 +155,7 @@ jobs:
           docker compose logs nginx
           exit 1
           
-      - name: Test frontend is served
+      - name: Test frontend is served (including SPA reloads and runtime env)
         run: |
           echo "=== Frontend root (expect 200) ==="
           HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" http://localhost:80/)
@@ -137,6 +166,17 @@ jobs:
             docker compose logs nginx
             exit 1
           fi
+
+          for route in /words /admin /env-config.js; do
+            ROUTE_CODE=$(curl -sS -o /tmp/spa_route.out -w "%{http_code}" "http://localhost:80${route}")
+            echo "GET ${route} -> HTTP ${ROUTE_CODE}"
+            if [ "$ROUTE_CODE" != "200" ]; then
+              echo "ERROR: Expected HTTP 200 for ${route}, got ${ROUTE_CODE}"
+              docker compose logs frontend
+              docker compose logs nginx
+              exit 1
+            fi
+          done
 
       - name: Verify /metrics is not exposed through Nginx and Prometheus scrapes /metrics
         run: |

@@ -24,8 +24,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -228,3 +228,6 @@ __marimo__/
 # Local TLS certs
 nginx/certs/*.key
 nginx/certs/*.crt
+
+# Generated temporary OpenAPI JSON for frontend codegen
+frontend/openapi.json

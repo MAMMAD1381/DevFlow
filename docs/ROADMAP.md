@@ -467,7 +467,7 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
 - [x] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
 - [x] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
-- [ ] Add frontend error monitoring (@sentry/react) so client-side failures are visible. *(DEFERRED to Phase 8.1 — prototype UI is being rebuilt from scratch)*
+- [x] Add frontend error monitoring (@sentry/react) so client-side failures are visible. *(Completed in Phase 8.1 ? gated by `VITE_SENTRY_DSN`, with `ErrorBoundary` and Nginx CSP `connect-src`)*
 - [x] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
 
 ### 7.5 CI, tooling, and API hygiene
@@ -477,14 +477,14 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Fix broken/missing tests: add the missing `assert resp.status_code == 401` in `tests/review/test_review_words.py:test_review_without_token_returns_401` (and remove duplicate assert), add real `/ws/notifications` WebSocket integration tests in `tests/notification/test_websocket.py`, and fix `_FakeRedisSortedSet` in `tests/conftest.py` (`{member: score}` instead of `{score: member}`).
 - [x] Make `test-docker-smoke` `curl` checks (`/` and `/metrics` 200/404) assert expected status codes and fail on mismatch instead of printing status codes and exiting 0.
 - [x] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
-- [ ] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes.(deferred)
+- [x] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes. *(Completed in Phase 8.1)*
 - [ ] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows.(deferred)
-- [ ] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors.(deffered)
+- [x] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors. *(Completed in Phase 8.1 ? `scripts/export_openapi.py` + `openapi-typescript` + CI drift check)*
 - [x] Add property-based testing (`hypothesis`) for the review scheduler.
 - [x] Add `.dockerignore` files (root + frontend) and a builder-stage backend image so host `node_modules`/`.env`/`.git` never enter images; add a Dockerfile `HEALTHCHECK`.
-- [ ] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time.(deferred)
+- [x] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time. *(Completed in Phase 8.1 ? runtime `/env-config.js` via `frontend/40-env-config.sh`)*
 - [x] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.
-- [ ] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications (completed in Phase 8).
+- [x] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications (completed in Phase 8). *(Completed in Phase 8.1)*
 - [x] Decide and apply API versioning/prefix (`/api/v1`) before public use, and separate backend proxy routes from React SPA routes in `nginx/nginx.conf` + `frontend/Dockerfile` (`COPY nginx.conf`) so browser reloads on `/words`, `/words/:id/*`, and `/admin` hit the SPA instead of FastAPI. *(`/api/v1` + `nginx/nginx.conf` `/api/` proxy split applied; `frontend/Dockerfile` `COPY nginx.conf` finishes in Phase 8.1)*
 
 ### 7.6 Documentation and repository hygiene
@@ -506,11 +506,11 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 
 ### 8.1 Frontend foundation, typing, and proxy routing
 
-- [ ] Rebuild the frontend in TypeScript with a consistent styling system (e.g., Tailwind CSS, replacing ad-hoc inline styles) and clean route/component structure.
-- [ ] Enforce ESLint + Prettier and wire generated OpenAPI types (`openapi-typescript` / `orval`) into all API calls and component props so backend schema changes fail at compile time.
-- [ ] Add frontend error monitoring (@sentry/react + ErrorBoundary + Nginx CSP connect-src) gated by VITE_SENTRY_DSN (deferred from Phase 7.4).
-- [ ] Fix Nginx + Docker SPA serving: copy `frontend/nginx.conf` (with `try_files $uri $uri/ /index.html`) in `frontend/Dockerfile`, remove dead `/api` blocks if unused, and ensure `nginx/nginx.conf` routes `/api/*` + `/ws` to FastAPI and all SPA routes (`/words`, `/words/:id/*`, `/review`, `/profile`, `/admin`) to the frontend.
-- [ ] Derive the WebSocket URL dynamically (`ws://` or `wss://` from `window.location.host` unless overridden via runtime config) instead of hardcoding `ws://localhost:8000`.
+- [x] Rebuild the frontend in TypeScript with a consistent styling system (e.g., Tailwind CSS, replacing ad-hoc inline styles) and clean route/component structure.
+- [x] Enforce ESLint + Prettier and wire generated OpenAPI types (`openapi-typescript` / `orval`) into all API calls and component props so backend schema changes fail at compile time.
+- [x] Add frontend error monitoring (@sentry/react + ErrorBoundary + Nginx CSP connect-src) gated by VITE_SENTRY_DSN (deferred from Phase 7.4).
+- [x] Fix Nginx + Docker SPA serving: copy `frontend/nginx.conf` (with `try_files $uri $uri/ /index.html`) in `frontend/Dockerfile`, remove dead `/api` blocks if unused, and ensure `nginx/nginx.conf` routes `/api/*` + `/ws` to FastAPI and all SPA routes (`/words`, `/words/:id/*`, `/review`, `/profile`, `/admin`) to the frontend.
+- [x] Derive the WebSocket URL dynamically (`ws://` or `wss://` from `window.location.host` unless overridden via runtime config) instead of hardcoding `ws://localhost:8000`.
 
 ### 8.2 Centralized API client, auth state, and WebSocket sync
 
