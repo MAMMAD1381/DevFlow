@@ -93,3 +93,48 @@ async def test_rate_limit_uses_resolved_client_ip_and_blocks_spoofing(
     fake_keys = set(redis_module._redis_state["client"]._data.keys())
     assert "rl:auth:203.0.113.10" in fake_keys
     assert "rl:auth:203.0.113.11" in fake_keys
+
+
+async def test_proxy_headers_websocket_resolves_trusted_proxy_and_ignores_untrusted(
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "trusted_proxies", "127.0.0.1/32,172.16.0.0/12")
+    seen_scopes = []
+
+    async def _capture_ws(scope, receive, send):
+        seen_scopes.append((scope.get("scheme"), scope.get("client")))
+
+    wrapped = ProxyHeadersMiddleware(_capture_ws)
+
+    async def _receive():
+        return {"type": "websocket.connect"}
+
+    async def _send(message):
+        return None
+
+    trusted_scope = {
+        "type": "websocket",
+        "scheme": "ws",
+        "path": "/ws/notifications",
+        "client": ("172.18.0.5", 43210),
+        "headers": [
+            (b"x-forwarded-proto", b"https"),
+            (b"x-forwarded-for", b"9.9.9.9, 203.0.113.10, 172.18.0.5"),
+        ],
+    }
+    untrusted_scope = {
+        "type": "websocket",
+        "scheme": "ws",
+        "path": "/ws/notifications",
+        "client": ("198.51.100.7", 43210),
+        "headers": [
+            (b"x-forwarded-proto", b"https"),
+            (b"x-forwarded-for", b"203.0.113.10"),
+        ],
+    }
+
+    await wrapped(trusted_scope, _receive, _send)
+    await wrapped(untrusted_scope, _receive, _send)
+
+    assert seen_scopes[0] == ("wss", ("203.0.113.10", 43210))
+    assert seen_scopes[1] == ("ws", ("198.51.100.7", 43210))

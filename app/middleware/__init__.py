@@ -11,8 +11,7 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 
 
 def setup_middleware(app: FastAPI) -> None:
-    """Register all HTTP middleware (last added runs outermost/first)."""
-    app.add_middleware(RequestIdMiddleware)
+    """Register all middleware (last added runs outermost/first)."""
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(LimitBodySizeMiddleware, max_size=settings.max_request_body_size)
     app.add_middleware(
@@ -25,3 +24,4 @@ def setup_middleware(app: FastAPI) -> None:
     app.add_middleware(ProxyHeadersMiddleware)
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestIdMiddleware)

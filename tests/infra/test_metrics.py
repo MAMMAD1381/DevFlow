@@ -128,3 +128,48 @@ async def test_metrics_middleware_records_5xx_when_downstream_raises():
         route="__unmatched__", method="GET", status="500"
     )._value.get()
     assert after == before + 1
+
+
+async def test_metrics_syncs_dynamic_db_pool_gauges(client, monkeypatch):
+    from sqlalchemy.pool import QueuePool
+
+    import app.database as database_module
+    from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
+
+    class _DummyConn:
+        def rollback(self):
+            return None
+
+        def close(self):
+            return None
+
+    fake_pool = QueuePool(_DummyConn, pool_size=4, max_overflow=2)
+    real_sync = database_module.sync_pool_metrics
+
+    monkeypatch.setattr(
+        "app.routes.metrics.sync_pool_metrics",
+        lambda: real_sync(fake_pool),
+    )
+
+    conn = fake_pool.connect()
+    try:
+        resp_active = await client.get(
+            "/metrics",
+            headers={"Authorization": f"Bearer {settings.metrics_secret}"},
+        )
+        assert resp_active.status_code == 200
+        assert "db_pool_size 4.0" in resp_active.text
+        assert "db_pool_checkedout 1.0" in resp_active.text
+        assert DB_POOL_SIZE._value.get() == 4.0
+        assert DB_POOL_CHECKEDOUT._value.get() == 1.0
+    finally:
+        conn.close()
+
+    resp_idle = await client.get(
+        "/metrics",
+        headers={"Authorization": f"Bearer {settings.metrics_secret}"},
+    )
+    assert resp_idle.status_code == 200
+    assert "db_pool_checkedout 0.0" in resp_idle.text
+    assert DB_POOL_CHECKEDOUT._value.get() == 0.0
+    fake_pool.dispose()

@@ -3,14 +3,12 @@ import logging
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
-from sqlalchemy.pool import QueuePool
 
 from app.cli import create_admin
 from app.config import find_secret_issues, sanitize_database_url, settings
-from app.database import SessionLocal, engine, log_pool_stats
+from app.database import SessionLocal, engine, log_pool_stats, sync_pool_metrics
 from app.exceptions.handlers import register_exception_handlers
 from app.logging_config import setup_logging
-from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
 from app.middleware import setup_middleware
 from app.rabbitmq import RabbitMQ
 from app.redis import close_redis, init_redis
@@ -98,10 +96,7 @@ async def lifespan(app: FastAPI):
 
     app.state.job_completed_task = asyncio.create_task(consume_job_completed(manager))
 
-    pool = engine.pool
-    if isinstance(pool, QueuePool):
-        DB_POOL_CHECKEDOUT.set(pool.checkedout())
-        DB_POOL_SIZE.set(pool.size())
+    sync_pool_metrics()
 
     _init_sentry()
 

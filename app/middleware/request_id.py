@@ -1,8 +1,8 @@
 import re
 from uuid import uuid4
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.logging_config import request_id_var
 
@@ -15,13 +15,30 @@ def _resolve_request_id(header_value: str | None) -> str:
     return str(uuid4())
 
 
-class RequestIdMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        request_id = _resolve_request_id(request.headers.get("x-request-id"))
+class RequestIdMiddleware:
+    """Propagate validated X-Request-ID across HTTP and WebSocket scopes."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        scope_type = scope.get("type")
+        if scope_type not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        request_id = _resolve_request_id(headers.get("x-request-id"))
         token = request_id_var.set(request_id)
+
+        async def _send_with_request_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                response_headers = MutableHeaders(scope=message)
+                response_headers["x-request-id"] = request_id
+            await send(message)
+
         try:
-            response = await call_next(request)
-            response.headers["x-request-id"] = request_id
-            return response
+            wrapped_send = _send_with_request_id if scope_type == "http" else send
+            await self.app(scope, receive, wrapped_send)
         finally:
             request_id_var.reset(token)
