@@ -172,3 +172,20 @@ def test_json_formatter_includes_active_trace_and_span_ids():
     parsed = json.loads(stream.getvalue().strip())
     assert parsed["trace_id"] == f"{ctx.trace_id:032x}"
     assert parsed["span_id"] == f"{ctx.span_id:016x}"
+
+
+def test_normalize_otlp_traces_endpoint():
+    from app.tracing import _normalize_otlp_traces_endpoint
+
+    assert (
+        _normalize_otlp_traces_endpoint("http://jaeger:4318")
+        == "http://jaeger:4318/v1/traces"
+    )
+    assert (
+        _normalize_otlp_traces_endpoint("http://jaeger:4318/")
+        == "http://jaeger:4318/v1/traces"
+    )
+    assert (
+        _normalize_otlp_traces_endpoint("http://jaeger:4318/v1/traces")
+        == "http://jaeger:4318/v1/traces"
+    )

@@ -74,6 +74,14 @@ def _register_sqlalchemy_tracing() -> None:
             span.end()
 
 
+def _normalize_otlp_traces_endpoint(endpoint: str) -> str:
+    """ "Append /v1/traces when an OTLP/HTTP base URL is provided."""
+    stripped = endpoint.rstrip("/")
+    if stripped.endswith("/v1/traces"):
+        return stripped
+    return f"{stripped}/v1/traces"
+
+
 def setup_tracing(
     *,
     service_name: str,
@@ -102,7 +110,9 @@ def setup_tracing(
             trace.set_tracer_provider(_state.provider)
 
     if otlp_endpoint and not _state.otlp_configured:
-        exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
+        exporter = OTLPSpanExporter(
+            endpoint=_normalize_otlp_traces_endpoint(otlp_endpoint)
+        )
         _state.provider.add_span_processor(BatchSpanProcessor(exporter))
         _state.otlp_configured = True
 
