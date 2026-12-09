@@ -54,7 +54,10 @@ services:
       retries: 10
       start_period: 10s
   worker:
-    build: .
+    build:
+      context: .
+      args:
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
     command: ["/app/.venv/bin/python", "-m", "app.worker"]
     restart: on-failure
     healthcheck:
@@ -99,7 +102,10 @@ services:
       - "80"
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-}
     env_file:
       - .env
       - path: .env.seeder
