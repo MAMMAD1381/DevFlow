@@ -16,11 +16,11 @@ This roadmap organizes live-system verification into five sequential phases (**A
 
 ## Workstation Hardware & Guardrails
 
-Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, Docker Desktop / WSL2 capped around ~4 GB RAM by default**):
+Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, Docker Desktop / WSL2 observed limit 7.446 GiB**):
 
-- [ ] **Disable external Sentry reporting during stress/chaos runs:** Ensure `SENTRY_DSN=` (and `VITE_SENTRY_DSN=`) are blank in `.env` during fuzzing, abuse drills, and load tests so intentional `429`, `413`, `5xx`, or container-restart tests do not exhaust Sentry quota.
-- [ ] **Monitor container memory continuously:** Check `docker stats --no-stream` before each phase and during load ramps. Abort or pause load if host RAM approaches saturation or heavy swap thrashing starts.
-- [ ] **Manage WSL2 memory budget:** Close heavy desktop browsers if needed during Phase D throughput runs, or configure `.wslconfig` up to ~6 GB if containers OOM under multi-service load.
+- [x] **Disable external Sentry reporting during stress/chaos runs:** Ensure `SENTRY_DSN=` (and `VITE_SENTRY_DSN=`) are blank in `.env` during fuzzing, abuse drills, and load tests so intentional `429`, `413`, `5xx`, or container-restart tests do not exhaust Sentry quota.
+- [x] **Monitor container memory continuously:** Check `docker stats --no-stream` before each phase and during load ramps. Abort or pause load if host RAM approaches saturation or heavy swap thrashing starts.
+- [ ] **Manage WSL2 memory budget:** Close heavy desktop browsers if needed during Phase D throughput runs, or keep load within the observed 7.45 GiB WSL2 cap.
 - [ ] **Keep state clean between stages:** Use `docker compose down -v` when resetting databases/Loki volumes between distinct test tracks (preserve `./backups` separately before volume resets).
 - [ ] **Ramp load gradually:** Always step `k6` Virtual Users conservatively (`5 -> 20 -> 50 -> 100`) instead of starting at high concurrency.
 - [ ] **Document any topology compromises:** If non-critical UI containers (`adminer`, `mailpit`) are temporarily paused during Phase D to stay within the WSL2 RAM ceiling, record that exact topology in `docs/LOAD_TESTING.md`.
@@ -33,26 +33,33 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 ### A.1 Full Stack & Tracing Bring-Up
 
-- [ ] Start the full stack including the Jaeger tracing profile (`docker compose --profile tracing up -d --build`).
-- [ ] Run Alembic migrations (`docker compose exec app /app/.venv/bin/alembic upgrade head`) and bootstrap admin seeding (`.\seed_admin.ps1` if configured).
-- [ ] Capture baseline idle memory usage across all containers with `docker stats --no-stream` and verify total usage fits comfortably within the WSL2 RAM limit.
+- [x] Start the full stack including the Jaeger tracing profile (`docker compose --profile tracing up -d --build`).
+- [x] Run Alembic migrations (`alembic upgrade head` in `app` startup CMD / `docker compose exec`) and bootstrap admin seeding.
+- [x] Capture baseline idle memory usage across all containers with `docker stats --no-stream` and verify total usage fits comfortably within the WSL2 RAM limit.
 
-### A.2 Prometheus & Alertmanager Verification
+### A.2 Prometheus Metrics & Alert Rules
 
-- [ ] Verify Prometheus targets (`http://127.0.0.1:9090/targets`) show `up{job="devflow"} == 1` using the configured `METRICS_SECRET` bearer token.
-- [ ] Confirm alert rules from `prometheus/alert_rules.yml` are loaded (`DevFlowTargetDown`, `HighHttp5xxRate`, `SlowHttpRequestsP95`, `DbPoolHighUtilization`, `DbPoolExhausted`).
-- [ ] Verify live `db_pool_size` and `db_pool_checkedout` gauges update dynamically on `/metrics` (via `sync_pool_metrics()` and SQLAlchemy `"checkout"` events) alongside `http_requests_total` and `http_request_duration_seconds`.
-- [ ] Open Grafana (`http://127.0.0.1:3000`) and confirm both provisioned `Prometheus` and `Loki` datasources plus the DevFlow dashboard render live data.
+- [x] Verify Prometheus targets (`http://127.0.0.1:9090/targets`) show `up{job="devflow"} == 1` using the configured `METRICS_SECRET` bearer token.
+- [x] Confirm alert rules from `prometheus/alert_rules.yml` are loaded (`DevFlowTargetDown`, `HighHttp5xxRate`, `SlowHttpRequestsP95`, `DbPoolHighUtilization`, `DbPoolExhausted`).
+- [x] Verify live `db_pool_size` and `db_pool_checkedout` gauges update dynamically on `/metrics` (via `sync_pool_metrics()` and SQLAlchemy `"checkout"` events) alongside `http_requests_total` and `http_request_duration_seconds`.
+- [ ] Open Grafana (`http://127.0.0.1:3000`) and visually confirm both provisioned `Prometheus` and `Loki` datasources plus the DevFlow dashboard render live data.
 
 ### A.3 End-to-End Request Correlation
 
-- [ ] Send HTTP requests through `nginx` (`http://127.0.0.1`) and confirm `X-Request-ID` is present on normal responses and outer middleware rejections.
-- [ ] Query Loki in Grafana by `request_id` and confirm structured JSON logs from `app` match the returned `X-Request-ID`.
-- [ ] Open Jaeger UI (`http://127.0.0.1:16686`) and verify distributed OpenTelemetry traces for `devflow-api` include HTTP and SQLAlchemy spans.
+- [x] Send HTTP requests through `nginx` (`http://127.0.0.1`) and confirm `X-Request-ID` is present on normal responses and outer middleware rejections.
+- [x] Query Loki by `request_id` (`{compose_service="app"} |= "<X-Request-ID>"`) and confirm structured JSON logs from `app` match the returned `X-Request-ID`.
+- [x] Verify Jaeger (`http://127.0.0.1:16686`) receives distributed OpenTelemetry traces for `devflow-api` and `devflow-worker` including SQLAlchemy spans.
 
 ### A.4 Live Redis Rate-Limiter Inspection
 
-- [ ] Inspect Redis (`docker compose exec redis redis-cli`) while sending auth and API requests to confirm `_SLIDING_WINDOW_LUA` creates sorted sets `rl:auth:<ip>` and `rl:api:<ip>` with bounded TTLs.
+- [x] Inspect Redis (`docker compose exec redis redis-cli KEYS "rl:*"`) while sending auth and API requests to confirm `_SLIDING_WINDOW_LUA` creates sorted sets `rl:auth:<ip>` and `rl:api:<ip>`.
+
+### Phase A Baseline & Findings
+
+- **Observed Idle Memory (15 containers including Jaeger):** **~657 MiB / 7.45 GiB** (`devflow-rabbitmq` 167.3 MiB, `devflow-app-1` 121.9 MiB, `devflow-worker-1` 96.4 MiB, `devflow-grafana` 58.6 MiB, `devflow-loki` 52.1 MiB, `devflow-promtail` 36.0 MiB, `devflow-postgres` 30.8 MiB, `devflow-mailpit` 23.8 MiB, `devflow-prometheus` 20.0 MiB, others <15 MiB each).
+- **Docker Build Fix:** `deb.debian.org` timed out locally during `apt-get`; added optional `DEBIAN_MIRROR` build arg to `Dockerfile`, `docker-compose.yml`, and `.env.example` (verified with `http://mirror.arvancloud.ir`, leaving GitHub Actions CI unchanged).
+- **Tracing Endpoint Bug Caught & Fixed:** `app/tracing.py` passed bare `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` verbatim to `OTLPSpanExporter(endpoint=...)`, dropping `/v1/traces` (missed by unit tests using `InMemorySpanExporter`). Added `_normalize_otlp_traces_endpoint` + test in `tests/infra/test_tracing.py`.
+- **Nginx Upstream Caching Note:** Recreating `app` without restarting `nginx` yields temporary `502` because Nginx resolves `server app:8000` once at startup (`docker compose restart nginx` resolves it; dynamic Docker DNS `resolver 127.0.0.11` is a candidate follow-up improvement).
 
 **Exit Criteria:** Every container is healthy, idle RAM footprint is recorded, and a single user request can be traced across HTTP response headers, Prometheus metrics, Loki JSON logs, Jaeger spans, and Redis ZSET keys.
 
