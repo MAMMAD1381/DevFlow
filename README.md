@@ -148,3 +148,4 @@ uv run python scripts/backup_db.py
 - `docs/ADR-token-storage.md` — Token storage and threat-model decision (`localStorage` vs `httpOnly` cookies)
 - `docs/OBSERVABILITY_ALERTS.md` — Alert rules, thresholds, Prometheus/Loki querying, and Alertmanager routing
 - `docs/ROADMAP.md` — Engineering roadmap and completed hardening phases
+- `docs/VALIDATION_ROADMAP.md` — Security, load-testing, chaos drills, and systems validation roadmap
