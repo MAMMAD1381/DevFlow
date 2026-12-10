@@ -3,8 +3,17 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+def reject_nul_bytes(value: str | None) -> str | None:
+    if value is not None and "\x00" in value:
+        raise ValueError("must not contain null bytes")
+    return value
+
+
 def strip_ws(value):
-    return value.strip() if isinstance(value, str) else value
+    if isinstance(value, str):
+        reject_nul_bytes(value)
+        return value.strip()
+    return value
 
 
 def reject_none(value):

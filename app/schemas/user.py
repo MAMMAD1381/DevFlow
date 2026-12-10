@@ -4,8 +4,17 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
+def reject_nul_bytes(value):
+    if isinstance(value, str) and "\x00" in value:
+        raise ValueError("must not contain null bytes")
+    return value
+
+
 def strip_ws(value):
-    return value.strip() if isinstance(value, str) else value
+    if isinstance(value, str):
+        reject_nul_bytes(value)
+        return value.strip()
+    return value
 
 
 def reject_none(value):
@@ -29,6 +38,7 @@ class UserCreate(BaseModel):
     phone: str | None = None
 
     _strip_username = field_validator("username", mode="before")(strip_ws)
+    _no_nul_password = field_validator("password", mode="before")(reject_nul_bytes)
     _validate_phone = field_validator("phone")(validate_iranian_phone)
 
 
@@ -39,6 +49,7 @@ class UserUpdate(BaseModel):
 
     _strip_username = field_validator("username", mode="before")(strip_ws)
     _no_explicit_null = field_validator("username", "password")(reject_none)
+    _no_nul_password = field_validator("password", mode="before")(reject_nul_bytes)
     _validate_phone = field_validator("phone")(validate_iranian_phone)
 
 
