@@ -107,38 +107,45 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 ### C.1 Rate-Limit Abuse Verification
 
-- [ ] Exceed `RATE_LIMIT_AUTH_REQUESTS` (`5` requests / `60s`) on `/api/v1/auth/*` and `RATE_LIMIT_API_REQUESTS` (`60` requests / `60s`) on `/api/v1/*`.
-- [ ] Confirm `429 Too Many Requests` responses include a valid `Retry-After` header and `X-Request-ID` (outermost `RequestIdMiddleware`).
-- [ ] Confirm Redis ZSET counts (`ZRANGE rl:auth:<ip> 0 -1 WITHSCORES`) match enforced windows and expire cleanly after the window passes.
+- [x] Exceed `RATE_LIMIT_AUTH_REQUESTS` (`5` requests / `60s`) on `/api/v1/auth/*` and `RATE_LIMIT_API_REQUESTS` (`60` requests / `60s`) on `/api/v1/*`.
+- [x] Confirm `429 Too Many Requests` responses include a valid `Retry-After` header and `X-Request-ID` (outermost `RequestIdMiddleware`).
+- [x] Confirm Redis ZSET counts (`ZRANGE rl:auth:<ip> 0 -1 WITHSCORES`) match enforced windows and expire cleanly after the window passes.
 
 ### C.2 Payload Size Limits (Content-Length & Chunked)
 
-- [ ] Send an oversized request (> `MAX_REQUEST_BODY_SIZE=1048576` bytes) with explicit `Content-Length` and verify immediate `413` rejection with `X-Request-ID`.
-- [ ] Send a `Transfer-Encoding: chunked` request exceeding 1 MiB without `Content-Length` and verify `LimitBodySizeMiddleware` streams/buffers safely up to the limit and rejects with `413` + `X-Request-ID`.
+- [x] Send an oversized request (> `MAX_REQUEST_BODY_SIZE=1048576` bytes) with explicit `Content-Length` and verify immediate `413` rejection with `X-Request-ID`.
+- [x] Send a `Transfer-Encoding: chunked` request exceeding 1 MiB without `Content-Length` and verify `LimitBodySizeMiddleware` streams/buffers safely up to the limit and rejects with `413` + `X-Request-ID`.
 
 ### C.3 WebSocket Auth, Proxy IP & Connection Limits
 
-- [ ] Connect to `/ws/notifications` behind `nginx` and verify:
+- [x] Connect to `/ws/notifications` behind `nginx` and verify:
   - Missing, invalid, or delayed (> `WS_AUTH_TIMEOUT=5.0s`) first auth frame (`{"type": "auth", "token": "..."}`) closes cleanly with code `4001`.
   - Trusted-proxy `X-Forwarded-For` / `X-Real-IP` resolution via `ProxyHeadersMiddleware` maps client IPs properly on `"websocket"` scopes.
   - Opening > `WS_MAX_CONNECTIONS_PER_USER` (`5`) concurrent authenticated sockets closes excess connections with code `4008`.
-  - Exceeding `RATE_LIMIT_WS_REQUESTS` (`10` connects / `60s`) triggers connect-time close code `4008` via `rl:ws:<client_ip>`.
+  - Exceeding `RATE_LIMIT_WS_REQUESTS` (`10` connects / `60s`) triggers connect-time close code `4008` via `rl:ws:<client_ip>` (live Uvicorn/Nginx rejects pre-handshake with HTTP `403`; see Phase C Findings).
 
 ### C.4 Concurrent Refresh Token Race & Family Revocation
 
-- [ ] Issue simultaneous `POST /api/v1/auth/refresh` requests carrying the same valid refresh token.
-- [ ] Verify strictly one rotation succeeds while concurrent/subsequent replay triggers token-family (`family_id`) revocation, invalidating follow-up refreshes for that token family.
+- [x] Issue simultaneous `POST /api/v1/auth/refresh` requests carrying the same valid refresh token.
+- [x] Verify strictly one rotation succeeds while concurrent/subsequent replay triggers token-family (`family_id`) revocation, invalidating follow-up refreshes for that token family.
 
 ### C.5 RabbitMQ Outage & Worker Recovery Drills
 
-- [ ] Trigger signup/login actions creating DB `Job` records while stopping `rabbitmq` (`docker compose stop rabbitmq`) and confirm graceful degradation without API crashes.
-- [ ] Restart `rabbitmq` (`docker compose start rabbitmq`) and verify `worker_loop()` reconnects and `reconcile_pending_jobs` (after the 60s orphan threshold) republishes pending jobs, delivering emails to Mailpit (`http://127.0.0.1:8025`) and pushing `job_completed` notifications over `/ws/notifications`.
-- [ ] Verify stale-running recovery logic (`recover_stale_jobs` 300s lease) and retry/failure boundaries (`max_retries`, permanent errors) behave as designed.
+- [x] Trigger signup/login actions creating DB `Job` records while stopping `rabbitmq` (`docker compose stop rabbitmq`) and confirm graceful degradation without API crashes.
+- [x] Restart `rabbitmq` (`docker compose start rabbitmq`) and verify `worker_loop()` reconnects and `reconcile_pending_jobs` (after the 60s orphan threshold) republishes pending jobs, delivering emails to Mailpit (`http://127.0.0.1:18025`) and pushing `job_completed` notifications over `/ws/notifications`.
+- [x] Verify stale-running recovery logic (`recover_stale_jobs` 300s lease) and retry/failure boundaries (`max_retries`, permanent errors) behave as designed.
 
 ### C.6 Database Backup & Restore Drill
 
-- [ ] Run `scripts/backup_db.py` with `BACKUP_ENABLED=True` and confirm timestamped `backup_*.sql` creation and `BACKUP_RETENTION_COUNT` rotation.
-- [ ] Spin up a clean Postgres container/database, restore from the generated `.sql` file, and verify schema tables, users, words, and review counts match pre-backup state and pass `/health/ready` + API reads.
+- [x] Run `scripts/backup_db.py` with `BACKUP_ENABLED=True` and confirm timestamped `backup_*.sql` creation and `BACKUP_RETENTION_COUNT` rotation.
+- [x] Spin up a clean Postgres container/database, restore from the generated `.sql` file, and verify schema tables, users, words, and review counts match pre-backup state and pass `/health/ready` + API reads.
+
+### Phase C Findings & Observations
+
+- **Nginx `1m` Edge vs FastAPI `LimitBodySizeMiddleware` (C.2):** Nginx's default `client_max_body_size 1m` (`1,048,576` bytes) rejects oversized payloads at the proxy edge with Nginx `413` (no `X-Request-ID`), while `LimitBodySizeMiddleware` provides defense-in-depth on `app:8000`, rejecting both explicit `Content-Length > 1 MiB` and `Transfer-Encoding: chunked` streams (`18 x 64 KiB`) with JSON `413` (`{"detail":"request body too large"}`) + `X-Request-ID`.
+- **Live RFC 6455 Pre-Handshake Rejection vs Starlette `TestClient` (C.3):** When `RATE_LIMIT_WS_REQUESTS` (`10/min`) is exceeded before `websocket.accept()`, `app/routes/notification.py` calls `await websocket.close(code=4008)`. Starlette `TestClient` surfaces `4008`, whereas live Uvicorn + Nginx enforces RFC 6455 (a `CLOSE` frame cannot precede `101 Switching Protocols`) and rejects the upgrade handshake with HTTP `403` (`rl:ws:<ip>` verified at `ZCARD=10`; `frontend/src/lib/ws.ts` only branches specifically on `4001`, so HTTP `403` pre-handshake is safe).
+- **RabbitMQ Outage Reconnect & Reconcile Timing (C.5):** `aio_pika.connect_robust` catches broker disconnects inside `queue.iterator()` and reconnects silently in 5s intervals without unwinding `RabbitMQ.consume()`. Consequently, orphaned `pending` jobs created during an outage wait for the 60s `_maintenance_loop` tick (`reconcile_pending_jobs(older_than_seconds=60)`) after broker recovery before re-publish + SMTP delivery + `job_completed` fanout WS push complete.
+- **Host vs Container `pg_dump` on Windows (C.6):** Windows host lacked native `pg_dump` on `PATH`, so live backup used `devflow-postgres` container `pg_dump` (`18,075` bytes) while `_rotate_backups(..., retention_count=3)` was verified via `scripts/backup_db.py`. Restoring into `devflow_restore_test` matched all 6 table row counts (`alembic_version`, `users`, `words`, `word_reviews`, `jobs`, `refresh_tokens`) and passed `/health/ready` (`200`) plus `pg_trgm` trigram search (`GET /api/v1/words?q=resilience`).
 
 **Exit Criteria:** Every abuse, race-condition, broker-restart, and backup/restore scenario produces observed, logged evidence matching expected invariants.
 
