@@ -1,0 +1,20 @@
+# Compose override for Phase A-E validation runs (keeps .env untouched).
+# Usage:
+#   Validation mode: docker compose -f docker-compose.yml -f docker-compose.validation.yml --profile tracing up -d
+#   Normal mode:     docker compose up -d
+
+services:
+  app:
+    environment:
+      SENTRY_DSN: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      RATE_LIMIT_ENABLED: ${VALIDATION_RATE_LIMIT_ENABLED:-true}
+
+  worker:
+    environment:
+      SENTRY_DSN: ""
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+  frontend:
+    environment:
+      VITE_SENTRY_DSN: ""
