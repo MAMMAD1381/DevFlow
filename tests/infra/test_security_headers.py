@@ -12,7 +12,15 @@ async def test_security_headers_present_on_api_and_error_responses(client):
     assert ok_resp.headers["x-content-type-options"] == "nosniff"
     assert ok_resp.headers["x-frame-options"] == "DENY"
     assert ok_resp.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert "frame-ancestors 'none'" in ok_resp.headers["content-security-policy"]
+    assert (
+        ok_resp.headers["permissions-policy"]
+        == "camera=(), microphone=(), geolocation=()"
+    )
+    csp = ok_resp.headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in csp
+    assert "object-src 'none'" in csp
+    assert "base-uri 'self'" in csp
+    assert "form-action 'self'" in csp
 
     err_resp = await client.get("/api/v1/users/me")
     assert err_resp.status_code == 401

@@ -6,6 +6,7 @@ _BASE_SECURITY_HEADERS = (
     ("x-content-type-options", "nosniff"),
     ("x-frame-options", "DENY"),
     ("referrer-policy", "strict-origin-when-cross-origin"),
+    ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
 )
 _CSP_VALUE = (
     "default-src 'self'; "
@@ -16,6 +17,9 @@ _CSP_VALUE = (
     "https://*.ingest.sentry.io "
     "https://*.ingest.us.sentry.io "
     "https://*.ingest.de.sentry.io; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
     "frame-ancestors 'none'"
 )
 

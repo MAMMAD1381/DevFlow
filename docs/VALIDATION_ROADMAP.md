@@ -71,25 +71,31 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 ### B.1 OpenAPI Contract & Stateful Fuzzing (`Schemathesis`)
 
-- [ ] Run Schemathesis against DevFlow's development OpenAPI schema (`/openapi.json` on `app` when `ENVIRONMENT=development`) covering `/api/v1/auth`, `/api/v1/users`, `/api/v1/words`, and `/api/v1/admin`.
-- [ ] Verify **0 unhandled `500 Internal Server Error`** responses across malformed JSON, boundary integers, oversized strings, and invalid types (`422` validation or structured `4xx` only).
-- [ ] Verify stateful CRUD flows and cross-user isolation on `/api/v1/words/{word_id}` and `/api/v1/words/{word_id}/reviews` (one user cannot read, update, review, or delete another user's words).
-- [ ] Fix any discovered schema, validation, or serialization defects with regression tests in `tests/`.
+- [x] Run Schemathesis against DevFlow's development OpenAPI schema (`/openapi.json` on `app` when `ENVIRONMENT=development`) covering `/api/v1/auth`, `/api/v1/users`, `/api/v1/words`, and `/api/v1/admin`.
+- [x] Verify **0 unhandled `500 Internal Server Error`** responses across malformed JSON, boundary integers, oversized strings, and invalid types (`422` validation or structured `4xx` only).
+- [x] Verify stateful CRUD flows and cross-user isolation on `/api/v1/words/{word_id}` and `/api/v1/words/{word_id}/reviews` (one user cannot read, update, review, or delete another user's words).
+- [x] Fix any discovered schema, validation, or serialization defects with regression tests in `tests/`.
 
 ### B.2 Reverse-Proxy Headers & Baseline Scan (`OWASP ZAP`)
 
-- [ ] Run OWASP ZAP baseline scan against the public `nginx` entrypoint (`http://127.0.0.1`).
-- [ ] Verify security response headers set/normalized in `nginx/nginx.conf`:
+- [x] Run OWASP ZAP baseline scan against the public `nginx` entrypoint (`http://127.0.0.1`).
+- [x] Verify security response headers set/normalized in `nginx/nginx.conf`:
   - `X-Content-Type-Options: nosniff`
   - `X-Frame-Options: DENY`
   - `Referrer-Policy: strict-origin-when-cross-origin`
-  - `Content-Security-Policy` (`default-src 'self'`, `frame-ancestors 'none'`, `ws:`/`wss:` `connect-src`)
-- [ ] Confirm Nginx isolation blocks `/metrics`, `/docs`, `/redoc`, and `/openapi.json` with `404` before SPA fallback even when `ENVIRONMENT=development`.
-- [ ] Verify CORS behavior against allowed vs disallowed `Origin` headers.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+  - `Content-Security-Policy` (`default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `ws:`/`wss:` `connect-src`)
+- [x] Confirm Nginx isolation blocks `/metrics`, `/docs`, `/redoc`, and `/openapi.json` with `404` before SPA fallback even when `ENVIRONMENT=development`.
+- [x] Verify CORS behavior against allowed vs disallowed `Origin` headers.
 
 ### B.3 Production Secret & Docs Guardrails Check
 
-- [ ] Verify `ENVIRONMENT=production` startup validation (`find_secret_issues`) rejects weak/placeholder `SECRET_KEY`, `HEALTH_CHECK_SECRET`, or `METRICS_SECRET` and disables `/docs`, `/redoc`, and `/openapi.json` at FastAPI level as well.
+- [x] Verify `ENVIRONMENT=production` startup validation (`find_secret_issues`) rejects weak/placeholder `SECRET_KEY`, `HEALTH_CHECK_SECRET`, or `METRICS_SECRET` and disables `/docs`, `/redoc`, and `/openapi.json` at FastAPI level as well.
+
+### Phase B Findings & Remediation
+
+- **Integer Overflow `500`s Caught & Fixed (`Schemathesis 4.35.2`):** Initial fuzzing caught 7 `500` errors caused by `9223372036854775808` (`2^63`) overflowing PostgreSQL `INT4` (`words.id`) and `INT8` (`OFFSET`) in `asyncpg`. Added `PG_INT32_MAX = 2_147_483_647` (`Path(ge=1, le=PG_INT32_MAX)` / `Query(ge=0, le=PG_INT32_MAX)`) across `app/routes/word.py` and `app/routes/admin.py`, rejected `\x00` null bytes on text inputs in `app/schemas/word.py`, `app/schemas/user.py`, and `q`, and added regression tests in `tests/infra/test_input_bounds.py`. Re-runs passed **1,034/1,034** (`/api/v1/*` excluding `/users/me`) and **80/80** (`/api/v1/admin/users` with admin token), plus live `/users/me` and cross-user `404` isolation checks.
+- **Nginx & Security Header Hardening (`OWASP ZAP`):** Initial scan (`FAIL-NEW: 0 | PASS: 61 | WARN-NEW: 7`) flagged version disclosure in `Server` (`10036`/`20020`), missing `Permissions-Policy` (`10063`), and missing non-fallback CSP directives (`10055`). Added `server_tokens off;`, `Permissions-Policy`, and `object-src 'none'; base-uri 'self'; form-action 'self'` to `nginx/nginx.conf` and `app/middleware/security_headers.py` (+ `tests/infra/test_security_headers.py`). Re-scan improved to **`FAIL-NEW: 0 | PASS: 64 | WARN-NEW: 4`** (remaining 4 are benign/informational: non-storable SPA root cache semantics `[10049]`, intentional `https://*.ingest.sentry.io` wildcard CSP `[10055]`, modern web app `[10109]`, and omitted COEP `[90004]`).
 
 **Exit Criteria:** Schemathesis finishes with zero unexpected `5xx` errors, OWASP ZAP findings are triaged (high/medium resolved or explicitly documented with rationale), and Nginx route isolation is confirmed live.
 
