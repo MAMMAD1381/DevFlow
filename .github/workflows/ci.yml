@@ -329,6 +329,9 @@ jobs:
           npx playwright install chromium --with-deps
           npm run test:e2e
 
+      - name: Verify live security & Phase C invariants (headers, 413, WS, race, 429)
+        run: python3 scripts/verify_invariants.py --suite ci --base-url http://127.0.0.1:80
+
       - name: Upload Playwright report on failure
         uses: actions/upload-artifact@v4
         if: failure()

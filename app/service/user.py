@@ -8,7 +8,7 @@ from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
 from app.exceptions.handlers import is_unique_violation
 from app.models.user import User
 from app.schemas import user as user_schema
-from app.security.password import hash_password, verify_password
+from app.security.password import hash_password_async, verify_password_async
 from app.service import auth as auth_service
 from app.service.job import enqueue_login_email, enqueue_welcome_email
 
@@ -39,7 +39,9 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
         )
         raise DuplicateValueError("User with this phone number already exists")
 
-    password_hash = hash_password(user.password)
+    # Release checked-out DB connection and close read transaction before Argon2 offload.
+    await db.rollback()
+    password_hash = await hash_password_async(user.password)
 
     try:
         created_user = await user_crud.create_user(
@@ -88,9 +90,15 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
         db,
         email=user.email,
     )
+    user_id = existing_user.id if existing_user is not None else None
+    stored_hash = existing_user.password_hash if existing_user is not None else None
+    # Release checked-out DB connection and close read transaction before Argon2 offload.
+    await db.rollback()
 
-    if existing_user is None or not verify_password(
-        user.password, existing_user.password_hash
+    if (
+        user_id is None
+        or stored_hash is None
+        or not await verify_password_async(user.password, stored_hash)
     ):
         logger.warning(
             "user tried to login with wrong email or password",
@@ -98,18 +106,26 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
         )
         raise InvalidCredentialsError("wrong email or password")
 
+    verified_user = await user_crud.get_user_by_id(db, user_id=user_id)
+    if verified_user is None:
+        logger.warning(
+            "user no longer exists after password verification",
+            extra={"user_id": user_id, "email": user.email},
+        )
+        raise InvalidCredentialsError("wrong email or password")
+
     logger.info(
-        "user logged in", extra={"user_id": existing_user.id, "email": user.email}
+        "user logged in", extra={"user_id": verified_user.id, "email": user.email}
     )
 
     await enqueue_login_email(
         db,
-        user_id=existing_user.id,
-        email=existing_user.email,
-        username=existing_user.username,
+        user_id=verified_user.id,
+        email=verified_user.email,
+        username=verified_user.username,
     )
 
-    return await auth_service.issue_tokens(db, existing_user)
+    return await auth_service.issue_tokens(db, verified_user)
 
 
 async def update_user(
@@ -138,11 +154,19 @@ async def update_user(
         updates["username"] = update_info.username
     if "phone" in update_info.model_fields_set:
         updates["phone"] = update_info.phone
+
+    target_user = current_user
     if update_info.password is not None:
-        updates["password_hash"] = hash_password(update_info.password)
+        # Release checked-out DB connection and close read transaction before Argon2 offload.
+        await db.rollback()
+        updates["password_hash"] = await hash_password_async(update_info.password)
+        reloaded_user = await user_crud.get_user_by_id(db, user_id=user_id)
+        if reloaded_user is None:
+            raise InvalidCredentialsError("validating credentials failed")
+        target_user = reloaded_user
 
     try:
-        new_user = await user_crud.update_user(db, current_user, updates, commit=False)
+        new_user = await user_crud.update_user(db, target_user, updates, commit=False)
         if update_info.password is not None:
             await auth_service.revoke_all_for_user(db, user_id, commit=False)
         await db.commit()

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import sys
 import urllib.error
@@ -101,7 +102,7 @@ SERVICE_LINKS = [
     {
         "id": "adminer",
         "name": "Adminer",
-        "url": "http://127.0.0.1:8080",
+        "url": "http://127.0.0.1:{adminer_port}",
         "desc": "PostgreSQL web GUI (Server: postgres)",
     },
 ]
@@ -179,7 +180,7 @@ async def _run_step(
 ) -> int:
     _append_log(f"$ {' '.join(cmd)}")
     env = os.environ.copy()
-    env.setdefault("PYTHONUNBUFFERED", "1")
+    env["PYTHONUNBUFFERED"] = "1"
     for name in unset_env:
         env.pop(name, None)
     if env_overrides:
@@ -520,6 +521,80 @@ async def _action_start_rabbitmq() -> int:
     return await _run_step([*BASE_COMPOSE, "start", "rabbitmq"])
 
 
+async def _run_invariant_suite(suite: str) -> int:
+    return await _run_step(
+        [sys.executable, "scripts/verify_invariants.py", "--suite", suite]
+    )
+
+
+async def _ensure_benchmark_safe_mode() -> bool:
+    flags = await _get_runtime_flags(True)
+    if flags is None:
+        _append_log("[abort] App container is not running or unreachable.")
+        return False
+    if flags.get("sentry_enabled"):
+        _append_log(
+            "[abort] SENTRY_DSN is enabled! Switch to Fuzz Mode (Rate Limit OFF) first."
+        )
+        return False
+    if flags.get("rate_limit_enabled"):
+        _append_log(
+            "[abort] RATE_LIMIT_ENABLED is True! Switch to Fuzz Mode (Rate Limit OFF) first."
+        )
+        return False
+    return True
+
+
+async def _action_bench_setup() -> int:
+    if not await _ensure_benchmark_safe_mode():
+        return 1
+    return await _run_step([sys.executable, "scripts/k6/setup_bench.py"])
+
+
+async def _run_k6_workload(workload: str, tag: str) -> int:
+    if not await _ensure_benchmark_safe_mode():
+        return 1
+    if not (REPO_ROOT / "scripts" / "k6" / "bench_data.json").exists():
+        _append_log(
+            "[info] bench_data.json missing; seeding benchmark dataset first..."
+        )
+        rc = await _run_step([sys.executable, "scripts/k6/setup_bench.py"])
+        if rc != 0:
+            return rc
+    if workload == "w3":
+        cmd = [
+            sys.executable,
+            "scripts/k6/run_bench.py",
+            "--workload",
+            "w3",
+            "--ws-vus",
+            "30",
+            "--api-vus",
+            "20",
+            "--duration-sec",
+            "35",
+            "--tag",
+            tag,
+        ]
+    else:
+        cmd = [
+            sys.executable,
+            "scripts/k6/run_bench.py",
+            "--workload",
+            workload,
+            "--vus",
+            "5",
+            "20",
+            "50",
+            "100",
+            "--duration",
+            "20s",
+            "--tag",
+            tag,
+        ]
+    return await _run_step(cmd)
+
+
 async def _restart_single_service(service: str) -> int:
     compose_cmd = (
         [*BASE_COMPOSE, "--profile", "tracing"] if service == "jaeger" else BASE_COMPOSE
@@ -648,12 +723,36 @@ ACTIONS: dict[str, tuple[str, bool, ActionHandler]] = {
     ),
     "stop_rabbitmq": ("Chaos: Stop RabbitMQ", False, _action_stop_rabbitmq),
     "start_rabbitmq": ("Chaos: Start RabbitMQ", False, _action_start_rabbitmq),
+    "verify_phase_c": (
+        "Phase C: Verify All Invariants (Nginx + C.1-C.4)",
+        True,
+        lambda: _run_invariant_suite("all"),
+    ),
+    "verify_c2": (
+        "Phase C.2: Verify 413 Body Size Limits",
+        False,
+        lambda: _run_invariant_suite("c2"),
+    ),
+    "verify_c3": (
+        "Phase C.3: Verify WS Auth (4001) & Cap (4008)",
+        True,
+        lambda: _run_invariant_suite("c3"),
+    ),
+    "verify_c4": (
+        "Phase C.4: Verify Refresh Race & Revocation",
+        True,
+        lambda: _run_invariant_suite("c4"),
+    ),
+    "bench_setup": ("Phase D: Seed k6 Benchmark Dataset", True, _action_bench_setup),
 }
 
 
 @panel_app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
-    return HTMLResponse(HTML_PATH.read_text(encoding="utf-8"))
+    return HTMLResponse(
+        HTML_PATH.read_text(encoding="utf-8"),
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @panel_app.get("/api/status")
@@ -731,10 +830,13 @@ async def api_status() -> JSONResponse:
         mode = "normal"
 
     mailpit_port = _read_env_value("MAILPIT_UI_PORT", "8025")
+    adminer_port = _read_env_value("ADMINER_PORT", "8080")
     links = [
         {
             **link,
-            "url": link["url"].format(mailpit_port=mailpit_port),
+            "url": link["url"].format(
+                mailpit_port=mailpit_port, adminer_port=adminer_port
+            ),
             "service": services.get(link["id"], {"state": "stopped", "health": ""}),
         }
         for link in SERVICE_LINKS
@@ -799,11 +901,32 @@ async def _start_job(label: str, handler: ActionHandler) -> JSONResponse:
     return JSONResponse({"job_id": job_id, "status": "running"})
 
 
+_TAG_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+_BENCH_WORKLOADS = {
+    "bench_w1": ("w1", "Phase D: Run k6 W1 Auth CPU"),
+    "bench_w2": ("w2", "Phase D: Run k6 W2 Vocab DB"),
+    "bench_w3": ("w3", "Phase D: Run k6 W3 Mixed + WS"),
+}
+
+
 @panel_app.post("/api/actions/{action_id}")
 async def run_action(
     action_id: str,
     confirm: bool = Query(default=False),
+    tag: str = Query(default="live"),
 ) -> JSONResponse:
+    if action_id in _BENCH_WORKLOADS:
+        if not confirm:
+            raise HTTPException(status_code=400, detail="Confirmation required")
+        if not _TAG_RE.fullmatch(tag):
+            raise HTTPException(
+                status_code=400, detail="Tag must match ^[A-Za-z0-9_-]{1,32}$"
+            )
+        workload, base_label = _BENCH_WORKLOADS[action_id]
+        return await _start_job(
+            f"{base_label} ({tag})", lambda: _run_k6_workload(workload, tag)
+        )
+
     entry = ACTIONS.get(action_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Unknown action")

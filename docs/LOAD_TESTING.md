@@ -51,6 +51,17 @@ Per-endpoint breakdown (Baseline): `5 VUs` (`login` p50/p95 `468.57 / 649.85 ms`
 
 Container memory in `app` peaked at **313.8 MiB (`4.12%` of 7.446 GiB)** across 2 workers at 100 VUs.
 
+#### Argon2 Offloaded (`offloaded`, `1` Uvicorn worker, bounded 4-thread pool + pre-hash `db.rollback()`, pool `5 + 10`)
+
+| VUs | RPS | Reqs | Fail % | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Peak App CPU | Peak PG CPU | Peak Pool Out | Firing / Pending Alerts |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 5 | **16.55** | 334 | 0.00% | **276.76** | **374.65** | **439.71** | 501.44 | 665.63% | 15.31% | **0.0** | *None* |
+| 20 | **17.52** | 359 | 0.00% | **1,087.36** | **1,494.41** | **1,675.47** | 1,743.99 | 730.50% | 29.80% | 14.0 | *None* |
+| 50 | **17.11** | 369 | 0.00% | **2,635.08** | **4,792.89** | **6,577.81** | 9,863.10 | 832.48% | 31.67% | 15.0 | `DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending` |
+| 100 | **16.81** | 392 | 0.00% | **5,177.91** | **10,648.09** | **13,853.25** | 15,692.94 | 834.04% | 26.28% | 15.0 | `DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending` |
+
+Per-endpoint breakdown (`offloaded`): `5 VUs` (`login` p50/p95 `275.54 / 364.44 ms`; `signup` `296.31 / 390.12 ms`), `20 VUs` (`1,077.62 / 1,457.90 ms`; `1,114.61 / 1,585.88 ms`), `50 VUs` (`2,595.99 / 4,830.68 ms`; `2,689.04 / 4,448.83 ms`), `100 VUs` (`5,081.59 / 10,359.54 ms`; `5,257.27 / 10,869.81 ms`). Compared against single-worker Baseline, offloading raised throughput **+75%** at `5 VUs`, **2.00?** at `20 VUs`, **3.82?** at `50 VUs` (`4.48 ? 17.11 RPS`), and **+64%** at `100 VUs`, while cutting `p95` by **46%?76%** (`100 VUs` `app` memory `133.2 MiB` / `1.75%`).
+
 ---
 
 ### Workload 2 ? DB-Bound Vocabulary & Spaced-Repetition Mix (`scripts/k6/w2_vocab_db.js`)
@@ -91,25 +102,25 @@ Baseline per-operation `p50 / p95` (ms) at `5 -> 20 -> 50 -> 100` VUs:
 
 Profile (`1` Uvicorn worker, pool `5 + 10`): `30` concurrent `/ws/notifications` subscribers (`35s`, `32s` socket sessions + `ping`/`pong`) overlapped with `20` `api_learners` (`30s`, `10%` logins targeting active WS subscribers to drive RabbitMQ fanout, `50%` `GET /words`, `40%` `POST /words/{id}/review`).
 
-| Scenario / Metric | Measured Result |
-|---|---|
-| `ws_connected_ok` (`101` + auth) | **100.00% (`60 / 60` sessions)** |
-| `ws_notifications_received` | **146 pushed events** (`0` WS errors) |
-| Combined HTTP RPS / Total Reqs | **22.78 RPS** (`1,473` reqs over `64.7s` total window) |
-| HTTP Failure Rate | `0.27%` (`4` pre-fix `OverflowError` 500s on `review`) |
-| Overall HTTP `p50 / p95 / p99 / max` | `221.44 ms` / `1,353.48 ms` / `2,013.65 ms` / `2,280.58 ms` |
-| `mixed_login` `p50 / p95 / p99` | `1,220.30 ms` / `2,065.54 ms` / `2,244.01 ms` |
-| `mixed_review` `p50 / p95 / p99` | `241.27 ms` / `616.65 ms` / `748.48 ms` |
-| Peak `app` CPU / Mem (`last`) | **294.28%** / **160.0 MiB (`2.10%`)** |
-| Peak `postgres` CPU / Peak Pool Out | **28.78%** / **15.0** (`DbPoolExhausted`, `DbPoolHighUtilization`, `SlowHttpRequestsP95:pending`) |
+| Scenario / Metric | Baseline (pre-fix) | Argon2 Offloaded (`offloaded`) | Delta |
+|---|---:|---:|---:|
+| `ws_connected_ok` (`101` + auth) | **100.00% (`60 / 60`)** | **100.00% (`60 / 60`)** | ? |
+| `ws_notifications_received` | 146 pushed events | **195 pushed events** (`0` WS errors) | **+33.6%** |
+| Combined HTTP RPS / Total Reqs | 22.78 RPS (`1,473` reqs) | **31.42 RPS (`2,026` reqs)** | **+37.9%** |
+| HTTP Failure Rate | `0.27%` (`4` pre-fix `500`s) | **0.00% (`0 / 2,026`)** | `-0.27%` |
+| Overall HTTP `p50 / p95 / p99 / max` | `221.44 / 1,353.48 / 2,013.65 / 2,280.58 ms` | **`180.39 / 768.26 / 1,061.03 / 1,601.43 ms`** | **-43.2% `p95`** |
+| `mixed_login` `p50 / p95 / p99` | `1,220.30 / 2,065.54 / 2,244.01 ms` | **`760.41 / 1,212.05 / 1,553.14 ms`** (`max 1,601.43`) | **-41.3% `p95`** |
+| `mixed_review` `p50 / p95 / p99` | `241.27 / 616.65 / 748.48 ms` | **`220.10 / 372.00 / 460.11 ms`** (`max 610.94`) | **-39.7% `p95`** |
+| Peak `app` CPU / Mem (`last`) | `294.28%` / `160.0 MiB` (`2.10%`) | **`374.64%` / `133.0 MiB` (`1.74%`)** | ? |
+| Peak `postgres` CPU / Peak Pool Out | `28.78%` / `15.0` | `47.57%` / `15.0` (`DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending`) | ? |
 
 ---
 
 ## 3. Bottleneck Analysis & Recommendations
 
-1. **Synchronous Argon2 Blocking Event Loop & Pinning DB Connections (`app/service/user.py`, `app/security/password.py`):**
-   - **Evidence:** `PasswordHash.recommended()` runs synchronously inside `async def signup` (`user.py:42`) and `async def login` (`user.py:92`) *after* `Depends(get_db)` and `get_user_by_email` have already checked out a PostgreSQL session. Even at `20 VUs` in W1, single-worker `app` CPU spiked to `325.86%` (native Argon2 threads), plateaued at **~9?10 RPS**, pushed `p95` to `20.4s` at `100 VUs`, and pinned `db_pool_checkedout = 15.0`. In W3, adding just `10%` logins cut concurrent review `p95` in half (`316.09 ms` in W2 vs `616.65 ms` in W3).
-   - **Recommendation:** Offload `hash_password` / `verify_password` with `await asyncio.to_thread(...)` (or a dedicated thread/process executor) and release/defer the DB transaction around hashing so slow password hashing never holds a checked-out SQLAlchemy connection or stalls non-auth coroutines.
+1. **Synchronous Argon2 Blocking Event Loop & Pinning DB Connections (`app/service/user.py`, `app/security/password.py` ? Fixed):**
+   - **Evidence:** Before offloading, `PasswordHash.recommended()` ran synchronously inside `async def signup` and `async def login` *after* `Depends(get_db)` and `get_user_by_email` checked out a PostgreSQL session. Even at `20 VUs` in W1, single-worker `app` CPU plateaued at **~9?10 RPS**, pushed `p95` to `20.4s` at `100 VUs`, and pinned `db_pool_checkedout = 15.0`. In W3, `10%` logins nearly doubled concurrent review `p95` (`316.09 ms` in W2 vs `616.65 ms` in W3).
+   - **Fix Applied & Verified:** Added `hash_password_async` / `verify_password_async` backed by a bounded `ThreadPoolExecutor` (`max_workers=min(4, max(2, os.cpu_count() or 2))`) in `app/security/password.py`, and updated `app/service/user.py` (`signup`, `login`, `update_user`) to release the active DB transaction via `await db.rollback()` before offloading Argon2 and reload the ORM user afterward (`tests/auth/test_password_offload.py`). Live `offloaded` re-benchmarks improved single-worker W1 throughput up to **3.82?** (`4.48 ? 17.11 RPS` at `50 VUs`), cut W1 `p95` by **46%?76%** (even outperforming the pre-fix 2-worker `tuned2w` run at `50` and `100 VUs`), raised W3 combined throughput by **+37.9%** (`22.78 ? 31.42 RPS`), and dropped concurrent `mixed_review` `p95` by **39.7%** (`616.65 ? 372.00 ms`).
 2. **Single-Worker Python CPU Ceiling vs Multi-Worker Contention (`D.5`):**
    - **Evidence:** Under baseline W2 (`1` worker), throughput plateaued at **~109 RPS** at `20 VUs` while Postgres CPU remained modest (`17?32%`). Moving to `2` workers (`tuned2w`) boosted `20 VU` throughput by **+30.7%** (`109.24 ? 142.78 RPS`) and lowered `50 VU` `p95` by **33.2%** (`1,112.62 ? 743.68 ms`). At `100 VUs`, however, Postgres CPU surged to `68.30%`, `peak_db_pool_checkedout` hit `19.0`, and RPS regressed (`102.89 ? 77.24 RPS`) due to DB lock/CPU contention.
    - **Recommendation:** Run `2` Uvicorn workers in high-throughput deployments **only** alongside `PROMETHEUS_MULTIPROC_DIR` (currently per-process metrics report only the scraped worker) and note that RabbitMQ `JOB_COMPLETED_EXCHANGE` fanout (`app/main.py:97`) already supports multi-worker WebSocket delivery without sticky sessions.

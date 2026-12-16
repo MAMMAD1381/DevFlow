@@ -74,6 +74,11 @@
     button.primary { background: #1d4ed8; border-color: #2563eb; }
     button.warn { background: #78350f; border-color: #b45309; }
     button.danger { background: #7f1d1d; border-color: #b91c1c; }
+    .tag-input {
+      border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); padding: 7px 10px; font-size: 13px; width: 140px;
+      font-family: ui-monospace, monospace;
+    }
     table {
       width: 100%; border-collapse: collapse; background: var(--surface);
       border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
@@ -166,6 +171,44 @@
     </section>
 
     <section>
+      <h2>Phase C Invariants & Phase D k6 Benchmarks</h2>
+      <div class="btn-row" style="margin-bottom: 10px;">
+        <button class="primary" data-action="verify_phase_c" onclick="triggerAction('verify_phase_c', true, 'Runs Nginx header/404 checks plus Phase C.1-C.4 drills (temporarily creates probe user & clears rl:* Redis keys). Requires RATE_LIMIT_ENABLED=True. Continue?')">Phase C: Run All Invariants (C.1-C.4)</button>
+        <button data-action="verify_c2" onclick="triggerAction('verify_c2')">C.2: Verify 413 Limits</button>
+        <button data-action="verify_c3" onclick="triggerAction('verify_c3', true, 'Temporarily clears rl:* Redis keys and opens WS probe connections. Continue?')">C.3: Verify WS 4001/4008</button>
+        <button data-action="verify_c4" onclick="triggerAction('verify_c4', true, 'Temporarily clears rl:* Redis keys and tests concurrent refresh race. Continue?')">C.4: Verify Refresh Race</button>
+      </div>
+      <div class="btn-row">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);">
+          Run Tag:
+          <input id="benchTag" class="tag-input" type="text" value="offloaded" maxlength="32" pattern="[A-Za-z0-9_-]+" />
+        </label>
+        <button data-action="bench_setup" onclick="triggerAction('bench_setup', true, 'Seeds 50 benchmark users and 1,000 words into the running stack (requires Fuzz Mode with Rate Limit OFF). Continue?')">D.1: Seed k6 Dataset</button>
+        <button class="warn" data-action="bench_w1" onclick="triggerBench('bench_w1', 'W1 Auth CPU (5->100 VUs)')">D.2: Run k6 W1 Auth</button>
+        <button class="warn" data-action="bench_w2" onclick="triggerBench('bench_w2', 'W2 Vocab DB (5->100 VUs)')">D.3: Run k6 W2 Vocab DB</button>
+        <button class="warn" data-action="bench_w3" onclick="triggerBench('bench_w3', 'W3 Mixed Session + WS')">D.4: Run k6 W3 Mixed WS</button>
+      </div>
+    </section>
+
+    <section id="consoleSection">
+      <div class="console-bar">
+        <strong id="jobTitle">Console: Idle</strong>
+        <div class="badges">
+          <span id="jobStatus" class="sub">No command run yet</span>
+          <button id="cancelBtn" class="danger" style="display:none" onclick="cancelJob()">Cancel Job</button>
+        </div>
+      </div>
+      <div id="confirmBar" class="banner" style="margin-top:0;margin-bottom:10px;display:none;align-items:center;justify-content:space-between;gap:12px;">
+        <span id="confirmText"></span>
+        <span class="btn-row" style="flex-shrink:0;">
+          <button id="confirmProceedBtn" class="primary sm">Confirm & Run</button>
+          <button class="sm" onclick="dismissConfirm()">Cancel</button>
+        </span>
+      </div>
+      <div id="consoleBox" class="console">Ready. Click any action above to run it safely on this workspace.</div>
+    </section>
+
+    <section>
       <h2>Containers & Per-Service Control</h2>
       <table>
         <thead>
@@ -179,17 +222,6 @@
         </thead>
         <tbody id="servicesBody"></tbody>
       </table>
-    </section>
-
-    <section>
-      <div class="console-bar">
-        <strong id="jobTitle">Console: Idle</strong>
-        <div class="badges">
-          <span id="jobStatus" class="sub">No command run yet</span>
-          <button id="cancelBtn" class="danger" style="display:none" onclick="cancelJob()">Cancel Job</button>
-        </div>
-      </div>
-      <div id="consoleBox" class="console">Ready. Click any action above to run it safely on this workspace.</div>
     </section>
   </div>
 
@@ -319,38 +351,87 @@
       }
     }
 
+    let pendingConfirmFn = null;
+
+    function focusConsole() {
+      const el = document.getElementById("consoleSection");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function requestConfirm(promptText, onConfirm) {
+      pendingConfirmFn = onConfirm;
+      document.getElementById("confirmText").textContent = promptText;
+      document.getElementById("confirmBar").style.display = "flex";
+      focusConsole();
+    }
+
+    function dismissConfirm() {
+      pendingConfirmFn = null;
+      document.getElementById("confirmBar").style.display = "none";
+    }
+
+    document.getElementById("confirmProceedBtn").addEventListener("click", async () => {
+      const fn = pendingConfirmFn;
+      dismissConfirm();
+      if (fn) await fn();
+    });
+
+    async function postAndPoll(url) {
+      dismissConfirm();
+      const statusEl = document.getElementById("jobStatus");
+      const boxEl = document.getElementById("consoleBox");
+      statusEl.textContent = "Starting...";
+      boxEl.textContent = `Sending POST ${url} ...`;
+      focusConsole();
+      try {
+        const res = await fetch(url, { method: "POST" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+          const msg = err.detail || `HTTP ${res.status}`;
+          statusEl.textContent = msg;
+          boxEl.textContent = `[error] ${msg} (HTTP ${res.status})`;
+          focusConsole();
+          return;
+        }
+        await pollJob();
+      } catch (e) {
+        statusEl.textContent = String(e);
+        boxEl.textContent = `[network error] ${e}`;
+        focusConsole();
+      }
+    }
+
     async function triggerAction(actionId, needsConfirm = false, promptText = "") {
-      if (needsConfirm && !window.confirm(promptText)) return;
       const url = `/api/actions/${actionId}${needsConfirm ? "?confirm=true" : ""}`;
-      const res = await fetch(url, { method: "POST" });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Request failed" }));
-        document.getElementById("jobStatus").textContent = err.detail || "Error";
+      if (needsConfirm) {
+        requestConfirm(promptText, () => postAndPoll(url));
         return;
       }
-      await pollJob();
+      await postAndPoll(url);
+    }
+
+    async function triggerBench(actionId, title) {
+      const tagEl = document.getElementById("benchTag");
+      const tag = (tagEl ? tagEl.value.trim() : "") || "live";
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(tag)) {
+        document.getElementById("jobStatus").textContent = "Tag must be 1-32 chars (A-Za-z0-9_-)";
+        focusConsole();
+        return;
+      }
+      const url = `/api/actions/${actionId}?confirm=true&tag=${encodeURIComponent(tag)}`;
+      requestConfirm(
+        `Run ${title} via grafana/k6 with tag '${tag}'? Requires Fuzz Mode (Rate Limit OFF).`,
+        () => postAndPoll(url)
+      );
     }
 
     async function restartService(service) {
-      const res = await fetch(`/api/services/${service}/restart`, { method: "POST" });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Request failed" }));
-        document.getElementById("jobStatus").textContent = err.detail || "Error";
-        return;
-      }
-      await pollJob();
+      await postAndPoll(`/api/services/${service}/restart`);
     }
 
     async function resetService(service) {
       const msg = RESET_NOTES[service] || `Force-recreate ${service} container (clears in-memory/ephemeral container state)?`;
-      if (!window.confirm(msg)) return;
-      const res = await fetch(`/api/services/${service}/reset?confirm=true`, { method: "POST" });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Request failed" }));
-        document.getElementById("jobStatus").textContent = err.detail || "Error";
-        return;
-      }
-      await pollJob();
+      requestConfirm(msg, () => postAndPoll(`/api/services/${service}/reset?confirm=true`));
     }
 
     refreshStatus();
