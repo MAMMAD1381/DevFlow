@@ -236,3 +236,7 @@ frontend/openapi.json
 playwright-report/
 test-results/
 blob-report/
+
+# k6 benchmark generated fixtures & raw summaries
+scripts/k6/bench_data.json
+scripts/k6/results/

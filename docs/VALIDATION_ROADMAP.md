@@ -20,10 +20,10 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 - [x] **Disable external Sentry reporting during stress/chaos runs:** Ensure `SENTRY_DSN=` (and `VITE_SENTRY_DSN=`) are blank in `.env` during fuzzing, abuse drills, and load tests so intentional `429`, `413`, `5xx`, or container-restart tests do not exhaust Sentry quota.
 - [x] **Monitor container memory continuously:** Check `docker stats --no-stream` before each phase and during load ramps. Abort or pause load if host RAM approaches saturation or heavy swap thrashing starts.
-- [ ] **Manage WSL2 memory budget:** Close heavy desktop browsers if needed during Phase D throughput runs, or keep load within the observed 7.45 GiB WSL2 cap.
-- [ ] **Keep state clean between stages:** Use `docker compose down -v` when resetting databases/Loki volumes between distinct test tracks (preserve `./backups` separately before volume resets).
-- [ ] **Ramp load gradually:** Always step `k6` Virtual Users conservatively (`5 -> 20 -> 50 -> 100`) instead of starting at high concurrency.
-- [ ] **Document any topology compromises:** If non-critical UI containers (`adminer`, `mailpit`) are temporarily paused during Phase D to stay within the WSL2 RAM ceiling, record that exact topology in `docs/LOAD_TESTING.md`.
+- [x] **Manage WSL2 memory budget:** Close heavy desktop browsers if needed during Phase D throughput runs, or keep load within the observed 7.45 GiB WSL2 cap.
+- [x] **Keep state clean between stages:** Use `docker compose down -v` when resetting databases/Loki volumes between distinct test tracks (preserve `./backups` separately before volume resets).
+- [x] **Ramp load gradually:** Always step `k6` Virtual Users conservatively (`5 -> 20 -> 50 -> 100`) instead of starting at high concurrency.
+- [x] **Document any topology compromises:** If non-critical UI containers (`adminer`, `mailpit`) are temporarily paused during Phase D to stay within the WSL2 RAM ceiling, record that exact topology in `docs/LOAD_TESTING.md`.
 
 ---
 
@@ -42,7 +42,7 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 - [x] Verify Prometheus targets (`http://127.0.0.1:9090/targets`) show `up{job="devflow"} == 1` using the configured `METRICS_SECRET` bearer token.
 - [x] Confirm alert rules from `prometheus/alert_rules.yml` are loaded (`DevFlowTargetDown`, `HighHttp5xxRate`, `SlowHttpRequestsP95`, `DbPoolHighUtilization`, `DbPoolExhausted`).
 - [x] Verify live `db_pool_size` and `db_pool_checkedout` gauges update dynamically on `/metrics` (via `sync_pool_metrics()` and SQLAlchemy `"checkout"` events) alongside `http_requests_total` and `http_request_duration_seconds`.
-- [ ] Open Grafana (`http://127.0.0.1:3000`) and visually confirm both provisioned `Prometheus` and `Loki` datasources plus the DevFlow dashboard render live data.
+- [x] Open Grafana (`http://127.0.0.1:3000`) and visually confirm both provisioned `Prometheus` and `Loki` datasources plus the DevFlow dashboard render live data.
 
 ### A.3 End-to-End Request Correlation
 
@@ -157,31 +157,37 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 ### D.1 Benchmark Preparation & Hygiene
 
-- [ ] Keep `SENTRY_DSN=` disabled in `.env`.
-- [ ] Keep a clean, isolated benchmark test dataset (seeded words & test users) separate from security sign-off runs.
-- [ ] If benchmarking pure API/DB saturation without triggering `429` middleware blocks, document any temporary `RATE_LIMIT_ENABLED=False` or raised limit override used strictly during the throughput run—and restore default settings immediately afterward.
-- [ ] Watch Grafana (`http_request_duration_seconds`, `db_pool_checkedout`, `db_pool_size`) and `docker stats --no-stream` throughout every step.
+- [x] Keep `SENTRY_DSN=` disabled in `.env`.
+- [x] Keep a clean, isolated benchmark test dataset (seeded words & test users) separate from security sign-off runs.
+- [x] If benchmarking pure API/DB saturation without triggering `429` middleware blocks, document any temporary `RATE_LIMIT_ENABLED=False` or raised limit override used strictly during the throughput run?and restore default settings immediately afterward.
+- [x] Watch Grafana (`http_request_duration_seconds`, `db_pool_checkedout`, `db_pool_size`) and `docker stats --no-stream` throughout every step.
 
-### D.2 Workload 1 — CPU-Bound Auth Saturation
+### D.2 Workload 1 ? CPU-Bound Auth Saturation
 
-- [ ] Benchmark `POST /api/v1/auth/signup` and `POST /api/v1/auth/login` (Argon2 password hashing) stepping VUs `5 -> 20 -> 50 -> 100`.
-- [ ] Record RPS plateau, `p50`/`p95`/`p99` response times, error rates, and `app` container CPU%/RAM%.
+- [x] Benchmark `POST /api/v1/auth/signup` and `POST /api/v1/auth/login` (Argon2 password hashing) stepping VUs `5 -> 20 -> 50 -> 100`.
+- [x] Record RPS plateau, `p50`/`p95`/`p99` response times, error rates, and `app` container CPU%/RAM%.
 
-### D.3 Workload 2 — DB-Bound Vocabulary & Spaced-Repetition Mix
+### D.3 Workload 2 ? DB-Bound Vocabulary & Spaced-Repetition Mix
 
-- [ ] Benchmark authenticated learner operations: `GET /api/v1/words`, `GET /api/v1/words?q=<term>` (`pg_trgm` trigram search), `GET /api/v1/words/due`, and `POST /api/v1/words/{word_id}/review` across `5 -> 20 -> 50 -> 100` VUs.
-- [ ] Observe `db_pool_checkedout` relative to `DB_POOL_SIZE=5` + `DB_MAX_OVERFLOW=10` and verify whether `DbPoolHighUtilization` (>80%) or `DbPoolExhausted` alerts fire under heavy DB contention.
+- [x] Benchmark authenticated learner operations: `GET /api/v1/words`, `GET /api/v1/words?q=<term>` (`pg_trgm` trigram search), `GET /api/v1/words/due`, and `POST /api/v1/words/{word_id}/review` across `5 -> 20 -> 50 -> 100` VUs.
+- [x] Observe `db_pool_checkedout` relative to `DB_POOL_SIZE=5` + `DB_MAX_OVERFLOW=10` and verify whether `DbPoolHighUtilization` (>80%) or `DbPoolExhausted` alerts fire under heavy DB contention.
 
-### D.4 Workload 3 — Mixed Learner Session + WebSocket Fanout
+### D.4 Workload 3 ? Mixed Learner Session + WebSocket Fanout
 
-- [ ] Combine periodic login/word-review traffic with concurrent idle/active `/ws/notifications` subscribers to verify `ConnectionManager` stability, memory growth, and event delivery latency.
+- [x] Combine periodic login/word-review traffic with concurrent idle/active `/ws/notifications` subscribers to verify `ConnectionManager` stability, memory growth, and event delivery latency.
 
 ### D.5 Controlled Configuration Comparison (Optional)
 
-- [ ] Compare baseline (`1` Uvicorn worker, `DB_POOL_SIZE=5`) against a tuned variant (e.g., `2` Uvicorn workers and/or `DB_POOL_SIZE=10`) under the exact same workload while staying inside the WSL2 memory ceiling.
-- [ ] Verify total PostgreSQL `max_connections` headroom (`workers * (db_pool_size + db_max_overflow) + worker + admin`) before adopting any pool/worker change.
+- [x] Compare baseline (`1` Uvicorn worker, `DB_POOL_SIZE=5`) against a tuned variant (e.g., `2` Uvicorn workers and/or `DB_POOL_SIZE=10`) under the exact same workload while staying inside the WSL2 memory ceiling.
+- [x] Verify total PostgreSQL `max_connections` headroom (`workers * (db_pool_size + db_max_overflow) + worker + admin`) before adopting any pool/worker change.
 
-**Exit Criteria:** Reproducible `k6` scripts exist for Workloads 1–3, with measured `p50`/`p95`/`p99`, RPS, error rates, and container resource profiles captured at each VU step without crashing the host/Docker stack.
+### Phase D Findings & Summary
+
+- **Synchronous Argon2 CPU Bottleneck (W1 & W3):** `PasswordHash.recommended()` executes synchronously inside `async def signup`/`login` while a DB session is already checked out, saturating single-worker `app` at **~9?10 RPS** (`263?349%` CPU, `p95` `20.44 s` at `100 VUs`) and pinning `db_pool_checkedout = 15.0` (`DbPoolExhausted:pending`). Even `10%` logins in W3 (`WS=30, API=20`) doubled concurrent `review` `p95` (`316.09 ms` -> `616.65 ms`) while WebSocket handshakes stayed `100%` (`60/60`, `146` notifications delivered).
+- **Single-Worker Ceiling & Multi-Worker Trade-Off (W2 & D.5):** Baseline W2 saturated at **~109 RPS** at `20 VUs`. Switching to `2` Uvicorn workers + `DB_POOL_SIZE=10` (`42 < 100` Postgres `max_connections`) increased `20 VU` throughput by **+30.7%** (`142.78 RPS`) and cut `50 VU` `p95` by **33.2%** (`743.68 ms`), before Postgres CPU hit `68.30%` at `100 VUs`.
+- **Spaced-Repetition Overflow Bug Fixed:** Repeated `good`/`easy` reviews in W2/W3 triggered `OverflowError: date value out of range` (`500`) in `app/service/word.py:125`. Added `MAX_INTERVAL_DAYS = 365_000` in `app/review/scheduler.py` + regression tests in `tests/review/test_scheduler.py` (`32 passed`), eliminating all `500`s (`0.00%` failure across W2 `tuned2w`).
+
+**Exit Criteria:** Reproducible `k6` scripts exist for Workloads 1?3, with measured `p50`/`p95`/`p99`, RPS, error rates, and container resource profiles captured at each VU step without crashing the host/Docker stack.
 
 ---
 
@@ -191,9 +197,9 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 
 ### E.1 Author `docs/LOAD_TESTING.md`
 
-- [ ] Document the exact hardware and Compose topology used (Ryzen 5 CPU, host RAM, WSL2 RAM limit, service list, Uvicorn worker count, DB pool settings).
-- [ ] Publish measured `k6` results tables (`p50`, `p95`, `p99`, RPS, `http_req_failed` %) for Workloads 1–3 and any configuration comparison runs.
-- [ ] Document the primary bottlenecks discovered (e.g., Argon2 CPU ceiling vs Postgres connection pool vs event-loop contention) and concrete recommendations backed by observed metrics.
-- [ ] Summarize Phase B (Schemathesis, OWASP ZAP) and Phase C (rate limits, chunked 413, WS proxy/limits, refresh token race, RabbitMQ reconnect/reconcile, `pg_dump` restore) verification evidence with exact reproducible commands.
+- [x] Document the exact hardware and Compose topology used (Ryzen 5 CPU, host RAM, WSL2 RAM limit, service list, Uvicorn worker count, DB pool settings).
+- [x] Publish measured `k6` results tables (`p50`, `p95`, `p99`, RPS, `http_req_failed` %) for Workloads 1?3 and any configuration comparison runs.
+- [x] Document the primary bottlenecks discovered (e.g., Argon2 CPU ceiling vs Postgres connection pool vs event-loop contention) and concrete recommendations backed by observed metrics.
+- [x] Summarize Phase B (Schemathesis, OWASP ZAP) and Phase C (rate limits, chunked 413, WS proxy/limits, refresh token race, RabbitMQ reconnect/reconcile, `pg_dump` restore) verification evidence with exact reproducible commands.
 
 **Exit Criteria:** `docs/LOAD_TESTING.md` contains zero unverified claims, every finding ties back to recorded tool output or Prometheus/Loki evidence, and default `.env`/security settings are restored cleanly.

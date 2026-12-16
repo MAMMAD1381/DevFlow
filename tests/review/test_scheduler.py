@@ -1,8 +1,15 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.review.scheduler import VALID_RATINGS, Rating, next_interval
+from app.review.scheduler import (
+    MAX_INTERVAL_DAYS,
+    VALID_RATINGS,
+    Rating,
+    next_interval,
+)
 
 
 @pytest.mark.parametrize(
@@ -115,3 +122,18 @@ def test_property_negative_intervals_always_rejected(current_interval: int):
 def test_property_booleans_rejected_as_intervals(flag: bool):
     with pytest.raises(TypeError):
         next_interval(flag, "good")  # type: ignore[arg-type]
+
+
+def test_repeated_easy_reviews_never_overflow_datetime():
+    interval = 0
+    for _ in range(50):
+        interval = next_interval(interval, "easy")
+        assert 0 <= interval <= MAX_INTERVAL_DAYS
+        scheduled = datetime.now(UTC) + timedelta(days=interval)
+        assert scheduled.year < 4000
+
+
+def test_legacy_oversized_interval_clamped_to_max():
+    assert next_interval(2_000_000, "good") == MAX_INTERVAL_DAYS
+    assert next_interval(2_000_000, "easy") == MAX_INTERVAL_DAYS
+    assert next_interval(2_000_000, "again") == 0
