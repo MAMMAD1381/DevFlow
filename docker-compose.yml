@@ -211,6 +211,7 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - devflow-grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
       - loki
@@ -235,3 +236,4 @@ services:
 volumes:
   devflow-postgres-data:
   devflow-loki-data:
+  devflow-grafana-data:
