@@ -37,16 +37,13 @@ VAL_COMPOSE = [
     "--profile",
     "tracing",
 ]
-PROF_COMPOSE = [
-    "docker",
-    "compose",
-    "-f",
-    "docker-compose.yml",
-    "-f",
-    "docker-compose.profiling.yml",
-    "--profile",
-    "profiling",
-]
+PROF_ARGS = ["-f", "docker-compose.profiling.yml", "--profile", "profiling"]
+
+
+def _compose_for(base_mode: str, pyroscope: bool = False) -> list[str]:
+    base = BASE_COMPOSE if base_mode == "normal" else VAL_COMPOSE
+    return [*base, *PROF_ARGS] if pyroscope else list(base)
+
 
 ALL_SERVICES = (
     "app",
@@ -57,6 +54,8 @@ ALL_SERVICES = (
     "redis",
     "rabbitmq",
     "prometheus",
+    "postgres-exporter",
+    "redis-exporter",
     "loki",
     "promtail",
     "grafana",
@@ -246,7 +245,8 @@ async def _get_runtime_flags(app_running: bool) -> dict[str, object] | None:
         "'environment': settings.environment, "
         "'rate_limit_enabled': settings.rate_limit_enabled, "
         "'sentry_enabled': bool(settings.sentry_dsn), "
-        "'otel_endpoint': settings.otel_exporter_otlp_endpoint or ''"
+        "'otel_endpoint': settings.otel_exporter_otlp_endpoint or '', "
+        "'pyroscope_enabled': bool(settings.pyroscope_server_address)"
         "}))"
     )
     rc, out, _ = await _capture(
@@ -282,19 +282,34 @@ async def _detect_compose_mode() -> tuple[list[str], dict[str, str], tuple[str, 
         str(item.get("Service", "")): str(item.get("State", "")) for item in items
     }
     app_running = states.get("app") == "running"
+    pyroscope = states.get("pyroscope") == "running"
     flags = await _get_runtime_flags(app_running)
     if flags is not None:
         if not flags.get("rate_limit_enabled", True):
-            return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "false"}, ()
+            return (
+                _compose_for("fuzz", pyroscope),
+                {"VALIDATION_RATE_LIMIT_ENABLED": "false"},
+                (),
+            )
         if not flags.get("sentry_enabled") and "tempo" in str(
             flags.get("otel_endpoint", "")
         ):
-            return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
+            return (
+                _compose_for("validation", pyroscope),
+                {"VALIDATION_RATE_LIMIT_ENABLED": "true"},
+                (),
+            )
     if states.get("tempo") == "running":
-        return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
-    if states.get("pyroscope") == "running":
-        return PROF_COMPOSE, {}, ("VALIDATION_RATE_LIMIT_ENABLED",)
-    return BASE_COMPOSE, {}, ("VALIDATION_RATE_LIMIT_ENABLED",)
+        return (
+            _compose_for("validation", pyroscope),
+            {"VALIDATION_RATE_LIMIT_ENABLED": "true"},
+            (),
+        )
+    return (
+        _compose_for("normal", pyroscope),
+        {},
+        ("VALIDATION_RATE_LIMIT_ENABLED",),
+    )
 
 
 def _probe_nginx_sync() -> list[str]:
@@ -337,43 +352,25 @@ def _probe_nginx_sync() -> list[str]:
     return lines
 
 
-async def _action_mode_normal() -> int:
-    await _run_step([*BASE_COMPOSE, "stop", "tempo", "pyroscope"], ignore_error=True)
+async def _apply_mode(base_mode: str, *, pyroscope: bool = False) -> int:
+    if base_mode == "normal":
+        await _run_step([*BASE_COMPOSE, "stop", "tempo"], ignore_error=True)
+    if not pyroscope:
+        await _run_step([*BASE_COMPOSE, "stop", "pyroscope"], ignore_error=True)
+
+    env_ovr: dict[str, str] = {}
+    unset_vars: tuple[str, ...] = ()
+    if base_mode == "validation":
+        env_ovr = {"VALIDATION_RATE_LIMIT_ENABLED": "true"}
+    elif base_mode == "fuzz":
+        env_ovr = {"VALIDATION_RATE_LIMIT_ENABLED": "false"}
+    else:
+        unset_vars = ("VALIDATION_RATE_LIMIT_ENABLED",)
+
     rc = await _run_step(
-        [*BASE_COMPOSE, "up", "-d"],
-        unset_env=("VALIDATION_RATE_LIMIT_ENABLED",),
-    )
-    if rc != 0:
-        return rc
-    return await _run_step([*BASE_COMPOSE, "restart", "nginx"])
-
-
-async def _action_mode_validation() -> int:
-    await _run_step([*BASE_COMPOSE, "stop", "pyroscope"], ignore_error=True)
-    rc = await _run_step(
-        [*VAL_COMPOSE, "up", "-d"],
-        env_overrides={"VALIDATION_RATE_LIMIT_ENABLED": "true"},
-    )
-    if rc != 0:
-        return rc
-    return await _run_step([*BASE_COMPOSE, "restart", "nginx"])
-
-
-async def _action_mode_profiling() -> int:
-    await _run_step([*BASE_COMPOSE, "stop", "tempo"], ignore_error=True)
-    rc = await _run_step(
-        [*PROF_COMPOSE, "up", "-d", "--build"],
-        unset_env=("VALIDATION_RATE_LIMIT_ENABLED",),
-    )
-    if rc != 0:
-        return rc
-    return await _run_step([*BASE_COMPOSE, "restart", "nginx"])
-
-
-async def _action_mode_fuzz() -> int:
-    rc = await _run_step(
-        [*VAL_COMPOSE, "up", "-d"],
-        env_overrides={"VALIDATION_RATE_LIMIT_ENABLED": "false"},
+        [*_compose_for(base_mode, pyroscope), "up", "-d"],
+        env_overrides=env_ovr,
+        unset_env=unset_vars,
     )
     if rc != 0:
         return rc
@@ -717,12 +714,14 @@ async def _reset_single_service(service: str) -> int:
             [*BASE_COMPOSE, "exec", "-T", "redis", "redis-cli", "FLUSHDB"]
         )
 
-    if compose_cmd == VAL_COMPOSE or service == "tempo":
-        target_compose = VAL_COMPOSE
-    elif compose_cmd == PROF_COMPOSE or service == "pyroscope":
-        target_compose = PROF_COMPOSE
+    has_tracing = "tracing" in compose_cmd
+    has_profiling = "profiling" in compose_cmd
+    if service == "tempo":
+        target_compose = _compose_for("validation", has_profiling)
+    elif service == "pyroscope":
+        target_compose = _compose_for("validation" if has_tracing else "normal", True)
     else:
-        target_compose = BASE_COMPOSE
+        target_compose = compose_cmd
 
     rc = await _run_step(
         [*target_compose, "up", "-d", "--force-recreate", "--no-deps", service],
@@ -736,16 +735,14 @@ async def _reset_single_service(service: str) -> int:
     return 0
 
 
+MODES: dict[str, tuple[str, str]] = {
+    "mode_normal": ("normal", "Switch to Normal Mode"),
+    "mode_validation": ("validation", "Switch to Validation Mode"),
+    "mode_fuzz": ("fuzz", "Switch to Fuzz Mode (Rate Limit OFF)"),
+}
+
 ActionHandler = Callable[[], Awaitable[int]]
 ACTIONS: dict[str, tuple[str, bool, ActionHandler]] = {
-    "mode_normal": ("Switch to Normal Mode", False, _action_mode_normal),
-    "mode_validation": ("Switch to Validation Mode", False, _action_mode_validation),
-    "mode_profiling": (
-        "Switch to Profiling Lab (Pyroscope ON)",
-        False,
-        _action_mode_profiling,
-    ),
-    "mode_fuzz": ("Switch to Fuzz Mode (Rate Limit OFF)", False, _action_mode_fuzz),
     "rebuild_app": ("Rebuild App + Worker (Keep Mode)", False, _action_rebuild_app),
     "stop_stack": ("Stop All Containers", False, _action_stop_stack),
     "reset_volumes": ("Reset Stack & Delete Volumes", True, _action_reset_volumes),
@@ -881,8 +878,6 @@ async def api_status() -> JSONResponse:
         and services.get("tempo", {}).get("state") == "running"
     ):
         mode = "validation"
-    elif services.get("pyroscope", {}).get("state") == "running":
-        mode = "profiling"
     else:
         mode = "normal"
 
@@ -971,7 +966,16 @@ async def run_action(
     action_id: str,
     confirm: bool = Query(default=False),
     tag: str = Query(default="live"),
+    pyroscope: bool = Query(default=False),
 ) -> JSONResponse:
+    if action_id in MODES:
+        base_mode, base_label = MODES[action_id]
+        label = f"{base_label} + Pyroscope" if pyroscope else base_label
+        return await _start_job(
+            label,
+            lambda: _apply_mode(base_mode, pyroscope=pyroscope),
+        )
+
     if action_id in _BENCH_WORKLOADS:
         if not confirm:
             raise HTTPException(status_code=400, detail="Confirmation required")
