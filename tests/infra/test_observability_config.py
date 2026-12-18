@@ -70,6 +70,29 @@ def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
     ):
         assert service in compose
     assert "./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro" in compose
+    assert "./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro" in compose
+
+
+def test_rabbitmq_prometheus_is_enabled_scraped_and_graphed():
+    plugins = Path("rabbitmq/enabled_plugins").read_text(encoding="utf-8")
+    assert "rabbitmq_management" in plugins
+    assert "rabbitmq_prometheus" in plugins
+
+    prom_yml = Path("prometheus.yml").read_text(encoding="utf-8")
+    assert 'job_name: "rabbitmq"' in prom_yml
+    assert "rabbitmq:15692" in prom_yml
+
+    dashboard = Path("grafana/provisioning/dashboards/devflow.json").read_text(
+        encoding="utf-8"
+    )
+    for metric in (
+        "rabbitmq_queue_messages_ready",
+        "rabbitmq_queue_messages_unacked",
+        "rabbitmq_queue_consumers",
+        "rabbitmq_channel_messages_published_total",
+        "rabbitmq_channel_messages_acked_total",
+    ):
+        assert metric in dashboard
 
 
 def test_alert_thresholds_doc_covers_required_scenarios():
@@ -80,3 +103,4 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "Grafana" in doc
     assert "Mailpit" in doc
     assert "Loki" in doc
+    assert "rabbitmq_queue_messages_ready" in doc

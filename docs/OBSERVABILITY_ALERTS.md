@@ -25,6 +25,14 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 {compose_service=~"app|worker"} | json | trace_id="<32-hex-trace-id>"
 ```
 
+## RabbitMQ Metrics (`rabbitmq_prometheus`)
+
+`rabbitmq` enables `rabbitmq_prometheus` via `rabbitmq/enabled_plugins` and exposes Prometheus metrics internally on `rabbitmq:15692/metrics` (scraped by Prometheus job `rabbitmq`).
+
+- **Queue backlog:** `rabbitmq_queue_messages_ready` and `rabbitmq_queue_messages_unacked` (for `devflow_notifications`).
+- **Consumer health:** `rabbitmq_queue_consumers` (drops to `0` if `worker` stops or disconnects).
+- **Throughput:** `rate(rabbitmq_channel_messages_published_total[1m])` vs `rate(rabbitmq_channel_messages_acked_total[1m])`.
+
 ## Triage Steps When an Alert Fires
 
 1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).

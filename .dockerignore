@@ -16,6 +16,7 @@ nginx/
 grafana/
 prometheus/
 loki/
+rabbitmq/
 docs/
 tests/
 backups/

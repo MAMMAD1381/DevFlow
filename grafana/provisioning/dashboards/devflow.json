@@ -2,16 +2,23 @@
   "id": null,
   "uid": "devflow",
   "title": "DevFlow",
-  "tags": ["devflow"],
+  "tags": [
+    "devflow"
+  ],
   "timezone": "browser",
   "schemaVersion": 38,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "panels": [
     {
       "type": "stat",
       "title": "Request Rate",
-      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 3},
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
       "targets": [
         {
           "expr": "sum(rate(http_requests_total[1m]))",
@@ -22,7 +29,12 @@
     {
       "type": "stat",
       "title": "Error Rate",
-      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 3},
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
       "targets": [
         {
           "expr": "sum(rate(http_requests_total{status=~\"5..\"}[1m]))",
@@ -33,7 +45,12 @@
     {
       "type": "stat",
       "title": "DB Pool Checked Out",
-      "gridPos": {"x": 8, "y": 0, "w": 4, "h": 3},
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
       "targets": [
         {
           "expr": "db_pool_checkedout",
@@ -42,9 +59,46 @@
       ]
     },
     {
+      "type": "stat",
+      "title": "RabbitMQ Queue Ready",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_queue_messages_ready)",
+          "legendFormat": "ready"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "RabbitMQ Consumers",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_queue_consumers)",
+          "legendFormat": "consumers"
+        }
+      ]
+    },
+    {
       "type": "graph",
       "title": "Request Duration",
-      "gridPos": {"x": 0, "y": 3, "w": 8, "h": 6},
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 10,
+        "h": 6
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))",
@@ -55,13 +109,68 @@
     {
       "type": "graph",
       "title": "DB Pool Size vs Checked Out",
-      "gridPos": {"x": 8, "y": 3, "w": 8, "h": 6},
+      "gridPos": {
+        "x": 10,
+        "y": 3,
+        "w": 10,
+        "h": 6
+      },
       "targets": [
-        {"expr": "db_pool_size", "legendFormat": "pool size"},
-        {"expr": "db_pool_checkedout", "legendFormat": "checked out"}
+        {
+          "expr": "db_pool_size",
+          "legendFormat": "pool size"
+        },
+        {
+          "expr": "db_pool_checkedout",
+          "legendFormat": "checked out"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "RabbitMQ Queue Backlog",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 10,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum by (queue) (rabbitmq_queue_messages_ready)",
+          "legendFormat": "{{queue}} ready"
+        },
+        {
+          "expr": "sum by (queue) (rabbitmq_queue_messages_unacked)",
+          "legendFormat": "{{queue}} unacked"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "RabbitMQ Message Rate",
+      "gridPos": {
+        "x": 10,
+        "y": 9,
+        "w": 10,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(rabbitmq_channel_messages_published_total[1m]))",
+          "legendFormat": "published/s"
+        },
+        {
+          "expr": "sum(rate(rabbitmq_channel_messages_acked_total[1m]))",
+          "legendFormat": "acked/s"
+        }
       ]
     }
   ],
-  "templating": {"list": []},
-  "annotations": {"list": []}
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
 }
