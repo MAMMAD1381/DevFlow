@@ -1,10 +1,10 @@
 from pathlib import Path
 
 
-def test_prometheus_config_wires_alert_rules_and_alertmanager():
+def test_prometheus_config_wires_alert_rules_without_alertmanager():
     prom_yml = Path("prometheus.yml").read_text(encoding="utf-8")
     assert "/etc/prometheus/alert_rules.yml" in prom_yml
-    assert "alertmanager:9093" in prom_yml
+    assert "alertmanager" not in prom_yml
 
     rules = Path("prometheus/alert_rules.yml").read_text(encoding="utf-8")
     for expected_alert in (
@@ -25,10 +25,14 @@ def test_prometheus_config_wires_alert_rules_and_alertmanager():
         assert expected_metric in rules
 
 
-def test_alertmanager_config_defines_default_route_and_receiver():
-    am_yml = Path("alertmanager/alertmanager.yml").read_text(encoding="utf-8")
-    assert "receiver: devflow-default" in am_yml
-    assert "name: devflow-default" in am_yml
+def test_grafana_provisions_mailpit_alerting_contact_point():
+    alerting_yml = Path("grafana/provisioning/alerting/alerting.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "name: DevFlow Mailpit" in alerting_yml
+    assert "type: email" in alerting_yml
+    assert "alerts@devflow.local" in alerting_yml
+    assert "receiver: DevFlow Mailpit" in alerting_yml
 
 
 def test_loki_and_promtail_configs_are_wired():
@@ -53,9 +57,17 @@ def test_grafana_provisions_loki_alongside_default_prometheus():
     assert "http://loki:3100" in ds_yml
 
 
-def test_compose_includes_loki_promtail_and_alertmanager():
+def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
     compose = Path("docker-compose.yml").read_text(encoding="utf-8")
-    for service in ("alertmanager:", "loki:", "promtail:", "devflow-loki-data:"):
+    assert "alertmanager:" not in compose
+    assert "GF_SMTP_ENABLED=true" in compose
+    assert "GF_SMTP_HOST=mailpit:1025" in compose
+    for service in (
+        "loki:",
+        "promtail:",
+        "devflow-loki-data:",
+        "devflow-grafana-data:",
+    ):
         assert service in compose
     assert "./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro" in compose
 
@@ -65,4 +77,6 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "DbPoolExhausted" in doc
     assert "HighHttp5xxRate" in doc
     assert "SlowHttpRequestsP95" in doc
+    assert "Grafana" in doc
+    assert "Mailpit" in doc
     assert "Loki" in doc

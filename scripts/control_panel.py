@@ -47,7 +47,6 @@ ALL_SERVICES = (
     "redis",
     "rabbitmq",
     "prometheus",
-    "alertmanager",
     "loki",
     "promtail",
     "grafana",
@@ -73,13 +72,7 @@ SERVICE_LINKS = [
         "id": "prometheus",
         "name": "Prometheus",
         "url": "http://127.0.0.1:9090",
-        "desc": "Metrics & alert rule targets",
-    },
-    {
-        "id": "alertmanager",
-        "name": "Alertmanager",
-        "url": "http://127.0.0.1:9093",
-        "desc": "Alert routing UI",
+        "desc": "Metrics & rule targets",
     },
     {
         "id": "jaeger",

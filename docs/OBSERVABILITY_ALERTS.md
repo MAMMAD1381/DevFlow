@@ -1,6 +1,6 @@
 # Observability & Alerting Thresholds
 
-Prometheus evaluates alerting rules defined in `prometheus/alert_rules.yml` every `15s` and routes firing alerts to Alertmanager (`alertmanager/alertmanager.yml`).
+Prometheus evaluates metric alerting rules defined in `prometheus/alert_rules.yml` every `15s`, while **Grafana Alerting** (`grafana/provisioning/alerting/alerting.yml`) handles interactive rules, notification routing, and delivery (wired locally to **Mailpit** via `mailpit:1025`).
 
 ## Alert Thresholds
 
@@ -27,7 +27,7 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 
 ## Triage Steps When an Alert Fires
 
-1. **Check firing alerts:** Open Alertmanager at `http://localhost:9093` or Prometheus Alerts at `http://localhost:9090/alerts`.
+1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).
 2. **Correlate metrics & logs:** Open Grafana (`http://localhost:3000`) → **Explore** → select **Loki** and filter `{compose_service="app", level="ERROR"}` to extract `request_id` and `trace_id`.
 3. **Inspect DB pool pressure:** Compare `db_pool_checkedout` vs `db_pool_size` (`5` base + `10` overflow per replica by default) and check slow queries or long-held transactions.
-4. **Configure external paging (production):** Replace the no-op `devflow-default` receiver in `alertmanager/alertmanager.yml` with `slack_configs`, `pagerduty_configs`, or `email_configs`.
+4. **Configure external paging (production):** Add a Telegram, Slack, PagerDuty, or production SMTP contact point inside Grafana **Alerting -> Contact points** (or provision it in `grafana/provisioning/alerting/alerting.yml`).

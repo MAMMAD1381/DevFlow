@@ -190,14 +190,14 @@ jobs:
             exit 1
           fi
 
-      - name: Verify observability stack (alert rules, Alertmanager, Loki)
+      - name: Verify observability stack (alert rules, Grafana, Loki)
         run: |
           echo "=== Prometheus alert rules loaded ==="
           RULES_JSON=$(curl -sf http://localhost:9090/api/v1/rules)
           echo "$RULES_JSON" | grep -q "DevFlowTargetDown"
 
-          echo "=== Alertmanager readiness ==="
-          curl -sf http://localhost:9093/-/ready > /dev/null
+          echo "=== Grafana readiness ==="
+          curl -sf http://localhost:3000/api/health | grep -q "ok"
 
           echo "=== Wait for Loki readiness ==="
           for i in $(seq 1 20); do

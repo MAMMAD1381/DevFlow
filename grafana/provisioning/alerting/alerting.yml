@@ -1,0 +1,22 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: DevFlow Mailpit
+    receivers:
+      - uid: devflow_mailpit_email
+        type: email
+        settings:
+          addresses: alerts@devflow.local
+          singleEmail: false
+          disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: DevFlow Mailpit
+    group_by:
+      - grafana_folder
+      - alertname
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h

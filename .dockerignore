@@ -16,7 +16,6 @@ nginx/
 grafana/
 prometheus/
 loki/
-alertmanager/
 docs/
 tests/
 backups/

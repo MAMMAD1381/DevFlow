@@ -82,10 +82,9 @@ uv sync --default-index https://pypi.org/simple
 | `redis` | `127.0.0.1:6379` | Sliding-window rate limit & WebSocket counter store |
 | `rabbitmq` | `127.0.0.1:5672` / `15672` | AMQP broker & management UI |
 | `mailpit` | `127.0.0.1:1025` / `8025` | Local SMTP capture & web inbox |
-| `prometheus` | `127.0.0.1:9090` | Metrics scraper & alert rule evaluator |
-| `alertmanager` | `127.0.0.1:9093` | Alert routing (`devflow-default`) |
+| `prometheus` | `127.0.0.1:9090` | Metrics scraper & rule evaluator |
 | `loki` | `127.0.0.1:3100` | Structured log aggregation |
-| `grafana` | `127.0.0.1:3000` | Dashboards (`Prometheus` default + `Loki` provisioned) |
+| `grafana` | `127.0.0.1:3000` | Dashboards & Alerting (`Prometheus`, `Loki`, `Mailpit` SMTP) |
 | `jaeger` *(profile: `tracing`)* | `127.0.0.1:16686` / `4318` | OpenTelemetry UI & OTLP/HTTP collector |
 
 Internal-only services without published host ports: `app` (`8000`), `frontend` (`80`), `worker`, and `promtail`.

@@ -166,18 +166,6 @@ services:
       - ./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
     depends_on:
       - app
-      - alertmanager
-
-  alertmanager:
-    image: prom/alertmanager:v0.27.0
-    container_name: devflow-alertmanager
-    ports:
-      - "127.0.0.1:9093:9093"
-    volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-    command:
-      - "--config.file=/etc/alertmanager/alertmanager.yml"
-      - "--storage.path=/alertmanager"
 
   loki:
     image: grafana/loki:3.1.1
@@ -209,12 +197,18 @@ services:
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-devflow-local-admin}
       - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SMTP_ENABLED=true
+      - GF_SMTP_HOST=mailpit:1025
+      - GF_SMTP_FROM_ADDRESS=alerts@devflow.local
+      - GF_SMTP_FROM_NAME=DevFlow Grafana Alerts
+      - GF_SMTP_SKIP_VERIFY=true
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - devflow-grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
       - loki
+      - mailpit
 
   mailpit:
     image: axllent/mailpit:v1.21
