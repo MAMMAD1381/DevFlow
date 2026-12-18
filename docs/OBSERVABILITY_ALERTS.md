@@ -9,8 +9,8 @@ Prometheus evaluates metric alerting rules defined in `prometheus/alert_rules.ym
 | `DevFlowTargetDown` | `up{job="devflow"} == 0` | `1m` | `critical` | API container is down, unreachable from Prometheus, or `/metrics` auth is misconfigured. |
 | `HighHttp5xxRate` | `sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))` | `> 0.05` (5%) for `2m` | `critical` | Sustained server-side failures affecting users (exceptions, broken DB/Redis dependencies). |
 | `SlowHttpRequestsP95` | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))` | `> 1.0s` for `5m` | `warning` | Tail latency degradation before timeouts cascade. |
-| `DbPoolHighUtilization` | `db_pool_checkedout / db_pool_size` | `> 0.8` (80%) for `2m` | `warning` | Early warning before request handlers block waiting for SQLAlchemy pool slots. |
-| `DbPoolExhausted` | `db_pool_checkedout / db_pool_size` | `>= 1.0` (100%) for `1m` | `critical` | All primary pool connections checked out; requests may block or time out. |
+| `DbPoolHighUtilization` | `db_pool_checkedout / (db_pool_size + db_pool_max_overflow)` | `> 0.8` (80%) for `2m` | `warning` | Early warning before request handlers block waiting for SQLAlchemy pool + overflow slots. |
+| `DbPoolExhausted` | `db_pool_checkedout / (db_pool_size + db_pool_max_overflow)` | `>= 1.0` (100%) for `1m` | `critical` | All primary and overflow pool connections checked out; requests may block or time out. |
 
 ## Log Aggregation (Loki + Promtail)
 
@@ -41,5 +41,5 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 
 1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).
 2. **Correlate metrics, logs & traces:** Open Grafana (`http://localhost:3000`) -> **Explore** -> select **Loki**, filter `{compose_service="app", level="ERROR"}`, and click **View in Tempo** next to `trace_id` (requires the `tracing` profile / Tempo running) to view the full API -> DB -> RabbitMQ -> Worker waterfall.
-3. **Inspect DB pool pressure:** Compare `db_pool_checkedout` vs `db_pool_size` (`5` base + `10` overflow per replica by default) and check slow queries or long-held transactions.
+3. **Inspect DB pool pressure:** Compare `db_pool_checkedout` vs `db_pool_size + db_pool_max_overflow` (`5` base + `10` overflow = `15` per replica by default) and check slow queries or long-held transactions.
 4. **Configure external paging (production):** Add a Telegram, Slack, PagerDuty, or production SMTP contact point inside Grafana **Alerting -> Contact points** (or provision it in `grafana/provisioning/alerting/alerting.yml`).

@@ -22,6 +22,11 @@ DB_POOL_SIZE = Gauge(
     "Database pool size",
 )
 
+DB_POOL_MAX_OVERFLOW = Gauge(
+    "db_pool_max_overflow",
+    "Database pool max overflow connections",
+)
+
 
 def metrics_output() -> bytes:
     return generate_latest()

@@ -134,7 +134,7 @@ async def test_metrics_syncs_dynamic_db_pool_gauges(client, monkeypatch):
     from sqlalchemy.pool import QueuePool
 
     import app.database as database_module
-    from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_SIZE
+    from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_MAX_OVERFLOW, DB_POOL_SIZE
 
     class _DummyConn:
         def rollback(self):
@@ -159,8 +159,10 @@ async def test_metrics_syncs_dynamic_db_pool_gauges(client, monkeypatch):
         )
         assert resp_active.status_code == 200
         assert "db_pool_size 4.0" in resp_active.text
+        assert "db_pool_max_overflow 2.0" in resp_active.text
         assert "db_pool_checkedout 1.0" in resp_active.text
         assert DB_POOL_SIZE._value.get() == 4.0
+        assert DB_POOL_MAX_OVERFLOW._value.get() == 2.0
         assert DB_POOL_CHECKEDOUT._value.get() == 1.0
     finally:
         conn.close()
@@ -171,5 +173,37 @@ async def test_metrics_syncs_dynamic_db_pool_gauges(client, monkeypatch):
     )
     assert resp_idle.status_code == 200
     assert "db_pool_checkedout 0.0" in resp_idle.text
+    assert DB_POOL_CHECKEDOUT._value.get() == 0.0
+    fake_pool.dispose()
+
+
+def test_db_pool_checkout_and_checkin_hooks_update_gauges():
+    from sqlalchemy.pool import QueuePool
+
+    import app.database as database_module
+    from app.metrics import DB_POOL_CHECKEDOUT, DB_POOL_MAX_OVERFLOW, DB_POOL_SIZE
+
+    class _DummyConn:
+        def rollback(self):
+            return None
+
+        def close(self):
+            return None
+
+    fake_pool = QueuePool(_DummyConn, pool_size=2, max_overflow=3)
+    database_module.attach_pool_metric_listeners(fake_pool, target_pool=fake_pool)
+
+    conns = [fake_pool.connect() for _ in range(4)]
+    try:
+        assert DB_POOL_SIZE._value.get() == 2.0
+        assert DB_POOL_MAX_OVERFLOW._value.get() == 3.0
+        assert DB_POOL_CHECKEDOUT._value.get() == 4.0
+
+        conns.pop().close()
+        assert DB_POOL_CHECKEDOUT._value.get() == 3.0
+    finally:
+        for conn in conns:
+            conn.close()
+
     assert DB_POOL_CHECKEDOUT._value.get() == 0.0
     fake_pool.dispose()

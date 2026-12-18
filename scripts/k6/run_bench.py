@@ -19,7 +19,7 @@ RESULTS_DIR = K6_DIR / "results"
 def _sample_prometheus() -> dict[str, object]:
     out: dict[str, object] = {}
     with httpx.Client(base_url="http://127.0.0.1:9090", timeout=3.0) as client:
-        for metric in ("db_pool_checkedout", "db_pool_size"):
+        for metric in ("db_pool_checkedout", "db_pool_size", "db_pool_max_overflow"):
             r = client.get("/api/v1/query", params={"query": metric})
             if r.status_code == 200:
                 res = r.json().get("data", {}).get("result", [])

@@ -28,7 +28,7 @@ All four signals unified inside **Grafana** (`http://127.0.0.1:3000`):
   Replace `jaeger` with `grafana/tempo` backed by a persistent volume, wire it as a Grafana datasource (`trace_id` link from Loki logs -> Tempo waterfall), and update `scripts/control_panel.py`.
 - [x] **Step 4 - Add Pyroscope (Continuous Profiling Lab):**
   Add `grafana/pyroscope` + `pyroscope-io` Python instrumentation as an educational lab, run `k6` load, and inspect CPU flamegraphs inside Grafana.
-- [ ] **Step 5 - Fix Existing DB Pool Gauge Bug (`docs/LOAD_TESTING.md` #3):**
+- [x] **Step 5 - Fix Existing DB Pool Gauge Bug (`docs/LOAD_TESTING.md` #3):**
   Hook SQLAlchemy's `"checkin"` event alongside `"checkout"` in `app/database.py` so `db_pool_checkedout` drops back to `0` when idle, and update `DbPoolExhausted` alert math to reflect `pool_size + max_overflow`.
 
 ---

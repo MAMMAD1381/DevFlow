@@ -21,8 +21,15 @@ def test_prometheus_config_wires_alert_rules_without_alertmanager():
         "http_request_duration_seconds_bucket",
         "db_pool_checkedout",
         "db_pool_size",
+        "db_pool_max_overflow",
     ):
         assert expected_metric in rules
+    assert "db_pool_size + db_pool_max_overflow" in rules
+
+    dashboard = Path("grafana/provisioning/dashboards/devflow.json").read_text(
+        encoding="utf-8"
+    )
+    assert "db_pool_size + db_pool_max_overflow" in dashboard
 
 
 def test_grafana_provisions_mailpit_alerting_contact_point():
