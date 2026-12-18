@@ -1,0 +1,220 @@
+{
+  "id": null,
+  "uid": "devflow-infra",
+  "title": "DevFlow - Data & Broker Infra",
+  "tags": ["devflow", "infra", "postgres", "redis", "rabbitmq"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "PG Connections (devflow)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4},
+      "targets": [
+        {
+          "expr": "sum(pg_stat_database_numbackends{datname=\"devflow\"})",
+          "legendFormat": "connections"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "PG Cache Hit %",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 4},
+      "fieldConfig": {"defaults": {"unit": "percent"}},
+      "targets": [
+        {
+          "expr": "100 * (sum(pg_stat_database_blks_hit{datname=\"devflow\"}) / clamp_min(sum(pg_stat_database_blks_hit{datname=\"devflow\"}) + sum(pg_stat_database_blks_read{datname=\"devflow\"}), 1))",
+          "legendFormat": "cache hit %"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Redis Memory (MiB)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 8, "y": 0, "w": 4, "h": 4},
+      "fieldConfig": {"defaults": {"unit": "mbytes"}},
+      "targets": [
+        {
+          "expr": "redis_memory_used_bytes / 1024 / 1024",
+          "legendFormat": "MiB"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Redis Keys",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 4, "h": 4},
+      "targets": [
+        {
+          "expr": "sum(redis_db_keys) or vector(0)",
+          "legendFormat": "keys"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "RabbitMQ Ready",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 16, "y": 0, "w": 4, "h": 4},
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_queue_messages_ready)",
+          "legendFormat": "ready"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "RabbitMQ Consumers",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4},
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_queue_consumers)",
+          "legendFormat": "consumers"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "PostgreSQL Connections vs max_connections",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "pg_stat_database_numbackends{datname=\"devflow\"}",
+          "legendFormat": "devflow backends"
+        },
+        {
+          "expr": "sum(pg_stat_database_numbackends)",
+          "legendFormat": "all backends"
+        },
+        {
+          "expr": "pg_settings_max_connections",
+          "legendFormat": "max_connections"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "PostgreSQL Locks & Deadlocks",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "sum by (mode) (pg_locks_count{datname=\"devflow\"})",
+          "legendFormat": "{{mode}}"
+        },
+        {
+          "expr": "rate(pg_stat_database_deadlocks{datname=\"devflow\"}[1m])",
+          "legendFormat": "deadlocks/s"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "PostgreSQL Index vs Sequential Scans (/s)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 11, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "sum by (relname) (rate(pg_stat_user_tables_idx_scan[1m]))",
+          "legendFormat": "idx_scan: {{relname}}"
+        },
+        {
+          "expr": "sum by (relname) (rate(pg_stat_user_tables_seq_scan[1m]))",
+          "legendFormat": "seq_scan: {{relname}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "PostgreSQL Transactions (Commits vs Rollbacks /s)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 11, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "rate(pg_stat_database_xact_commit{datname=\"devflow\"}[1m])",
+          "legendFormat": "commits/s"
+        },
+        {
+          "expr": "rate(pg_stat_database_xact_rollback{datname=\"devflow\"}[1m])",
+          "legendFormat": "rollbacks/s"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Redis Commands/s & Connected Clients",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 18, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "rate(redis_commands_processed_total[1m])",
+          "legendFormat": "commands/s"
+        },
+        {
+          "expr": "redis_connected_clients",
+          "legendFormat": "clients"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Redis Memory (MiB) & Keys",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "redis_memory_used_bytes / 1024 / 1024",
+          "legendFormat": "used MiB"
+        },
+        {
+          "expr": "sum(redis_db_keys) or vector(0)",
+          "legendFormat": "keys"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "RabbitMQ Queue Backlog",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 25, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "sum by (queue) (rabbitmq_queue_messages_ready)",
+          "legendFormat": "{{queue}} ready"
+        },
+        {
+          "expr": "sum by (queue) (rabbitmq_queue_messages_unacked)",
+          "legendFormat": "{{queue}} unacked"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "RabbitMQ Message Rate",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 25, "w": 12, "h": 7},
+      "targets": [
+        {
+          "expr": "sum(rate(rabbitmq_channel_messages_published_total[1m]))",
+          "legendFormat": "published/s"
+        },
+        {
+          "expr": "sum(rate(rabbitmq_channel_messages_acked_total[1m]))",
+          "legendFormat": "acked/s"
+        }
+      ]
+    }
+  ],
+  "templating": {"list": []},
+  "annotations": {"list": []}
+}

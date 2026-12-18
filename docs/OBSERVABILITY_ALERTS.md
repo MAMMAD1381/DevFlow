@@ -37,6 +37,12 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 
 `app/profiling.py` optionally initializes `pyroscope-io` in `app` and `worker` when `PYROSCOPE_SERVER_ADDRESS` is set (disabled by default; enabled via `docker-compose.profiling.yml` + `--profile profiling`). Inspect Python function flamegraphs inside Grafana **Explore -> Pyroscope** (`http://pyroscope:4040`).
 
+## PostgreSQL & Redis Exporters (`postgres-exporter`, `redis-exporter`)
+
+- **PostgreSQL (`postgres-exporter:9187`):** Scraped by Prometheus job `postgres`. Exposes server-wide active connections (`pg_stat_database_numbackends`) vs `pg_settings_max_connections`, buffer cache hit ratio (`pg_stat_database_blks_hit` / `pg_stat_database_blks_read`), lock modes (`pg_locks_count`), commits vs rollbacks, and per-table sequential vs index scans (`pg_stat_user_tables_seq_scan`, `pg_stat_user_tables_idx_scan`).
+- **Redis (`redis-exporter:9121`):** Scraped by Prometheus job `redis`. Exposes command throughput (`redis_commands_processed_total`), memory usage (`redis_memory_used_bytes`), key count (`redis_db_keys`), and connected clients (`redis_connected_clients`).
+- **Grafana Dashboards:** Provisioned in `grafana/provisioning/dashboards/devflow.json` (**DevFlow - API & Runtime**, including `2xx`/`429`/`4xx`/`5xx`, per-route `p95`, Python CPU/RSS, DB pool, and Loki warning/error logs) and `grafana/provisioning/dashboards/devflow-infra.json` (**DevFlow - Data & Broker Infra** for Postgres, Redis, and RabbitMQ).
+
 ## Triage Steps When an Alert Fires
 
 1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).

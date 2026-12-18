@@ -145,6 +145,28 @@ services:
       - app
       - frontend
 
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: devflow-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: postgresql://devflow:devflow@postgres:5432/devflow?sslmode=disable
+    expose:
+      - "9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    container_name: devflow-redis-exporter
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    expose:
+      - "9121"
+    depends_on:
+      redis:
+        condition: service_healthy
+
   prometheus:
     image: prom/prometheus:v2.53.0
     container_name: devflow-prometheus
@@ -170,6 +192,8 @@ services:
       - ./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
     depends_on:
       - app
+      - postgres-exporter
+      - redis-exporter
 
   loki:
     image: grafana/loki:3.1.1

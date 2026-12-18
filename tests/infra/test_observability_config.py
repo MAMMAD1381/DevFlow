@@ -107,6 +107,8 @@ def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
         "promtail:",
         "tempo:",
         "pyroscope:",
+        "postgres-exporter:",
+        "redis-exporter:",
         "devflow-loki-data:",
         "devflow-grafana-data:",
         "devflow-tempo-data:",
@@ -137,9 +139,9 @@ def test_rabbitmq_prometheus_is_enabled_scraped_and_graphed():
     assert 'job_name: "rabbitmq"' in prom_yml
     assert "rabbitmq:15692" in prom_yml
 
-    dashboard = Path("grafana/provisioning/dashboards/devflow.json").read_text(
-        encoding="utf-8"
-    )
+    infra_dashboard = Path(
+        "grafana/provisioning/dashboards/devflow-infra.json"
+    ).read_text(encoding="utf-8")
     for metric in (
         "rabbitmq_queue_messages_ready",
         "rabbitmq_queue_messages_unacked",
@@ -147,7 +149,41 @@ def test_rabbitmq_prometheus_is_enabled_scraped_and_graphed():
         "rabbitmq_channel_messages_published_total",
         "rabbitmq_channel_messages_acked_total",
     ):
-        assert metric in dashboard
+        assert metric in infra_dashboard
+
+
+def test_postgres_and_redis_exporters_are_scraped_and_graphed():
+    prom_yml = Path("prometheus.yml").read_text(encoding="utf-8")
+    assert 'job_name: "postgres"' in prom_yml
+    assert "postgres-exporter:9187" in prom_yml
+    assert 'job_name: "redis"' in prom_yml
+    assert "redis-exporter:9121" in prom_yml
+
+    api_dashboard = Path("grafana/provisioning/dashboards/devflow.json").read_text(
+        encoding="utf-8"
+    )
+    for expr in (
+        "http_requests_total",
+        "http_request_duration_seconds_bucket",
+        "process_cpu_seconds_total",
+        "process_resident_memory_bytes",
+        "compose_service",
+    ):
+        assert expr in api_dashboard
+
+    infra_dashboard = Path(
+        "grafana/provisioning/dashboards/devflow-infra.json"
+    ).read_text(encoding="utf-8")
+    for metric in (
+        "pg_stat_database_numbackends",
+        "pg_stat_user_tables_idx_scan",
+        "pg_stat_user_tables_seq_scan",
+        "pg_locks_count",
+        "redis_commands_processed_total",
+        "redis_memory_used_bytes",
+        "redis_db_keys",
+    ):
+        assert metric in infra_dashboard
 
 
 def test_alert_thresholds_doc_covers_required_scenarios():
@@ -161,3 +197,5 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "Tempo" in doc
     assert "Pyroscope" in doc
     assert "rabbitmq_queue_messages_ready" in doc
+    assert "postgres-exporter" in doc
+    assert "redis-exporter" in doc

@@ -1,128 +1,120 @@
 {
   "id": null,
   "uid": "devflow",
-  "title": "DevFlow",
-  "tags": [
-    "devflow"
-  ],
+  "title": "DevFlow - API & Runtime",
+  "tags": ["devflow", "api"],
   "timezone": "browser",
   "schemaVersion": 38,
-  "version": 3,
-  "refresh": "30s",
+  "version": 4,
+  "refresh": "15s",
   "panels": [
     {
       "type": "stat",
-      "title": "Request Rate",
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
+      "title": "HTTP Request Rate",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {"defaults": {"unit": "reqps"}},
       "targets": [
         {
-          "expr": "sum(rate(http_requests_total[1m]))",
+          "expr": "sum(rate(http_requests_total[1m])) or vector(0)",
           "legendFormat": "req/s"
         }
       ]
     },
     {
       "type": "stat",
-      "title": "Error Rate",
-      "gridPos": {
-        "x": 4,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
+      "title": "4xx / 429 Rate",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {"defaults": {"unit": "reqps"}},
       "targets": [
+        {
+          "expr": "sum(rate(http_requests_total{status=~\"4..\"}[1m])) or vector(0)",
+          "legendFormat": "4xx/s"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "5xx Error Rate",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {"defaults": {"unit": "reqps"}},
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total{status=~\"5..\"}[1m])) or vector(0)",
+          "legendFormat": "5xx/s"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "DB Pool Checked Out",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [
+        {
+          "expr": "db_pool_checkedout",
+          "legendFormat": "checked out"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP Traffic by Status Class",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "reqps"}},
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total{status=~\"2..\"}[1m]))",
+          "legendFormat": "2xx"
+        },
+        {
+          "expr": "sum(rate(http_requests_total{status=\"429\"}[1m]))",
+          "legendFormat": "429 rate-limited"
+        },
+        {
+          "expr": "sum(rate(http_requests_total{status=~\"4..\", status!=\"429\"}[1m]))",
+          "legendFormat": "other 4xx"
+        },
         {
           "expr": "sum(rate(http_requests_total{status=~\"5..\"}[1m]))",
-          "legendFormat": "errors/s"
+          "legendFormat": "5xx"
         }
       ]
     },
     {
-      "type": "stat",
+      "type": "timeseries",
+      "title": "HTTP p95 Latency by Route",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Top Routes (req/s)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 11, "w": 12, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "reqps"}},
+      "targets": [
+        {
+          "expr": "sum by (method, route) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{method}} {{route}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
       "title": "DB Pool Capacity vs Checked Out",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
-      "targets": [
-        {
-          "expr": "db_pool_size",
-          "legendFormat": "pool size"
-        },
-        {
-          "expr": "db_pool_size + db_pool_max_overflow",
-          "legendFormat": "max capacity"
-        },
-        {
-          "expr": "db_pool_checkedout",
-          "legendFormat": "checked out"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "title": "RabbitMQ Queue Ready",
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
-      "targets": [
-        {
-          "expr": "sum(rabbitmq_queue_messages_ready)",
-          "legendFormat": "ready"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "title": "RabbitMQ Consumers",
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
-      "targets": [
-        {
-          "expr": "sum(rabbitmq_queue_consumers)",
-          "legendFormat": "consumers"
-        }
-      ]
-    },
-    {
-      "type": "graph",
-      "title": "Request Duration",
-      "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 10,
-        "h": 6
-      },
-      "targets": [
-        {
-          "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))",
-          "legendFormat": "p95 duration"
-        }
-      ]
-    },
-    {
-      "type": "graph",
-      "title": "DB Pool Capacity vs Checked Out",
-      "gridPos": {
-        "x": 10,
-        "y": 3,
-        "w": 10,
-        "h": 6
-      },
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 11, "w": 12, "h": 7},
       "targets": [
         {
           "expr": "db_pool_size",
@@ -140,49 +132,48 @@
     },
     {
       "type": "timeseries",
-      "title": "RabbitMQ Queue Backlog",
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 10,
-        "h": 6
-      },
+      "title": "API Process CPU (cores/s)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 18, "w": 12, "h": 6},
       "targets": [
         {
-          "expr": "sum by (queue) (rabbitmq_queue_messages_ready)",
-          "legendFormat": "{{queue}} ready"
-        },
-        {
-          "expr": "sum by (queue) (rabbitmq_queue_messages_unacked)",
-          "legendFormat": "{{queue}} unacked"
+          "expr": "rate(process_cpu_seconds_total{job=\"devflow\"}[1m])",
+          "legendFormat": "cpu cores"
         }
       ]
     },
     {
       "type": "timeseries",
-      "title": "RabbitMQ Message Rate",
-      "gridPos": {
-        "x": 10,
-        "y": 9,
-        "w": 10,
-        "h": 6
+      "title": "API Process RSS Memory (MiB)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 6},
+      "fieldConfig": {"defaults": {"unit": "mbytes"}},
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes{job=\"devflow\"} / 1024 / 1024",
+          "legendFormat": "rss MiB"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Recent App & Worker Warnings / Errors (Loki)",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 24, "w": 24, "h": 8},
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
       },
       "targets": [
         {
-          "expr": "sum(rate(rabbitmq_channel_messages_published_total[1m]))",
-          "legendFormat": "published/s"
-        },
-        {
-          "expr": "sum(rate(rabbitmq_channel_messages_acked_total[1m]))",
-          "legendFormat": "acked/s"
+          "expr": "{compose_service=~\"app|worker\", level=~\"WARNING|ERROR|CRITICAL\"}",
+          "refId": "A"
         }
       ]
     }
   ],
-  "templating": {
-    "list": []
-  },
-  "annotations": {
-    "list": []
-  }
+  "templating": {"list": []},
+  "annotations": {"list": []}
 }
