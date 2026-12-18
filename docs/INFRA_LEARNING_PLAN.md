@@ -24,7 +24,7 @@ All four signals unified inside **Grafana** (`http://127.0.0.1:3000`):
   Remove the unused `alertmanager` container/config, wire Grafana's built-in Alerting SMTP to local **Mailpit** (`mailpit:1025`), and trigger a test alert to verify email delivery. *(Keep Prometheus `alert_rules.yml` evaluation working for `scripts/k6/run_bench.py` or update the benchmark script cleanly.)*
 - [x] **Step 2 - RabbitMQ Metrics in Prometheus & Grafana:**
   Enable RabbitMQ's built-in `rabbitmq_prometheus` plugin (`rabbitmq:15692`), add a scrape job to `prometheus.yml`, and build queue-backlog / consumer panels in Grafana.
-- [ ] **Step 3 - Swap Jaeger -> Tempo (Traces inside Grafana):**
+- [x] **Step 3 - Swap Jaeger -> Tempo (Traces inside Grafana):**
   Replace `jaeger` with `grafana/tempo` backed by a persistent volume, wire it as a Grafana datasource (`trace_id` link from Loki logs -> Tempo waterfall), and update `scripts/control_panel.py`.
 - [ ] **Step 4 - Add Pyroscope (Continuous Profiling Lab):**
   Add `grafana/pyroscope` + `pyroscope-io` Python instrumentation as an educational lab, run `k6` load, and inspect CPU flamegraphs inside Grafana.

@@ -219,17 +219,21 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
-  jaeger:
-    image: jaegertracing/all-in-one:1.60
-    container_name: devflow-jaeger
+  tempo:
+    image: grafana/tempo:2.6.0
+    container_name: devflow-tempo
     profiles: ["tracing"]
-    environment:
-      - COLLECTOR_OTLP_ENABLED=true
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - devflow-tempo-data:/var/tempo
+    expose:
+      - "4318"
     ports:
-      - "127.0.0.1:16686:16686"
-      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:${TEMPO_PORT:-3200}:3200"
 
 volumes:
   devflow-postgres-data:
   devflow-loki-data:
   devflow-grafana-data:
+  devflow-tempo-data:

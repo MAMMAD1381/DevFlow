@@ -36,6 +36,6 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 ## Triage Steps When an Alert Fires
 
 1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).
-2. **Correlate metrics & logs:** Open Grafana (`http://localhost:3000`) → **Explore** → select **Loki** and filter `{compose_service="app", level="ERROR"}` to extract `request_id` and `trace_id`.
+2. **Correlate metrics, logs & traces:** Open Grafana (`http://localhost:3000`) -> **Explore** -> select **Loki**, filter `{compose_service="app", level="ERROR"}`, and click **View in Tempo** next to `trace_id` (requires the `tracing` profile / Tempo running) to view the full API -> DB -> RabbitMQ -> Worker waterfall.
 3. **Inspect DB pool pressure:** Compare `db_pool_checkedout` vs `db_pool_size` (`5` base + `10` overflow per replica by default) and check slow queries or long-held transactions.
 4. **Configure external paging (production):** Add a Telegram, Slack, PagerDuty, or production SMTP contact point inside Grafana **Alerting -> Contact points** (or provision it in `grafana/provisioning/alerting/alerting.yml`).

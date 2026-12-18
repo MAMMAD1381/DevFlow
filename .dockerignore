@@ -17,6 +17,7 @@ grafana/
 prometheus/
 loki/
 rabbitmq/
+tempo/
 docs/
 tests/
 backups/

@@ -57,6 +57,37 @@ def test_grafana_provisions_loki_alongside_default_prometheus():
     assert "http://loki:3100" in ds_yml
 
 
+def test_tempo_replaces_jaeger_and_wires_grafana_correlation():
+    tempo_yml = Path("tempo/tempo.yaml").read_text(encoding="utf-8")
+    assert "http_listen_port: 3200" in tempo_yml
+    assert "0.0.0.0:4318" in tempo_yml
+    assert "block_retention: 168h" in tempo_yml
+    assert "/var/tempo/blocks" in tempo_yml
+
+    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
+    assert "jaeger:" not in compose
+    assert "tempo:" in compose
+    assert "devflow-tempo-data:/var/tempo" in compose
+
+    val_compose = Path("docker-compose.validation.yml").read_text(encoding="utf-8")
+    assert "http://jaeger:4318" not in val_compose
+    assert "http://tempo:4318" in val_compose
+
+    ds_yml = Path("grafana/provisioning/datasources/datasource.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "type: tempo" in ds_yml
+    assert "http://tempo:3200" in ds_yml
+    assert "derivedFields:" in ds_yml
+    assert "tracesToLogsV2:" in ds_yml
+    assert "datasourceUid: tempo" in ds_yml
+    assert "datasourceUid: loki" in ds_yml
+
+    panel_py = Path("scripts/control_panel.py").read_text(encoding="utf-8")
+    assert "jaeger" not in panel_py
+    assert '"tempo"' in panel_py
+
+
 def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
     compose = Path("docker-compose.yml").read_text(encoding="utf-8")
     assert "alertmanager:" not in compose
@@ -65,8 +96,10 @@ def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
     for service in (
         "loki:",
         "promtail:",
+        "tempo:",
         "devflow-loki-data:",
         "devflow-grafana-data:",
+        "devflow-tempo-data:",
     ):
         assert service in compose
     assert "./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro" in compose
@@ -103,4 +136,5 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "Grafana" in doc
     assert "Mailpit" in doc
     assert "Loki" in doc
+    assert "Tempo" in doc
     assert "rabbitmq_queue_messages_ready" in doc

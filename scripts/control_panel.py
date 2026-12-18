@@ -50,7 +50,7 @@ ALL_SERVICES = (
     "loki",
     "promtail",
     "grafana",
-    "jaeger",
+    "tempo",
     "mailpit",
     "adminer",
 )
@@ -75,10 +75,10 @@ SERVICE_LINKS = [
         "desc": "Metrics & rule targets",
     },
     {
-        "id": "jaeger",
-        "name": "Jaeger",
-        "url": "http://127.0.0.1:16686",
-        "desc": "Distributed OpenTelemetry traces",
+        "id": "tempo",
+        "name": "Tempo (Traces)",
+        "url": "http://127.0.0.1:3000/explore",
+        "desc": "Distributed OpenTelemetry traces (Grafana)",
     },
     {
         "id": "mailpit",
@@ -260,11 +260,11 @@ async def _detect_compose_mode() -> tuple[list[str], dict[str, str], tuple[str, 
     if flags is not None:
         if not flags.get("rate_limit_enabled", True):
             return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "false"}, ()
-        if not flags.get("sentry_enabled") and "jaeger" in str(
+        if not flags.get("sentry_enabled") and "tempo" in str(
             flags.get("otel_endpoint", "")
         ):
             return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
-    if states.get("jaeger") == "running":
+    if states.get("tempo") == "running":
         return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
     return BASE_COMPOSE, {}, ("VALIDATION_RATE_LIMIT_ENABLED",)
 
@@ -310,7 +310,7 @@ def _probe_nginx_sync() -> list[str]:
 
 
 async def _action_mode_normal() -> int:
-    await _run_step([*BASE_COMPOSE, "stop", "jaeger"], ignore_error=True)
+    await _run_step([*BASE_COMPOSE, "stop", "tempo"], ignore_error=True)
     rc = await _run_step(
         [*BASE_COMPOSE, "up", "-d"],
         unset_env=("VALIDATION_RATE_LIMIT_ENABLED",),
@@ -590,7 +590,7 @@ async def _run_k6_workload(workload: str, tag: str) -> int:
 
 async def _restart_single_service(service: str) -> int:
     compose_cmd = (
-        [*BASE_COMPOSE, "--profile", "tracing"] if service == "jaeger" else BASE_COMPOSE
+        [*BASE_COMPOSE, "--profile", "tracing"] if service == "tempo" else BASE_COMPOSE
     )
     rc = await _run_step([*compose_cmd, "restart", service])
     if rc != 0:
@@ -672,7 +672,7 @@ async def _reset_single_service(service: str) -> int:
 
     target_compose = (
         VAL_COMPOSE
-        if compose_cmd == VAL_COMPOSE or service == "jaeger"
+        if compose_cmd == VAL_COMPOSE or service == "tempo"
         else BASE_COMPOSE
     )
 
@@ -815,8 +815,8 @@ async def api_status() -> JSONResponse:
         mode = "fuzz"
     elif (
         not flags["sentry_enabled"]
-        and "jaeger" in str(flags["otel_endpoint"])
-        and services.get("jaeger", {}).get("state") == "running"
+        and "tempo" in str(flags["otel_endpoint"])
+        and services.get("tempo", {}).get("state") == "running"
     ):
         mode = "validation"
     else:

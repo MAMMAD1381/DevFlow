@@ -54,7 +54,7 @@ uv sync --default-index https://pypi.org/simple
    docker compose up -d --build
    ```
 
-   To include **Jaeger** for OpenTelemetry distributed tracing (`OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318`):
+   To include **Tempo** for OpenTelemetry distributed tracing inside Grafana (`OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318`):
 
    ```bash
    docker compose --profile tracing up -d --build
@@ -84,8 +84,8 @@ uv sync --default-index https://pypi.org/simple
 | `mailpit` | `127.0.0.1:1025` / `8025` | Local SMTP capture & web inbox |
 | `prometheus` | `127.0.0.1:9090` | Metrics scraper & rule evaluator |
 | `loki` | `127.0.0.1:3100` | Structured log aggregation |
-| `grafana` | `127.0.0.1:3000` | Dashboards & Alerting (`Prometheus`, `Loki`, `Mailpit` SMTP) |
-| `jaeger` *(profile: `tracing`)* | `127.0.0.1:16686` / `4318` | OpenTelemetry UI & OTLP/HTTP collector |
+| `grafana` | `127.0.0.1:3000` | Dashboards, Alerting, Logs (`Loki`), & Traces (`Tempo`) |
+| `tempo` *(profile: `tracing`)* | `127.0.0.1:3200` (internal `4318`) | OpenTelemetry trace store & OTLP/HTTP collector |
 
 Internal-only services without published host ports: `app` (`8000`), `frontend` (`80`), `worker`, and `promtail`.
 
