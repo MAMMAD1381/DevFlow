@@ -20,6 +20,7 @@ from app.crud.refresh_token import delete_expired_refresh_tokens
 from app.database import SessionLocal, engine
 from app.logging_config import setup_logging
 from app.models.job import Job
+from app.profiling import setup_profiling
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
 from app.service.notification import send_login_email, send_welcome_email
 from app.tracing import setup_tracing
@@ -270,6 +271,11 @@ def main() -> None:
         db_engine=engine.sync_engine,
         otel_enabled=settings.otel_enabled,
         otlp_endpoint=settings.otel_exporter_otlp_endpoint,
+    )
+    setup_profiling(
+        service_name="devflow-worker",
+        environment=settings.environment,
+        server_address=settings.pyroscope_server_address,
     )
     asyncio.run(worker_loop())
 

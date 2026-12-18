@@ -130,6 +130,9 @@ class Settings(BaseSettings):
     otel_enabled: bool = True
     otel_exporter_otlp_endpoint: str | None = None
 
+    # Pyroscope continuous profiling
+    pyroscope_server_address: str | None = None
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> Settings:
         if self.environment == "production":

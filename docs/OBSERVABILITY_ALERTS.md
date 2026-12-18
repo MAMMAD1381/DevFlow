@@ -33,6 +33,10 @@ Example Grafana Explore (LogQL) query to follow a single request or trace across
 - **Consumer health:** `rabbitmq_queue_consumers` (drops to `0` if `worker` stops or disconnects).
 - **Throughput:** `rate(rabbitmq_channel_messages_published_total[1m])` vs `rate(rabbitmq_channel_messages_acked_total[1m])`.
 
+## Continuous Profiling (`Pyroscope`)
+
+`app/profiling.py` optionally initializes `pyroscope-io` in `app` and `worker` when `PYROSCOPE_SERVER_ADDRESS` is set (disabled by default; enabled via `docker-compose.profiling.yml` + `--profile profiling`). Inspect Python function flamegraphs inside Grafana **Explore -> Pyroscope** (`http://pyroscope:4040`).
+
 ## Triage Steps When an Alert Fires
 
 1. **Check firing alerts & emails:** Open Grafana **Alerting** (`http://localhost:3000`) or Prometheus Alerts (`http://localhost:9090/alerts`), and inspect captured alert emails in **Mailpit** (`http://localhost:8025` / configured `MAILPIT_UI_PORT`).

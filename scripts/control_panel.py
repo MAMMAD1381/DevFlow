@@ -37,6 +37,16 @@ VAL_COMPOSE = [
     "--profile",
     "tracing",
 ]
+PROF_COMPOSE = [
+    "docker",
+    "compose",
+    "-f",
+    "docker-compose.yml",
+    "-f",
+    "docker-compose.profiling.yml",
+    "--profile",
+    "profiling",
+]
 
 ALL_SERVICES = (
     "app",
@@ -51,6 +61,7 @@ ALL_SERVICES = (
     "promtail",
     "grafana",
     "tempo",
+    "pyroscope",
     "mailpit",
     "adminer",
 )
@@ -79,6 +90,12 @@ SERVICE_LINKS = [
         "name": "Tempo (Traces)",
         "url": "http://127.0.0.1:3000/explore",
         "desc": "Distributed OpenTelemetry traces (Grafana)",
+    },
+    {
+        "id": "pyroscope",
+        "name": "Pyroscope (Profiles)",
+        "url": "http://127.0.0.1:3000/explore",
+        "desc": "Continuous Python CPU flamegraphs (Grafana)",
     },
     {
         "id": "mailpit",
@@ -248,7 +265,16 @@ async def _get_runtime_flags(app_running: bool) -> dict[str, object] | None:
 async def _detect_compose_mode() -> tuple[list[str], dict[str, str], tuple[str, ...]]:
     """Return compose command, env overrides, and unset vars for the active mode."""
     _, ps_raw, _ = await _capture(
-        [*BASE_COMPOSE, "--profile", "tracing", "ps", "--format", "json"],
+        [
+            *BASE_COMPOSE,
+            "--profile",
+            "tracing",
+            "--profile",
+            "profiling",
+            "ps",
+            "--format",
+            "json",
+        ],
         timeout=6.0,
     )
     items = _parse_compose_ps(ps_raw)
@@ -266,6 +292,8 @@ async def _detect_compose_mode() -> tuple[list[str], dict[str, str], tuple[str, 
             return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
     if states.get("tempo") == "running":
         return VAL_COMPOSE, {"VALIDATION_RATE_LIMIT_ENABLED": "true"}, ()
+    if states.get("pyroscope") == "running":
+        return PROF_COMPOSE, {}, ("VALIDATION_RATE_LIMIT_ENABLED",)
     return BASE_COMPOSE, {}, ("VALIDATION_RATE_LIMIT_ENABLED",)
 
 
@@ -310,7 +338,7 @@ def _probe_nginx_sync() -> list[str]:
 
 
 async def _action_mode_normal() -> int:
-    await _run_step([*BASE_COMPOSE, "stop", "tempo"], ignore_error=True)
+    await _run_step([*BASE_COMPOSE, "stop", "tempo", "pyroscope"], ignore_error=True)
     rc = await _run_step(
         [*BASE_COMPOSE, "up", "-d"],
         unset_env=("VALIDATION_RATE_LIMIT_ENABLED",),
@@ -321,9 +349,21 @@ async def _action_mode_normal() -> int:
 
 
 async def _action_mode_validation() -> int:
+    await _run_step([*BASE_COMPOSE, "stop", "pyroscope"], ignore_error=True)
     rc = await _run_step(
         [*VAL_COMPOSE, "up", "-d"],
         env_overrides={"VALIDATION_RATE_LIMIT_ENABLED": "true"},
+    )
+    if rc != 0:
+        return rc
+    return await _run_step([*BASE_COMPOSE, "restart", "nginx"])
+
+
+async def _action_mode_profiling() -> int:
+    await _run_step([*BASE_COMPOSE, "stop", "tempo"], ignore_error=True)
+    rc = await _run_step(
+        [*PROF_COMPOSE, "up", "-d", "--build"],
+        unset_env=("VALIDATION_RATE_LIMIT_ENABLED",),
     )
     if rc != 0:
         return rc
@@ -353,11 +393,15 @@ async def _action_rebuild_app() -> int:
 
 
 async def _action_stop_stack() -> int:
-    return await _run_step([*BASE_COMPOSE, "--profile", "tracing", "down"])
+    return await _run_step(
+        [*BASE_COMPOSE, "--profile", "tracing", "--profile", "profiling", "down"]
+    )
 
 
 async def _action_reset_volumes() -> int:
-    return await _run_step([*BASE_COMPOSE, "--profile", "tracing", "down", "-v"])
+    return await _run_step(
+        [*BASE_COMPOSE, "--profile", "tracing", "--profile", "profiling", "down", "-v"]
+    )
 
 
 async def _action_seed_admin() -> int:
@@ -589,9 +633,12 @@ async def _run_k6_workload(workload: str, tag: str) -> int:
 
 
 async def _restart_single_service(service: str) -> int:
-    compose_cmd = (
-        [*BASE_COMPOSE, "--profile", "tracing"] if service == "tempo" else BASE_COMPOSE
-    )
+    if service == "tempo":
+        compose_cmd = [*BASE_COMPOSE, "--profile", "tracing"]
+    elif service == "pyroscope":
+        compose_cmd = [*BASE_COMPOSE, "--profile", "profiling"]
+    else:
+        compose_cmd = BASE_COMPOSE
     rc = await _run_step([*compose_cmd, "restart", service])
     if rc != 0:
         return rc
@@ -670,11 +717,12 @@ async def _reset_single_service(service: str) -> int:
             [*BASE_COMPOSE, "exec", "-T", "redis", "redis-cli", "FLUSHDB"]
         )
 
-    target_compose = (
-        VAL_COMPOSE
-        if compose_cmd == VAL_COMPOSE or service == "tempo"
-        else BASE_COMPOSE
-    )
+    if compose_cmd == VAL_COMPOSE or service == "tempo":
+        target_compose = VAL_COMPOSE
+    elif compose_cmd == PROF_COMPOSE or service == "pyroscope":
+        target_compose = PROF_COMPOSE
+    else:
+        target_compose = BASE_COMPOSE
 
     rc = await _run_step(
         [*target_compose, "up", "-d", "--force-recreate", "--no-deps", service],
@@ -692,6 +740,11 @@ ActionHandler = Callable[[], Awaitable[int]]
 ACTIONS: dict[str, tuple[str, bool, ActionHandler]] = {
     "mode_normal": ("Switch to Normal Mode", False, _action_mode_normal),
     "mode_validation": ("Switch to Validation Mode", False, _action_mode_validation),
+    "mode_profiling": (
+        "Switch to Profiling Lab (Pyroscope ON)",
+        False,
+        _action_mode_profiling,
+    ),
     "mode_fuzz": ("Switch to Fuzz Mode (Rate Limit OFF)", False, _action_mode_fuzz),
     "rebuild_app": ("Rebuild App + Worker (Keep Mode)", False, _action_rebuild_app),
     "stop_stack": ("Stop All Containers", False, _action_stop_stack),
@@ -751,7 +804,16 @@ async def index() -> HTMLResponse:
 @panel_app.get("/api/status")
 async def api_status() -> JSONResponse:
     ps_task = _capture(
-        [*BASE_COMPOSE, "--profile", "tracing", "ps", "--format", "json"],
+        [
+            *BASE_COMPOSE,
+            "--profile",
+            "tracing",
+            "--profile",
+            "profiling",
+            "ps",
+            "--format",
+            "json",
+        ],
         timeout=6.0,
     )
     stats_task = _capture(
@@ -819,6 +881,8 @@ async def api_status() -> JSONResponse:
         and services.get("tempo", {}).get("state") == "running"
     ):
         mode = "validation"
+    elif services.get("pyroscope", {}).get("state") == "running":
+        mode = "profiling"
     else:
         mode = "normal"
 

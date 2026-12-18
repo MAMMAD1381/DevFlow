@@ -10,6 +10,7 @@ from app.database import SessionLocal, engine, log_pool_stats, sync_pool_metrics
 from app.exceptions.handlers import register_exception_handlers
 from app.logging_config import setup_logging
 from app.middleware import setup_middleware
+from app.profiling import setup_profiling
 from app.rabbitmq import RabbitMQ
 from app.redis import close_redis, init_redis
 from app.routes import include_routers
@@ -99,6 +100,11 @@ async def lifespan(app: FastAPI):
     sync_pool_metrics()
 
     _init_sentry()
+    setup_profiling(
+        service_name="devflow-api",
+        environment=settings.environment,
+        server_address=settings.pyroscope_server_address,
+    )
 
     yield
 

@@ -93,17 +93,32 @@ def test_compose_wires_grafana_smtp_to_mailpit_and_drops_alertmanager():
     assert "alertmanager:" not in compose
     assert "GF_SMTP_ENABLED=true" in compose
     assert "GF_SMTP_HOST=mailpit:1025" in compose
+    assert "grafana/grafana:latest" in compose
+    assert "GF_INSTALL_PLUGINS" not in compose
     for service in (
         "loki:",
         "promtail:",
         "tempo:",
+        "pyroscope:",
         "devflow-loki-data:",
         "devflow-grafana-data:",
         "devflow-tempo-data:",
+        "devflow-pyroscope-data:",
     ):
         assert service in compose
     assert "./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro" in compose
     assert "./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro" in compose
+
+
+def test_pyroscope_profiling_lab_is_wired():
+    profiling_compose = Path("docker-compose.profiling.yml").read_text(encoding="utf-8")
+    assert "PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040" in profiling_compose
+
+    ds_yml = Path("grafana/provisioning/datasources/datasource.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "type: grafana-pyroscope-datasource" in ds_yml
+    assert "http://pyroscope:4040" in ds_yml
 
 
 def test_rabbitmq_prometheus_is_enabled_scraped_and_graphed():
@@ -137,4 +152,5 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "Mailpit" in doc
     assert "Loki" in doc
     assert "Tempo" in doc
+    assert "Pyroscope" in doc
     assert "rabbitmq_queue_messages_ready" in doc

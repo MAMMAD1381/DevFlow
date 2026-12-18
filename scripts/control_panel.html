@@ -39,6 +39,7 @@
     }
     .badge.normal { border-color: #166534; color: #86efac; background: #052e16; }
     .badge.validation { border-color: #1d4ed8; color: #93c5fd; background: #172554; }
+    .badge.profiling { border-color: #6d28d9; color: #ddd6fe; background: #2e1065; }
     .badge.fuzz { border-color: #b45309; color: #fcd34d; background: #451a03; }
     .badge.stopped, .badge.unknown { border-color: #7f1d1d; color: #fca5a5; background: #450a0a; }
     .banner {
@@ -130,7 +131,10 @@
           Normal Mode (.env defaults)
         </button>
         <button class="primary" data-action="mode_validation" onclick="triggerAction('mode_validation')">
-          Validation Mode (Jaeger ON, Sentry OFF)
+          Validation Mode (Tempo ON, Sentry OFF)
+        </button>
+        <button class="primary" data-action="mode_profiling" onclick="triggerAction('mode_profiling')">
+          Profiling Lab (Pyroscope ON)
         </button>
         <button class="warn" data-action="mode_fuzz" onclick="triggerAction('mode_fuzz')">
           Fuzz Mode (Rate Limit OFF)
@@ -239,7 +243,8 @@
       const badge = document.getElementById("modeBadge");
       const labels = {
         normal: "MODE: NORMAL",
-        validation: "MODE: VALIDATION",
+        validation: "MODE: VALIDATION (TEMPO ON)",
+        profiling: "MODE: PROFILING LAB (PYROSCOPE ON)",
         fuzz: "MODE: FUZZ (RATE LIMIT OFF)",
         stopped: "MODE: STOPPED",
         unknown: "MODE: RUNNING (CHECK APP)"

@@ -81,6 +81,7 @@ services:
       SMTP_USE_TLS: "false"
       SMTP_USE_SSL: "false"
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -121,6 +122,7 @@ services:
       RABBITMQ_USER: devflow
       RABBITMQ_PASSWORD: devflow
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PYROSCOPE_SERVER_ADDRESS: ${PYROSCOPE_SERVER_ADDRESS:-}
 
     expose:
       - "8000"
@@ -190,7 +192,7 @@ services:
       - loki
 
   grafana:
-    image: grafana/grafana-oss:11.0.0
+    image: grafana/grafana:latest
     container_name: devflow-grafana
     env_file:
       - .env
@@ -232,8 +234,19 @@ services:
     ports:
       - "127.0.0.1:${TEMPO_PORT:-3200}:3200"
 
+  pyroscope:
+    image: grafana/pyroscope:1.10.0
+    container_name: devflow-pyroscope
+    profiles: ["profiling"]
+    command: ["server", "-pyroscopedb.data-path=/data"]
+    volumes:
+      - devflow-pyroscope-data:/data
+    ports:
+      - "127.0.0.1:${PYROSCOPE_PORT:-4040}:4040"
+
 volumes:
   devflow-postgres-data:
   devflow-loki-data:
   devflow-grafana-data:
   devflow-tempo-data:
+  devflow-pyroscope-data:

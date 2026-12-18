@@ -601,6 +601,7 @@ dependencies = [
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
+    { name = "pyroscope-io", marker = "sys_platform == 'linux'" },
     { name = "redis" },
     { name = "sentry-sdk" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -634,6 +635,7 @@ requires-dist = [
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.1" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "pyjwt", specifier = ">=2.15.1" },
+    { name = "pyroscope-io", marker = "sys_platform == 'linux'", specifier = ">=2.0.1" },
     { name = "redis", specifier = ">=5.0.0" },
     { name = "sentry-sdk", specifier = ">=1.40.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.1" },
@@ -1998,6 +2000,22 @@ source = { registry = "https://package-mirror.liara.ir/repository/pypi/simple" }
 sdist = { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/e4/11/b213bebff182584360cb8d17c72c1677fec5c5c228de439e63bcf8ab1c8f/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36" }
 wheels = [
     { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4" },
+]
+
+[[package]]
+name = "pyroscope-io"
+version = "2.0.1"
+source = { registry = "https://package-mirror.liara.ir/repository/pypi/simple" }
+sdist = { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/62/66/ecf96bc3791980da10f6870022be092994237dfffd038575790b1b31ef7a/pyroscope_io-2.0.1.tar.gz", hash = "sha256:fc1aafecaef3b8062c9b1adb4dbbfc635a9960ff7aaba8874be1d97559b66806" }
+wheels = [
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/9f/7c/9489240909cd3281d60605e78d1672d8c9fb399edb59a5418bd7b80af2b8/pyroscope_io-2.0.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:01f43b402858e7b18a1cc3c78e3881e63a3030527e2aac63de9c62f6fdd937a2" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/f0/45/16ca3cb5a33b2ff14c5d85883b46be3655fa031d167f8a566da6ca78fa95/pyroscope_io-2.0.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:37f652e1f7d8917ecd4f8cdcc7490e764317954d36457f33caa3ec95f809eed8" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/2f/be/d40de80bb09b71736ce0af383bc5b05f645882822c5c5dd35935693d0620/pyroscope_io-2.0.1-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:57751121556e33244552554ab86e29ffd13b18c2d15c4529bb4c6820caf3f66f" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/9f/6e/66208171e886213d6995ee5d963529dde572f5687d344415d8a19473a0bd/pyroscope_io-2.0.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:60882fcecad7da63f03fd6ac1d7513cdbffd98bd84da676ca9f6b20d8f8d98c2" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/a7/52/8156baa9e4f9d7d0bc8ddb742eafd37eb535ea4e063ca5f134513e706753/pyroscope_io-2.0.1-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:f087a8dfa9408e60b63567bf06ae3a0442abc5eab98fd522d47b17e03d96b551" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/b8/2e/73a8da2bad3a3431083373f91b71d53e9fa86ac2e48c4a8e92a11db9ae1a/pyroscope_io-2.0.1-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:3b05223e6a50788776e731058007102ada4052294f9c2320aff3f4187b71c90d" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/a2/2d/23048c459992b13291010de1e2d879f3df982d3fd160c3cd2048c526b8b9/pyroscope_io-2.0.1-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:d29fcbb2112391eb2850f6d0819e462130a18ccdc0846e95a961786dc6cf44ce" },
+    { url = "https://package-mirror.liara.ir/repository/pypi/packages/packages/5f/26/c45c801008e5836a71c000f9280a444d29f5b0eefee03a09dd055e8972f6/pyroscope_io-2.0.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:bfd709f64f9bf3f1919953bf6295ff2839459e5b2124f99519a954607819869c" },
 ]
 
 [[package]]

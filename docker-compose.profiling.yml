@@ -1,0 +1,13 @@
+# Compose override for continuous CPU profiling lab (keeps .env untouched).
+# Usage:
+#   Profiling lab: docker compose -f docker-compose.yml -f docker-compose.profiling.yml --profile profiling up -d --build app worker pyroscope grafana
+#   Normal mode:   docker compose up -d
+
+services:
+  app:
+    environment:
+      PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
+
+  worker:
+    environment:
+      PYROSCOPE_SERVER_ADDRESS: http://pyroscope:4040
