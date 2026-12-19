@@ -690,34 +690,49 @@ Extend the existing learning records instead of building a disconnected exam sys
 
 ---
 
-## Phase 13: Account identity and verification
+## Phase 13: Account identity, verification, and recovery
 
-Add verified identities and third-party login before launch. Build on the transactional-email delivery and job pipeline from Phase 7.
+Add verified identities, third-party login, and password recovery before splitting the reusable starter template from the domain app. Build on the transactional-email delivery and job pipeline from Phase 7 and keep token handling aligned with `docs/ADR-token-storage.md`.
 
-### 13.1 Email verification
+### 13.1 Email verification & change-email verification
 
-- [ ] Add an email-verification token/flag (model + migration) and a "send verification email" job reusing the Phase 7 email pipeline.
-- [ ] Add a verification-link endpoint (expiry, resend, rate limiting, one-time use).
-- [ ] Decide and implement the gating policy: signup blocked until verified, or login allowed with an unverified flag.
-- [ ] Add tests for expired/invalid/reused tokens and resend limits.
+- [ ] Add `email_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration (mark existing/seeded/OAuth users verified as appropriate).
+- [ ] Switch `POST /api/v1/auth/signup` to a 2-step OTP flow (code-before-user creation): validate inputs and uniqueness, store hashed signup payload + hashed 6-digit OTP + attempt count + resend cooldown in Redis, and queue a transactional verification email job via RabbitMQ/worker without inserting into `users` yet.
+- [ ] Add `POST /api/v1/auth/signup/verify` (verify OTP atomically, create `User(email_verified=True)`, clear pending state, and issue `TokenResponse`) and `POST /api/v1/auth/signup/resend` (rate-limited + cooldown).
+- [ ] Make Docker Compose `worker` SMTP env vars overridable from `.env` (`${SMTP_HOST:-mailpit}`, `${SMTP_PORT:-1025}`, `${SMTP_USE_TLS:-false}`, `${SMTP_USE_SSL:-false}`) so `.env` switches cleanly between Mailpit (default) and real SMTP (e.g. Gmail App Password).
+- [ ] Add verify-before-change-email flow in Profile (`POST /api/v1/users/me/email/send-otp` and `POST /api/v1/users/me/email/verify`) that emails a 6-digit code to the new address and updates `user.email` only after verification.
+- [ ] Update existing signup test fixtures/helpers and add tests for expiry, invalid/reused OTPs, max-attempt lockout, resend cooldowns, duplicate email/username handling, and change-email verification.
 
-### 13.2 Phone verification
+### 13.2 Phone / SMS OTP verification (optional in Profile)
 
-- [ ] Choose an SMS provider (Twilio, or an Iranian provider such as Kavenegar/Melipayamak for the `09xxxxxxxxx` format) and integrate it behind a service boundary.
-- [ ] Implement an OTP flow: send code, verify code, expiry, reuse prevention, and resend cooldown.
-- [ ] Rate-limit OTP requests per phone and per account.
-- [ ] Decide whether phone is optional or required, and how it interacts with the existing `phone` uniqueness.
+- [ ] Add `phone_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration; automatically reset `phone_verified = False` whenever `phone` changes via `PATCH /api/v1/users/me`.
+- [ ] Implement an `SmsProvider` boundary (`app/service/sms.py`) switchable via `SMS_PROVIDER` in `.env`:
+  - `mailpit` (default, free dev mode): delivers the 6-digit OTP to the user's email in Mailpit (and logs in dev).
+  - `melipayamak`: REST/Pattern (`bodyId`) adapter configured via `.env` (`MELIPAYAMAK_*`).
+- [ ] Add `POST /api/v1/users/me/phone/send-otp` and `POST /api/v1/users/me/phone/verify` backed by hashed OTPs in Redis (expiry, max attempts, reuse prevention, resend cooldown, and per-user/per-phone rate limiting).
+- [ ] Add tests for dev/mocked provider delivery, expiry, attempt limits, cooldowns, `phone` uniqueness collisions, and `phone_verified` reset on phone edits.
 
-### 13.3 Google / OAuth login
+### 13.3 Google / OAuth login (`authlib`)
 
-- [ ] Compare rolling OAuth2/OIDC by hand vs an established library (`authlib`), and document the trade-offs.
-- [ ] Implement Google sign-in (works locally: Google accepts `localhost` redirect URIs, so this is testable without a public server).
-- [ ] Add account linking: map an OAuth `provider` + `subject` to an existing user (and handle email collisions safely).
-- [ ] Store the provider/subject with a uniqueness constraint; never store provider access tokens unless required and documented.
-- [ ] Add tests for the OAuth callback, account linking, and email-collision behavior.
+- [ ] Compare rolling OAuth2/OIDC by hand vs `authlib` and record the trade-offs in `docs/ENGINEERING_DISCOVERY.md`.
+- [ ] Add `OAuthAccount` model (`id`, `user_id` FK with cascade, `provider`, `provider_subject`, unique constraint on `(provider, provider_subject)`) and make `User.password_hash` nullable for passwordless OAuth signups (Alembic migration). Never store provider access/refresh tokens.
+- [ ] Implement backend-driven OIDC with `authlib`: `GET /api/v1/auth/google/login` ? `GET /api/v1/auth/google/callback` ? validate Google ID token (`email_verified == true`), find or create `User` (auto-generating a unique `username` if new; safely auto-linking when an existing local account has a verified email and rejecting unsafe collisions), store a 60s single-use exchange code in Redis, redirect to SPA `/auth/callback?code=...`, and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse` (keeping JWTs out of URLs/logs per `docs/ADR-token-storage.md`).
+- [ ] Allow OAuth-only (`password_hash is None`) users to set an initial local password safely in Profile (`PATCH /api/v1/users/me`).
+- [ ] Add tests for OAuth callback validation, new-user creation + username collision handling, safe account linking, rejecting unverified email claims, one-time exchange-code reuse/expiry, and setting a local password.
 
-**Exit criteria:** A user can verify their email and phone and sign in with Google; identities are enforceable and account linking is safe.
+### 13.4 Forgot / Reset password
 
+- [ ] Add `POST /api/v1/auth/password/forgot` returning a uniform generic `200` response (anti-enumeration), storing a hashed 6-digit reset OTP in Redis (TTL, max attempts, resend cooldown) and queuing `"send_password_reset_email"` via RabbitMQ/worker.
+- [ ] Add `POST /api/v1/auth/password/reset` verifying email + OTP, updating `password_hash` (also enabling password setup/reset cleanly), and revoking all existing refresh tokens + disconnecting active WebSocket sessions for that user.
+- [ ] Add tests for unknown-email anti-enumeration, expired/invalid/reused codes, max attempts, and refresh-token/WebSocket revocation after reset.
+
+### 13.5 Frontend UI & end-to-end tests
+
+- [ ] Update React auth pages: 2-step Signup OTP form with resend countdown, `"Forgot password?"` + reset password form on Login, and `"Continue with Google"` button + `/auth/callback` exchange handler.
+- [ ] Update React Profile/Settings page: `Verified` badges for email/phone, Change Email OTP modal, optional Phone SMS OTP verification modal, and `"Set password"` flow for Google-only accounts.
+- [ ] Regenerate frontend OpenAPI TypeScript types (`scripts/export_openapi.py`), update Playwright E2E auth helpers, and add Vitest + Playwright coverage for Phase 13 flows.
+
+**Exit criteria:** Users must verify their email via 6-digit OTP to complete signup, can verify a changed email or optional phone number via Mailpit/Melipayamak, can reset forgotten passwords with full session revocation, and can sign in safely with Google OAuth without exposing JWTs in URLs.
 ---
 
 ## Phase 14: Final deployment and release operations
