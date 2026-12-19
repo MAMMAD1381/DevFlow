@@ -696,12 +696,12 @@ Add verified identities, third-party login, and password recovery before splitti
 
 ### 13.1 Email verification & change-email verification
 
-- [ ] Add `email_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration (mark existing/seeded/OAuth users verified as appropriate).
-- [ ] Switch `POST /api/v1/auth/signup` to a 2-step OTP flow (code-before-user creation): validate inputs and uniqueness, store hashed signup payload + hashed 6-digit OTP + attempt count + resend cooldown in Redis, and queue a transactional verification email job via RabbitMQ/worker without inserting into `users` yet.
-- [ ] Add `POST /api/v1/auth/signup/verify` (verify OTP atomically, create `User(email_verified=True)`, clear pending state, and issue `TokenResponse`) and `POST /api/v1/auth/signup/resend` (rate-limited + cooldown).
-- [ ] Make Docker Compose `worker` SMTP env vars overridable from `.env` (`${SMTP_HOST:-mailpit}`, `${SMTP_PORT:-1025}`, `${SMTP_USE_TLS:-false}`, `${SMTP_USE_SSL:-false}`) so `.env` switches cleanly between Mailpit (default) and real SMTP (e.g. Gmail App Password).
-- [ ] Add verify-before-change-email flow in Profile (`POST /api/v1/users/me/email/send-otp` and `POST /api/v1/users/me/email/verify`) that emails a 6-digit code to the new address and updates `user.email` only after verification.
-- [ ] Update existing signup test fixtures/helpers and add tests for expiry, invalid/reused OTPs, max-attempt lockout, resend cooldowns, duplicate email/username handling, and change-email verification.
+- [x] Add `email_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration (mark existing/seeded/OAuth users verified as appropriate).
+- [x] Switch `POST /api/v1/auth/signup` to a 2-step OTP flow (code-before-user creation): validate inputs and uniqueness, store hashed signup payload + hashed 6-digit OTP + attempt count + resend cooldown in Redis, and queue a transactional verification email job via RabbitMQ/worker without inserting into `users` yet.
+- [x] Add `POST /api/v1/auth/signup/verify` (verify OTP atomically, create `User(email_verified=True)`, clear pending state, and issue `TokenResponse`) and `POST /api/v1/auth/signup/resend` (rate-limited + cooldown).
+- [x] Make Docker Compose `worker` SMTP env vars overridable from `.env` (`${SMTP_HOST:-mailpit}`, `${SMTP_PORT:-1025}`, `${SMTP_USE_TLS:-false}`, `${SMTP_USE_SSL:-false}`) so `.env` switches cleanly between Mailpit (default) and real SMTP (e.g. Gmail App Password).
+- [x] Add verify-before-change-email flow in Profile (`POST /api/v1/users/me/email/send-otp` and `POST /api/v1/users/me/email/verify`) that emails a 6-digit code to the new address and updates `user.email` only after verification.
+- [x] Update existing signup test fixtures/helpers and add tests for expiry, invalid/reused OTPs, max-attempt lockout, resend cooldowns, duplicate email/username handling, and change-email verification.
 
 ### 13.2 Phone / SMS OTP verification (optional in Profile)
 

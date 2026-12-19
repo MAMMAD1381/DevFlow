@@ -226,17 +226,70 @@ async def _ws_read_close_code(
 
 async def _signup_probe_user(base_url: str) -> tuple[str, str]:
     suffix = uuid4().hex[:10]
+    email = f"prb_{suffix}@example.com"
     payload: dict[str, object] = {
         "username": f"prb_{suffix}",
-        "email": f"prb_{suffix}@example.com",
+        "email": email,
         "password": "ProbePassword123!",
     }
     code, _, data = await asyncio.to_thread(
         _json_request, base_url, "POST", "/api/v1/auth/signup", payload
     )
-    if code != 200:
+    if code != 202:
         raise AssertionError(f"Probe user signup failed with HTTP {code}: {data}")
-    return str(data["access_token"]), str(data["refresh_token"])
+
+    probe_otp = "123456"
+    patch_otp_script = r"""
+import asyncio, json, sys
+from app.redis import close_redis, ensure_redis
+from app.service.otp import hash_otp
+
+async def main(email_addr: str, code_val: str) -> None:
+    redis = await ensure_redis()
+    if redis is None:
+        raise RuntimeError("Redis unavailable inside app container")
+    try:
+        key = f"pending_signup:{email_addr.lower()}"
+        raw = await redis.get(key)
+        if not raw:
+            raise RuntimeError(f"Missing Redis key {key}")
+        state = json.loads(raw)
+        state["otp_hash"] = hash_otp("signup", email_addr.lower(), code_val)
+        ttl = await redis.ttl(key)
+        await redis.set(key, json.dumps(state), ex=max(60, int(ttl) if ttl and ttl > 0 else 600))
+    finally:
+        await close_redis()
+
+asyncio.run(main(sys.argv[1], sys.argv[2]))
+"""
+    await asyncio.to_thread(
+        _run_cmd,
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "app",
+            "/app/.venv/bin/python",
+            "-c",
+            patch_otp_script,
+            email,
+            probe_otp,
+        ],
+    )
+
+    v_code, _, v_data = await asyncio.to_thread(
+        _json_request,
+        base_url,
+        "POST",
+        "/api/v1/auth/signup/verify",
+        {"email": email, "code": probe_otp},
+    )
+    if v_code != 200:
+        raise AssertionError(
+            f"Probe user signup verify failed with HTTP {v_code}: {v_data}"
+        )
+    return str(v_data["access_token"]), str(v_data["refresh_token"])
 
 
 async def _delete_probe_user(base_url: str, access_token: str) -> None:

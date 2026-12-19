@@ -94,20 +94,70 @@ def _check_runtime_mode() -> dict[str, object]:
     return json.loads(res.stdout.strip().splitlines()[-1])
 
 
+def _ensure_bench_users_exist(count: int) -> None:
+    snippet = r"""
+import asyncio, sys
+from sqlalchemy import select
+from app.database import SessionLocal
+from app.models.user import User
+from app.security.password import hash_password
+
+async def main(n: int, password: str) -> None:
+    pw_hash = hash_password(password)
+    async with SessionLocal() as db:
+        existing = set(
+            (await db.execute(select(User.email).where(User.email.like("bench_%@example.com"))))
+            .scalars()
+            .all()
+        )
+        for idx in range(n):
+            email = f"bench_{idx:03d}@example.com"
+            if email in existing:
+                continue
+            db.add(
+                User(
+                    username=f"bench_{idx:03d}",
+                    role="user",
+                    email=email,
+                    email_verified=True,
+                    phone=None,
+                    password_hash=pw_hash,
+                )
+            )
+        await db.commit()
+
+asyncio.run(main(int(sys.argv[1]), sys.argv[2]))
+"""
+    subprocess.run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "app",
+            "/app/.venv/bin/python",
+            "-c",
+            snippet,
+            str(count),
+            PASSWORD,
+        ],
+        check=True,
+    )
+
+
 async def _seed_user(
-    client: httpx.AsyncClient, sem: asyncio.Semaphore, idx: int, words_per_user: int
+    client: httpx.AsyncClient,
+    sem: asyncio.Semaphore,
+    idx: int,
+    words_per_user: int,
 ) -> dict[str, object]:
     email = f"bench_{idx:03d}@example.com"
     username = f"bench_{idx:03d}"
     async with sem:
         r = await client.post(
-            "/api/v1/auth/signup",
-            json={"email": email, "username": username, "password": PASSWORD},
+            "/api/v1/auth/login",
+            json={"email": email, "password": PASSWORD},
         )
-        if r.status_code in (400, 409):
-            r = await client.post(
-                "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
-            )
         r.raise_for_status()
         auth_data = r.json()
         token = auth_data["access_token"]
@@ -134,9 +184,12 @@ async def _seed_user(
             wr.raise_for_status()
             word_ids.append(wr.json()["id"])
 
+        # Review the first 5 words so /words/due returns a realistic subset
         for wid in word_ids[: min(5, len(word_ids))]:
             rr = await client.post(
-                f"/api/v1/words/{wid}/review", headers=headers, json={"rating": "good"}
+                f"/api/v1/words/{wid}/review",
+                headers=headers,
+                json={"rating": "good"},
             )
             rr.raise_for_status()
 
@@ -167,6 +220,8 @@ async def main() -> None:
         raise SystemExit(
             "[ABORT] RATE_LIMIT_ENABLED is True! Switch to Fuzz Mode (Rate Limit OFF) first."
         )
+
+    _ensure_bench_users_exist(args.users)
 
     sem = asyncio.Semaphore(8)
     async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:

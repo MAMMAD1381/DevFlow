@@ -243,7 +243,7 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"username":"ciuser","email":"ciuser@example.com","password":"secret123","phone":"09120000000"}')
 
-          if [ "$HTTP_CODE" != "200" ]; then
+          if [ "$HTTP_CODE" != "202" ]; then
             echo "Signup failed with HTTP $HTTP_CODE"
             docker compose logs app
             exit 1

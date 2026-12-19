@@ -26,7 +26,7 @@ export default function () {
       { headers, tags: { endpoint: 'signup' } },
     );
     signupDuration.add(res.timings.duration);
-    check(res, { 'signup status 200': (r) => r.status === 200 });
+    check(res, { 'signup status 202': (r) => r.status === 202 });
   } else {
     const user = users[(__VU + __ITER) % users.length];
     const res = http.post(
