@@ -6,7 +6,9 @@ from email.message import EmailMessage
 from app.config import settings
 from app.service.email_templates import (
     EmailContent,
+    render_email_change_verification_email,
     render_login_email,
+    render_signup_verification_email,
     render_welcome_email,
 )
 
@@ -115,10 +117,26 @@ async def send_login_email(email: str, username: str) -> bool:
     return await send_email(email, template)
 
 
+async def send_signup_verification_email(
+    email: str, username: str, code: str, expire_minutes: int
+) -> bool:
+    template = render_signup_verification_email(username, code, expire_minutes)
+    return await send_email(email, template)
+
+
+async def send_email_change_verification_email(
+    email: str, username: str, code: str, expire_minutes: int
+) -> bool:
+    template = render_email_change_verification_email(
+        username, email, code, expire_minutes
+    )
+    return await send_email(email, template)
+
+
 async def send_notification_to_user(manager, user_id: int, message: dict):
     """Send a notification to a specific user via WebSocket.
 
-    Business logic layer — decides who gets what, delegates transport
+    Business logic layer ? decides who gets what, delegates transport
     to the ConnectionManager.
     """
     await manager.push_notification(user_id, message)

@@ -5,18 +5,40 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.schemas.token_schema import RefreshRequest, TokenResponse
-from app.schemas.user import UserCreate, UserLogin
+from app.schemas.user import (
+    SignupPendingResponse,
+    SignupResendRequest,
+    SignupVerifyRequest,
+    UserCreate,
+    UserLogin,
+)
 from app.service import auth, user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/signup", response_model=TokenResponse)
+@router.post("/signup", response_model=SignupPendingResponse, status_code=202)
 async def signup(
     user_details: Annotated[UserCreate, "user details"],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await user.signup(db, user_details)
+
+
+@router.post("/signup/verify", response_model=TokenResponse)
+async def verify_signup(
+    verify_details: SignupVerifyRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await user.verify_signup(db, verify_details)
+
+
+@router.post("/signup/resend", response_model=SignupPendingResponse, status_code=202)
+async def resend_signup(
+    resend_details: SignupResendRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await user.resend_signup_otp(db, resend_details)
 
 
 @router.post("/login", response_model=TokenResponse)

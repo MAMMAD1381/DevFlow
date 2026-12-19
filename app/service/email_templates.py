@@ -17,7 +17,7 @@ def render_welcome_email(username: str) -> EmailContent:
         f"Hi {username},\n\n"
         "Welcome to DevFlow! Your account is ready and you can start adding "
         "vocabulary words and scheduling spaced-repetition reviews.\n\n"
-        "— The DevFlow Team"
+        "? The DevFlow Team"
     )
     html_body = (
         "<!doctype html>"
@@ -41,7 +41,7 @@ def render_login_email(
         f"Hi {username},\n\n"
         f"A new login to your DevFlow account was recorded at {timestamp}.\n"
         "If this wasn't you, please change your password immediately.\n\n"
-        "— The DevFlow Team"
+        "? The DevFlow Team"
     )
     html_body = (
         "<!doctype html>"
@@ -51,6 +51,67 @@ def render_login_email(
         f"<p>A new login to your DevFlow account was recorded at "
         f"<strong>{escape(timestamp)}</strong>.</p>"
         "<p>If this wasn't you, please change your password immediately.</p>"
+        "<p>&mdash; The DevFlow Team</p>"
+        "</body></html>"
+    )
+    return EmailContent(subject=subject, text_body=text_body, html_body=html_body)
+
+
+def render_signup_verification_email(
+    username: str, code: str, expire_minutes: int
+) -> EmailContent:
+    safe_name = escape(username)
+    safe_code = escape(code)
+    subject = "Verify your DevFlow email address"
+    text_body = (
+        f"Hi {username},\n\n"
+        f"Your DevFlow verification code is: {code}\n\n"
+        f"This code expires in {expire_minutes} minutes. "
+        "Enter it on the signup screen to finish creating your account.\n\n"
+        "If you did not request this, you can safely ignore this email.\n\n"
+        "? The DevFlow Team"
+    )
+    html_body = (
+        "<!doctype html>"
+        "<html><body>"
+        "<h2>Verify your email address</h2>"
+        f"<p>Hi {safe_name},</p>"
+        "<p>Enter this 6-digit code to finish creating your DevFlow account:</p>"
+        f'<p style="font-size:24px;font-weight:bold;letter-spacing:4px;">{safe_code}</p>'
+        f"<p>This code expires in {expire_minutes} minutes.</p>"
+        "<p>If you did not request this, you can safely ignore this email.</p>"
+        "<p>&mdash; The DevFlow Team</p>"
+        "</body></html>"
+    )
+    return EmailContent(subject=subject, text_body=text_body, html_body=html_body)
+
+
+def render_email_change_verification_email(
+    username: str, new_email: str, code: str, expire_minutes: int
+) -> EmailContent:
+    safe_name = escape(username)
+    safe_email = escape(new_email)
+    safe_code = escape(code)
+    subject = "Confirm your new DevFlow email address"
+    text_body = (
+        f"Hi {username},\n\n"
+        f"We received a request to change your DevFlow email address to {new_email}.\n"
+        f"Your verification code is: {code}\n\n"
+        f"This code expires in {expire_minutes} minutes.\n"
+        "If you did not request this change, ignore this email and secure your account.\n\n"
+        "? The DevFlow Team"
+    )
+    html_body = (
+        "<!doctype html>"
+        "<html><body>"
+        "<h2>Confirm your new email address</h2>"
+        f"<p>Hi {safe_name},</p>"
+        f"<p>We received a request to change your DevFlow email address to "
+        f"<strong>{safe_email}</strong>.</p>"
+        "<p>Enter this 6-digit verification code in your profile settings:</p>"
+        f'<p style="font-size:24px;font-weight:bold;letter-spacing:4px;">{safe_code}</p>'
+        f"<p>This code expires in {expire_minutes} minutes.</p>"
+        "<p>If you did not request this change, ignore this email.</p>"
         "<p>&mdash; The DevFlow Team</p>"
         "</body></html>"
     )

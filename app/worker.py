@@ -22,7 +22,12 @@ from app.logging_config import setup_logging
 from app.models.job import Job
 from app.profiling import setup_profiling
 from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
-from app.service.notification import send_login_email, send_welcome_email
+from app.service.notification import (
+    send_email_change_verification_email,
+    send_login_email,
+    send_signup_verification_email,
+    send_welcome_email,
+)
 from app.tracing import setup_tracing
 
 logger = logging.getLogger(__name__)
@@ -68,6 +73,7 @@ async def process_job(db, payload: dict) -> bool:
     try:
         data = json.loads(job.payload)
 
+        message: dict[str, object] | None = None
         if job.type == "send_welcome_email":
             await send_welcome_email(data["email"], data["username"])
             message = {
@@ -80,6 +86,28 @@ async def process_job(db, payload: dict) -> bool:
                 "type": "login_email",
                 "message": f"{data['username']} logged in.",
             }
+        elif job.type == "send_signup_verification_email":
+            await send_signup_verification_email(
+                data["email"],
+                data["username"],
+                data["code"],
+                int(data.get("expire_minutes", settings.otp_expire_minutes)),
+            )
+            data["code"] = "[REDACTED]"
+            await db.execute(
+                update(Job).where(Job.id == job_id).values(payload=json.dumps(data))
+            )
+        elif job.type == "send_email_change_verification_email":
+            await send_email_change_verification_email(
+                data["email"],
+                data["username"],
+                data["code"],
+                int(data.get("expire_minutes", settings.otp_expire_minutes)),
+            )
+            data["code"] = "[REDACTED]"
+            await db.execute(
+                update(Job).where(Job.id == job_id).values(payload=json.dumps(data))
+            )
         else:
             logger.error("unknown job type", extra={"type": job.type, "job_id": job_id})
             await fail_job(db, job_id, f"unknown job type: {job.type}")
@@ -99,7 +127,7 @@ async def process_job(db, payload: dict) -> bool:
                 except Exception:
                     user_id = None
 
-        if user_id is not None:
+        if user_id is not None and message is not None:
             try:
                 await RabbitMQ.publish_fanout(
                     JOB_COMPLETED_EXCHANGE,
@@ -258,7 +286,7 @@ async def worker_loop() -> None:
             with suppress(asyncio.CancelledError):
                 await maintenance_task
 
-        # consume() returned — connection was lost. Wait and reconnect.
+        # consume() returned ? connection was lost. Wait and reconnect.
         logger.warning("rabbitmq consume loop ended, reconnecting in 5 seconds")
         await asyncio.sleep(5)
 

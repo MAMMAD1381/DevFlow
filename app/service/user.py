@@ -3,19 +3,43 @@ import logging
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.crud import user as user_crud
-from app.exceptions.auth import DuplicateValueError, InvalidCredentialsError
+from app.exceptions.auth import (
+    DuplicateValueError,
+    InvalidCredentialsError,
+    NotAuthorizedError,
+)
+from app.exceptions.common import BadRequestError
 from app.exceptions.handlers import is_unique_violation
 from app.models.user import User
 from app.schemas import user as user_schema
 from app.security.password import hash_password_async, verify_password_async
 from app.service import auth as auth_service
-from app.service.job import enqueue_login_email, enqueue_welcome_email
+from app.service import otp as otp_service
+from app.service.job import (
+    enqueue_email_change_verification_email,
+    enqueue_login_email,
+    enqueue_signup_verification_email,
+    enqueue_welcome_email,
+)
 
 logger = logging.getLogger(__name__)
 
 
-async def signup(db: AsyncSession, user: user_schema.UserCreate):
+def _pending_signup_key(email_key: str) -> str:
+    return f"pending_signup:{email_key}"
+
+
+def _pending_username_key(username: str) -> str:
+    return f"pending_signup_username:{username}"
+
+
+def _pending_phone_key(phone: str) -> str:
+    return f"pending_signup_phone:{phone}"
+
+
+async def signup(db: AsyncSession, user: user_schema.UserCreate) -> dict:
     if await user_crud.get_user_by_email(db, email=user.email):
         logger.warning(
             "user tried to signup with email that already exists",
@@ -39,33 +63,121 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
         )
         raise DuplicateValueError("User with this phone number already exists")
 
+    email_key = user.email.lower()
+    redis = await otp_service.require_redis()
+
+    reserved_user_owner = await redis.get(_pending_username_key(user.username))
+    if reserved_user_owner is not None and reserved_user_owner != email_key:
+        raise DuplicateValueError("User with this username already exists")
+
+    if user.phone is not None:
+        reserved_phone_owner = await redis.get(_pending_phone_key(user.phone))
+        if reserved_phone_owner is not None and reserved_phone_owner != email_key:
+            raise DuplicateValueError("User with this phone number already exists")
+
+    await otp_service.check_cooldown("signup", email_key)
+
     # Release checked-out DB connection and close read transaction before Argon2 offload.
     await db.rollback()
     password_hash = await hash_password_async(user.password)
 
+    existing_pending = await otp_service.load_json_state(_pending_signup_key(email_key))
+    if existing_pending is not None:
+        old_username = existing_pending.get("username")
+        old_phone = existing_pending.get("phone")
+        if old_username and old_username != user.username:
+            await redis.delete(_pending_username_key(str(old_username)))
+        if old_phone and old_phone != user.phone:
+            await redis.delete(_pending_phone_key(str(old_phone)))
+
+    expire_seconds = settings.otp_expire_minutes * 60
+    code = otp_service.generate_otp_code()
+    pending_payload = {
+        "email": user.email,
+        "username": user.username,
+        "phone": user.phone,
+        "password_hash": password_hash,
+        "otp_hash": otp_service.hash_otp("signup", email_key, code),
+        "attempts": 0,
+    }
+    await otp_service.save_json_state(
+        _pending_signup_key(email_key), pending_payload, expire_seconds
+    )
+    await redis.set(_pending_username_key(user.username), email_key, ex=expire_seconds)
+    if user.phone is not None:
+        await redis.set(_pending_phone_key(user.phone), email_key, ex=expire_seconds)
+    await otp_service.set_cooldown("signup", email_key)
+
+    await enqueue_signup_verification_email(
+        db,
+        email=user.email,
+        username=user.username,
+        code=code,
+        expire_minutes=settings.otp_expire_minutes,
+    )
+
+    logger.info(
+        "signup verification code sent",
+        extra={"email": user.email, "username": user.username},
+    )
+
+    return {
+        "message": "Verification code sent to your email",
+        "email": user.email,
+        "expires_in": expire_seconds,
+        "resend_after": settings.otp_resend_cooldown_seconds,
+    }
+
+
+async def verify_signup(
+    db: AsyncSession, payload: user_schema.SignupVerifyRequest
+) -> dict:
+    email_key = payload.email.lower()
+    pending_key = _pending_signup_key(email_key)
+    pending = await otp_service.load_json_state(pending_key)
+    if pending is None:
+        raise BadRequestError("verification code expired or no pending signup found")
+
+    cleanup_keys: list[str] = [_pending_username_key(str(pending["username"]))]
+    if pending.get("phone"):
+        cleanup_keys.append(_pending_phone_key(str(pending["phone"])))
+
+    if not otp_service.verify_otp_hash(
+        "signup", email_key, payload.code, str(pending["otp_hash"])
+    ):
+        await otp_service.increment_failed_attempt(
+            pending_key, pending, cleanup_keys=tuple(cleanup_keys)
+        )
+
+    redis = await otp_service.require_redis()
     try:
         created_user = await user_crud.create_user(
             db,
-            username=user.username,
+            username=str(pending["username"]),
             role="user",
-            email=user.email,
-            phone=user.phone,
-            password_hash=password_hash,
+            email=str(pending["email"]),
+            phone=pending.get("phone"),
+            password_hash=str(pending["password_hash"]),
+            email_verified=True,
         )
     except IntegrityError as exc:
         await db.rollback()
+        await redis.delete(pending_key, *cleanup_keys)
         if is_unique_violation(exc):
             logger.warning(
-                "signup raced on unique user constraint",
-                extra={"email": user.email, "username": user.username},
+                "signup verification raced on unique user constraint",
+                extra={"email": pending["email"], "username": pending["username"]},
             )
             raise DuplicateValueError(
                 "User with this email, username, or phone already exists"
             ) from exc
         raise
 
+    await redis.delete(pending_key, *cleanup_keys)
+    await otp_service.clear_cooldown("signup", email_key)
+
     logger.info(
-        "user signed up",
+        "user signed up and verified email",
         extra={
             "user_id": created_user.id,
             "role": created_user.role,
@@ -83,6 +195,137 @@ async def signup(db: AsyncSession, user: user_schema.UserCreate):
     )
 
     return await auth_service.issue_tokens(db, created_user)
+
+
+async def resend_signup_otp(
+    db: AsyncSession, payload: user_schema.SignupResendRequest
+) -> dict:
+    email_key = payload.email.lower()
+    pending_key = _pending_signup_key(email_key)
+    pending = await otp_service.load_json_state(pending_key)
+    if pending is None:
+        raise BadRequestError("verification code expired or no pending signup found")
+
+    await otp_service.check_cooldown("signup", email_key)
+
+    redis = await otp_service.require_redis()
+    expire_seconds = settings.otp_expire_minutes * 60
+    code = otp_service.generate_otp_code()
+    pending["otp_hash"] = otp_service.hash_otp("signup", email_key, code)
+    pending["attempts"] = 0
+
+    await otp_service.save_json_state(pending_key, pending, expire_seconds)
+    await redis.set(
+        _pending_username_key(str(pending["username"])), email_key, ex=expire_seconds
+    )
+    if pending.get("phone"):
+        await redis.set(
+            _pending_phone_key(str(pending["phone"])), email_key, ex=expire_seconds
+        )
+    await otp_service.set_cooldown("signup", email_key)
+
+    await enqueue_signup_verification_email(
+        db,
+        email=str(pending["email"]),
+        username=str(pending["username"]),
+        code=code,
+        expire_minutes=settings.otp_expire_minutes,
+    )
+
+    return {
+        "message": "Verification code resent to your email",
+        "email": str(pending["email"]),
+        "expires_in": expire_seconds,
+        "resend_after": settings.otp_resend_cooldown_seconds,
+    }
+
+
+async def request_email_change(
+    db: AsyncSession,
+    current_user: User,
+    payload: user_schema.EmailChangeSendOtpRequest,
+) -> dict:
+    if payload.new_email.lower() == current_user.email.lower():
+        raise BadRequestError("new email must be different from current email")
+
+    if await user_crud.get_user_by_email(db, email=payload.new_email):
+        raise DuplicateValueError("User with this email already exists")
+
+    subject_id = str(current_user.id)
+    await otp_service.check_cooldown("email_change", subject_id)
+
+    expire_seconds = settings.otp_expire_minutes * 60
+    code = otp_service.generate_otp_code()
+    otp_subject = f"{current_user.id}:{payload.new_email.lower()}"
+    state = {
+        "new_email": payload.new_email,
+        "otp_hash": otp_service.hash_otp("email_change", otp_subject, code),
+        "attempts": 0,
+    }
+    await otp_service.save_json_state(
+        f"email_change:{current_user.id}", state, expire_seconds
+    )
+    await otp_service.set_cooldown("email_change", subject_id)
+
+    await enqueue_email_change_verification_email(
+        db,
+        user_id=current_user.id,
+        email=payload.new_email,
+        username=current_user.username,
+        code=code,
+        expire_minutes=settings.otp_expire_minutes,
+    )
+
+    return {
+        "message": "Verification code sent to your new email address",
+        "expires_in": expire_seconds,
+        "resend_after": settings.otp_resend_cooldown_seconds,
+    }
+
+
+async def verify_email_change(
+    db: AsyncSession,
+    current_user: User,
+    payload: user_schema.EmailChangeVerifyRequest,
+) -> User:
+    state_key = f"email_change:{current_user.id}"
+    state = await otp_service.load_json_state(state_key)
+    if state is None:
+        raise BadRequestError("verification code expired or not found")
+
+    new_email = str(state["new_email"])
+    otp_subject = f"{current_user.id}:{new_email.lower()}"
+    if not otp_service.verify_otp_hash(
+        "email_change", otp_subject, payload.code, str(state["otp_hash"])
+    ):
+        await otp_service.increment_failed_attempt(state_key, state)
+
+    redis = await otp_service.require_redis()
+    existing = await user_crud.get_user_by_email(db, email=new_email)
+    if existing is not None and existing.id != current_user.id:
+        await redis.delete(state_key)
+        raise DuplicateValueError("User with this email already exists")
+
+    try:
+        updated_user = await user_crud.update_user(
+            db,
+            current_user,
+            {"email": new_email, "email_verified": True},
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        await redis.delete(state_key)
+        if is_unique_violation(exc):
+            raise DuplicateValueError("User with this email already exists") from exc
+        raise
+
+    await redis.delete(state_key)
+    await otp_service.clear_cooldown("email_change", str(current_user.id))
+    logger.info(
+        "user verified and updated email",
+        extra={"user_id": updated_user.id, "email": updated_user.email},
+    )
+    return updated_user
 
 
 async def login(db: AsyncSession, user: user_schema.UserLogin):
@@ -113,6 +356,13 @@ async def login(db: AsyncSession, user: user_schema.UserLogin):
             extra={"user_id": user_id, "email": user.email},
         )
         raise InvalidCredentialsError("wrong email or password")
+
+    if not verified_user.email_verified:
+        logger.warning(
+            "unverified user attempted login",
+            extra={"user_id": verified_user.id, "email": user.email},
+        )
+        raise NotAuthorizedError("email address is not verified")
 
     logger.info(
         "user logged in", extra={"user_id": verified_user.id, "email": user.email}
@@ -149,7 +399,7 @@ async def update_user(
         )
         raise DuplicateValueError("username or phone already taken")
 
-    updates: dict[str, str | None] = {}
+    updates: dict[str, str | bool | None] = {}
     if "username" in update_info.model_fields_set:
         updates["username"] = update_info.username
     if "phone" in update_info.model_fields_set:

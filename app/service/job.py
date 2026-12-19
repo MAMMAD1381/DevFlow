@@ -51,3 +51,65 @@ async def enqueue_login_email(
             "job created but not published to rabbitmq; awaiting reconcile",
             extra={"job_id": str(job.id), "job_type": job.type},
         )
+
+
+async def enqueue_signup_verification_email(
+    db: AsyncSession,
+    *,
+    email: str,
+    username: str,
+    code: str,
+    expire_minutes: int,
+) -> None:
+    job = await create_job(
+        db,
+        type="send_signup_verification_email",
+        payload=json.dumps(
+            {
+                "email": email,
+                "username": username,
+                "code": code,
+                "expire_minutes": expire_minutes,
+            }
+        ),
+        delivery_semantics="at_least_once",
+        max_retries=3,
+    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )
+
+
+async def enqueue_email_change_verification_email(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    email: str,
+    username: str,
+    code: str,
+    expire_minutes: int,
+) -> None:
+    job = await create_job(
+        db,
+        type="send_email_change_verification_email",
+        payload=json.dumps(
+            {
+                "user_id": user_id,
+                "email": email,
+                "username": username,
+                "code": code,
+                "expire_minutes": expire_minutes,
+            }
+        ),
+        delivery_semantics="at_least_once",
+        max_retries=3,
+    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )
