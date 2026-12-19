@@ -116,3 +116,33 @@ def render_email_change_verification_email(
         "</body></html>"
     )
     return EmailContent(subject=subject, text_body=text_body, html_body=html_body)
+
+
+def render_phone_verification_email(
+    username: str, phone: str, code: str, expire_minutes: int
+) -> EmailContent:
+    safe_name = escape(username)
+    safe_phone = escape(phone)
+    safe_code = escape(code)
+    subject = "Verify your DevFlow phone number"
+    text_body = (
+        f"Hi {username},\n\n"
+        f"Your DevFlow verification code for phone number {phone} is: {code}\n\n"
+        f"This code expires in {expire_minutes} minutes. "
+        "Enter it in your profile settings to verify your phone number.\n\n"
+        "If you did not request this, you can safely ignore this email.\n\n"
+        "? The DevFlow Team"
+    )
+    html_body = (
+        "<!doctype html>"
+        "<html><body>"
+        "<h2>Verify your phone number</h2>"
+        f"<p>Hi {safe_name},</p>"
+        f"<p>Enter this 6-digit code to verify phone number <strong>{safe_phone}</strong>:</p>"
+        f'<p style="font-size:24px;font-weight:bold;letter-spacing:4px;">{safe_code}</p>'
+        f"<p>This code expires in {expire_minutes} minutes.</p>"
+        "<p>If you did not request this, you can safely ignore this email.</p>"
+        "<p>&mdash; The DevFlow Team</p>"
+        "</body></html>"
+    )
+    return EmailContent(subject=subject, text_body=text_body, html_body=html_body)

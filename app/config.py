@@ -138,6 +138,19 @@ class Settings(BaseSettings):
     otp_max_attempts: int = 5
     otp_resend_cooldown_seconds: int = 60
 
+    # SMS / Phone verification
+    sms_provider: Literal["mailpit", "melipayamak"] = "mailpit"
+    melipayamak_username: str | None = None
+    melipayamak_password: str | None = None
+    melipayamak_api_url: str = (
+        "https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber"
+    )
+    melipayamak_body_id: int | None = None
+    melipayamak_timeout: int = 10
+    sms_rate_limit_per_user: int = 5
+    sms_rate_limit_per_phone: int = 5
+    sms_rate_limit_window: int = 3600
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> Settings:
         if self.environment == "production":

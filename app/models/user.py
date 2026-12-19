@@ -27,6 +27,9 @@ class User(Base):
         Boolean, nullable=False, default=False, server_default="false"
     )
     phone: Mapped[str] = mapped_column(String(11), unique=True, nullable=True)
+    phone_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False

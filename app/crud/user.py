@@ -15,6 +15,7 @@ async def create_user(
     password_hash: str,
     *,
     email_verified: bool = False,
+    phone_verified: bool = False,
 ) -> User:
     user = User(
         username=username,
@@ -22,6 +23,7 @@ async def create_user(
         email=email,
         email_verified=email_verified,
         phone=phone,
+        phone_verified=phone_verified,
         password_hash=password_hash,
     )
 

@@ -62,6 +62,7 @@ class UserResponse(BaseModel):
     email_verified: bool = False
     created_at: datetime
     phone: str | None
+    phone_verified: bool = False
     role: str
 
 
@@ -102,3 +103,16 @@ class OtpSentResponse(BaseModel):
     message: str
     expires_in: int
     resend_after: int
+
+
+class PhoneSendOtpRequest(BaseModel):
+    phone: str | None = None
+
+    _strip_phone = field_validator("phone", mode="before")(strip_ws)
+    _validate_phone = field_validator("phone")(validate_iranian_phone)
+
+
+class PhoneVerifyRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+    _strip_code = field_validator("code", mode="before")(strip_ws)
