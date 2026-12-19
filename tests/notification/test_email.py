@@ -8,6 +8,7 @@ from app.service import notification
 from app.service.email_templates import (
     render_email_change_verification_email,
     render_login_email,
+    render_phone_verification_email,
     render_signup_verification_email,
     render_welcome_email,
 )
@@ -15,6 +16,7 @@ from app.service.notification import (
     EmailDeliveryError,
     send_email_change_verification_email,
     send_login_email,
+    send_phone_verification_email,
     send_signup_verification_email,
     send_welcome_email,
 )
@@ -59,6 +61,17 @@ def test_render_email_change_verification_email_escapes_html_and_includes_otp():
     assert "10 minutes" in content.text_body
     assert "ali&lt;b&gt;" in content.html_body
     assert "new&lt;bad&gt;@example.com" in content.html_body
+
+
+def test_render_phone_verification_email_escapes_html_and_includes_otp():
+    content = render_phone_verification_email("ali<b>", "09123456789", "778899", 12)
+
+    assert "phone" in content.subject.lower()
+    assert "09123456789" in content.text_body
+    assert "778899" in content.text_body
+    assert "12 minutes" in content.text_body
+    assert "09123456789" in content.html_body
+    assert "ali&lt;b&gt;" in content.html_body
 
 
 async def test_send_email_skips_in_development_without_smtp_host(monkeypatch, caplog):
@@ -226,9 +239,19 @@ async def test_send_verification_emails_deliver_via_smtp(monkeypatch):
         )
         is True
     )
+    assert (
+        await send_phone_verification_email(
+            "ali@example.com", "ali", "09123456789", "778899", 15
+        )
+        is True
+    )
 
-    assert len(sent) == 2
+    assert len(sent) == 3
     assert sent[0]["To"] == "ali@example.com"
     assert "112233" in sent[0].get_body(preferencelist=("plain",)).get_content()
     assert sent[1]["To"] == "newali@example.com"
     assert "445566" in sent[1].get_body(preferencelist=("plain",)).get_content()
+    assert sent[2]["To"] == "ali@example.com"
+    body2 = sent[2].get_body(preferencelist=("plain",)).get_content()
+    assert "778899" in body2
+    assert "09123456789" in body2

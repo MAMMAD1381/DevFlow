@@ -705,12 +705,12 @@ Add verified identities, third-party login, and password recovery before splitti
 
 ### 13.2 Phone / SMS OTP verification (optional in Profile)
 
-- [ ] Add `phone_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration; automatically reset `phone_verified = False` whenever `phone` changes via `PATCH /api/v1/users/me`.
-- [ ] Implement an `SmsProvider` boundary (`app/service/sms.py`) switchable via `SMS_PROVIDER` in `.env`:
+- [x] Add `phone_verified` (`Boolean`, default `False`, `server_default=false`) to `User` with an Alembic migration; automatically reset `phone_verified = False` whenever `phone` changes via `PATCH /api/v1/users/me`.
+- [x] Implement an `SmsProvider` boundary (`app/service/sms.py`) switchable via `SMS_PROVIDER` in `.env`:
   - `mailpit` (default, free dev mode): delivers the 6-digit OTP to the user's email in Mailpit (and logs in dev).
   - `melipayamak`: REST/Pattern (`bodyId`) adapter configured via `.env` (`MELIPAYAMAK_*`).
-- [ ] Add `POST /api/v1/users/me/phone/send-otp` and `POST /api/v1/users/me/phone/verify` backed by hashed OTPs in Redis (expiry, max attempts, reuse prevention, resend cooldown, and per-user/per-phone rate limiting).
-- [ ] Add tests for dev/mocked provider delivery, expiry, attempt limits, cooldowns, `phone` uniqueness collisions, and `phone_verified` reset on phone edits.
+- [x] Add `POST /api/v1/users/me/phone/send-otp` and `POST /api/v1/users/me/phone/verify` backed by hashed OTPs in Redis (expiry, max attempts, reuse prevention, resend cooldown, and per-user/per-phone rate limiting).
+- [x] Add tests for dev/mocked provider delivery, expiry, attempt limits, cooldowns, `phone` uniqueness collisions, and `phone_verified` reset on phone edits.
 
 ### 13.3 Google / OAuth login (`authlib`)
 

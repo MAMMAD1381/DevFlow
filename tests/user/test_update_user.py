@@ -7,6 +7,7 @@ from app.service import auth as auth_service
 from tests.conftest import (
     USER_PAYLOAD,
     get_latest_email_change_otp,
+    get_latest_phone_otp,
     signup_and_verify,
 )
 
@@ -369,6 +370,331 @@ async def test_change_email_requires_auth(client):
 
     verify_resp = await client.post(
         "/api/v1/users/me/email/verify",
+        json={"code": "123456"},
+    )
+    assert verify_resp.status_code == 401
+
+
+async def test_phone_send_otp_uses_profile_phone_and_verify_marks_verified(
+    client, auth_headers
+):
+    send_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={},
+        headers=auth_headers,
+    )
+    assert send_resp.status_code == 202
+    assert send_resp.json()["expires_in"] == settings.otp_expire_minutes * 60
+
+    me_before = await client.get("/api/v1/users/me", headers=auth_headers)
+    assert me_before.status_code == 200
+    assert me_before.json()["phone"] == USER_PAYLOAD["phone"]
+    assert me_before.json()["phone_verified"] is False
+
+    code = await get_latest_phone_otp(USER_PAYLOAD["phone"])
+    verify_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code},
+        headers=auth_headers,
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["phone"] == USER_PAYLOAD["phone"]
+    assert verify_resp.json()["phone_verified"] is True
+
+    # Reusing the same code fails
+    reused = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code},
+        headers=auth_headers,
+    )
+    assert reused.status_code == 400
+
+    # Requesting another OTP for the already-verified current phone fails
+    already_verified = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        headers=auth_headers,
+    )
+    assert already_verified.status_code == 400
+
+
+async def test_phone_send_otp_custom_phone_and_verify_updates_phone(
+    client, auth_headers
+):
+    new_phone = "09120001122"
+    send_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": new_phone},
+        headers=auth_headers,
+    )
+    assert send_resp.status_code == 202
+
+    # Phone remains unchanged until OTP verification succeeds
+    me_before = await client.get("/api/v1/users/me", headers=auth_headers)
+    assert me_before.json()["phone"] == USER_PAYLOAD["phone"]
+    assert me_before.json()["phone_verified"] is False
+
+    code = await get_latest_phone_otp(new_phone)
+    verify_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code},
+        headers=auth_headers,
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["phone"] == new_phone
+    assert verify_resp.json()["phone_verified"] is True
+
+
+async def test_phone_send_otp_missing_and_duplicate_collisions(client, auth_headers):
+    # Remove phone from current user first
+    clear_resp = await client.patch(
+        "/api/v1/users/me", json={"phone": None}, headers=auth_headers
+    )
+    assert clear_resp.status_code == 200
+
+    missing_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        headers=auth_headers,
+    )
+    assert missing_resp.status_code == 400
+
+    second_signup = await signup_and_verify(client, SECOND_USER_PAYLOAD)
+    assert second_signup.status_code == 200
+
+    dup_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": SECOND_USER_PAYLOAD["phone"]},
+        headers=auth_headers,
+    )
+    assert dup_resp.status_code == 409
+
+    # Race check: two users request same unowned number; first verifies first
+    contested_phone = "09128887766"
+    second_headers = {"Authorization": f"Bearer {second_signup.json()['access_token']}"}
+
+    send_first = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": contested_phone},
+        headers=second_headers,
+    )
+    assert send_first.status_code == 202
+    code_first = await get_latest_phone_otp(contested_phone)
+
+    # Clear per-phone cooldown to simulate overlapping OTP issuance before commit
+    redis = get_redis()
+    assert redis is not None
+    await redis.delete(f"otp_cooldown:phone_number:{contested_phone}")
+
+    send_second = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": contested_phone},
+        headers=auth_headers,
+    )
+    assert send_second.status_code == 202
+    code_second = await get_latest_phone_otp(contested_phone)
+
+    win_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code_first},
+        headers=second_headers,
+    )
+    assert win_resp.status_code == 200
+
+    lose_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code_second},
+        headers=auth_headers,
+    )
+    assert lose_resp.status_code == 409
+
+
+async def test_phone_cooldown_lockout_and_expiry(client, auth_headers):
+    target_phone = "09125554433"
+    first = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": target_phone},
+        headers=auth_headers,
+    )
+    assert first.status_code == 202
+
+    too_soon = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": target_phone},
+        headers=auth_headers,
+    )
+    assert too_soon.status_code == 429
+    assert "retry-after" in too_soon.headers
+
+    real_code = await get_latest_phone_otp(target_phone)
+    wrong_code = "000000" if real_code != "000000" else "111111"
+    for _ in range(settings.otp_max_attempts):
+        bad = await client.post(
+            "/api/v1/users/me/phone/verify",
+            json={"code": wrong_code},
+            headers=auth_headers,
+        )
+        assert bad.status_code == 400
+
+    after_lockout = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": real_code},
+        headers=auth_headers,
+    )
+    assert after_lockout.status_code == 400
+
+    me = await client.get("/api/v1/users/me", headers=auth_headers)
+    user_id = me.json()["id"]
+    redis = get_redis()
+    assert redis is not None
+    await redis.delete(
+        f"otp_cooldown:phone:{user_id}",
+        f"otp_cooldown:phone_number:{target_phone}",
+    )
+
+    resend = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": target_phone},
+        headers=auth_headers,
+    )
+    assert resend.status_code == 202
+    fresh_code = await get_latest_phone_otp(target_phone)
+    await redis.delete(f"phone_verify:{user_id}")
+
+    expired = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": fresh_code},
+        headers=auth_headers,
+    )
+    assert expired.status_code == 400
+
+
+async def test_phone_sms_rate_limits_per_user_and_per_phone(
+    client, auth_headers, second_auth_headers, monkeypatch
+):
+    monkeypatch.setattr(settings, "sms_rate_limit_per_user", 2)
+    monkeypatch.setattr(settings, "sms_rate_limit_per_phone", 5)
+
+    me = await client.get("/api/v1/users/me", headers=auth_headers)
+    user_id = me.json()["id"]
+    redis = get_redis()
+    assert redis is not None
+
+    for idx, phone in enumerate(["09120000001", "09120000002"], start=1):
+        resp = await client.post(
+            "/api/v1/users/me/phone/send-otp",
+            json={"phone": phone},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 202, f"unexpected status on request {idx}"
+        await redis.delete(f"otp_cooldown:phone:{user_id}")
+
+    user_limited = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": "09120000003"},
+        headers=auth_headers,
+    )
+    assert user_limited.status_code == 429
+    assert "retry-after" in user_limited.headers
+
+    # Reset user rate limit and verify per-phone sliding window across distinct users
+    await redis.delete(f"rl:sms:user:{user_id}")
+    monkeypatch.setattr(settings, "sms_rate_limit_per_user", 10)
+    monkeypatch.setattr(settings, "sms_rate_limit_per_phone", 2)
+
+    shared_phone = "09127776655"
+    r1 = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": shared_phone},
+        headers=auth_headers,
+    )
+    assert r1.status_code == 202
+    await redis.delete(f"otp_cooldown:phone_number:{shared_phone}")
+
+    r2 = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": shared_phone},
+        headers=second_auth_headers,
+    )
+    assert r2.status_code == 202
+    await redis.delete(f"otp_cooldown:phone:{user_id}")
+    await redis.delete(f"otp_cooldown:phone_number:{shared_phone}")
+
+    phone_limited = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": shared_phone},
+        headers=auth_headers,
+    )
+    assert phone_limited.status_code == 429
+    assert "retry-after" in phone_limited.headers
+
+
+async def test_patch_phone_resets_phone_verified_unless_unchanged(client, auth_headers):
+    send_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        headers=auth_headers,
+    )
+    assert send_resp.status_code == 202
+    code = await get_latest_phone_otp(USER_PAYLOAD["phone"])
+    verify_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": code},
+        headers=auth_headers,
+    )
+    assert verify_resp.status_code == 200
+    assert verify_resp.json()["phone_verified"] is True
+
+    # Sending same phone or unrelated profile fields keeps phone_verified=True
+    same_phone_resp = await client.patch(
+        "/api/v1/users/me",
+        json={"username": "ali_verified", "phone": USER_PAYLOAD["phone"]},
+        headers=auth_headers,
+    )
+    assert same_phone_resp.status_code == 200
+    assert same_phone_resp.json()["phone_verified"] is True
+
+    # Changing to another phone resets phone_verified=False
+    changed_resp = await client.patch(
+        "/api/v1/users/me",
+        json={"phone": "09121112233"},
+        headers=auth_headers,
+    )
+    assert changed_resp.status_code == 200
+    assert changed_resp.json()["phone"] == "09121112233"
+    assert changed_resp.json()["phone_verified"] is False
+
+    # Re-verify new phone and then clear phone to null -> resets phone_verified=False
+    send_new = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        headers=auth_headers,
+    )
+    assert send_new.status_code == 202
+    new_code = await get_latest_phone_otp("09121112233")
+    verify_new = await client.post(
+        "/api/v1/users/me/phone/verify",
+        json={"code": new_code},
+        headers=auth_headers,
+    )
+    assert verify_new.status_code == 200
+    assert verify_new.json()["phone_verified"] is True
+
+    cleared_resp = await client.patch(
+        "/api/v1/users/me",
+        json={"phone": None},
+        headers=auth_headers,
+    )
+    assert cleared_resp.status_code == 200
+    assert cleared_resp.json()["phone"] is None
+    assert cleared_resp.json()["phone_verified"] is False
+
+
+async def test_phone_verification_requires_auth(client):
+    send_resp = await client.post(
+        "/api/v1/users/me/phone/send-otp",
+        json={"phone": "09123456789"},
+    )
+    assert send_resp.status_code == 401
+
+    verify_resp = await client.post(
+        "/api/v1/users/me/phone/verify",
         json={"code": "123456"},
     )
     assert verify_resp.status_code == 401

@@ -628,3 +628,113 @@ async def test_process_job_email_change_verification_redacts_otp_and_skips_fanou
         assert row.status == "succeeded"
         stored = json.loads(row.payload)
         assert stored["code"] == "[REDACTED]"
+
+
+async def test_process_job_phone_verification_redacts_otp_and_skips_fanout(
+    monkeypatch,
+):
+    await _clean_db()
+    import app.worker as worker_module
+
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_phone_verification_otp",
+            payload=json.dumps(
+                {
+                    "user_id": 7,
+                    "email": "ali@example.com",
+                    "username": "ali",
+                    "phone": "09123456789",
+                    "code": "246810",
+                    "expire_minutes": 15,
+                }
+            ),
+        )
+
+        called_with = []
+        published = []
+
+        async def _mock_send(**kwargs):
+            called_with.append(kwargs)
+            return True
+
+        async def _mock_publish_fanout(exchange_name, message):
+            published.append((exchange_name, message))
+
+        monkeypatch.setattr(worker_module, "send_phone_verification_otp", _mock_send)
+        monkeypatch.setattr(
+            worker_module.RabbitMQ, "publish_fanout", _mock_publish_fanout
+        )
+
+        result = await process_job(session, {"job_id": job.id})
+        assert result is True
+        assert called_with == [
+            {
+                "phone": "09123456789",
+                "code": "246810",
+                "expire_minutes": 15,
+                "email": "ali@example.com",
+                "username": "ali",
+            }
+        ]
+        assert published == []
+
+        row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one()
+        assert row.status == "succeeded"
+        stored = json.loads(row.payload)
+        assert stored["code"] == "[REDACTED]"
+
+
+async def test_process_job_sms_error_permanent_vs_transient(monkeypatch):
+    await _clean_db()
+    import app.worker as worker_module
+    from app.service.sms import SmsDeliveryError
+
+    async with SessionLocal() as session:
+        perm_job = await create_job(
+            session,
+            type="send_phone_verification_otp",
+            payload=json.dumps(
+                {
+                    "phone": "09123456789",
+                    "code": "111222",
+                    "expire_minutes": 15,
+                }
+            ),
+            max_retries=3,
+        )
+        trans_job = await create_job(
+            session,
+            type="send_phone_verification_otp",
+            payload=json.dumps(
+                {
+                    "phone": "09123456780",
+                    "code": "333444",
+                    "expire_minutes": 15,
+                }
+            ),
+            max_retries=3,
+        )
+
+        async def _fail_send(**kwargs):
+            if kwargs["phone"] == "09123456789":
+                raise SmsDeliveryError("invalid pattern", permanent=True)
+            raise SmsDeliveryError("gateway timeout", permanent=False)
+
+        monkeypatch.setattr(worker_module, "send_phone_verification_otp", _fail_send)
+
+        assert await process_job(session, {"job_id": perm_job.id}) is True
+        assert await process_job(session, {"job_id": trans_job.id}) is False
+
+        async with SessionLocal() as verify_session:
+            perm_row = (
+                await verify_session.execute(select(Job).where(Job.id == perm_job.id))
+            ).scalar_one()
+            trans_row = (
+                await verify_session.execute(select(Job).where(Job.id == trans_job.id))
+            ).scalar_one()
+            assert perm_row.status == "failed"
+            assert perm_row.retry_count == 0
+            assert trans_row.status == "pending"
+            assert trans_row.retry_count == 1

@@ -154,6 +154,21 @@ async def get_latest_email_change_otp(email: str) -> str:
     return await get_latest_otp("send_email_change_verification_email", email)
 
 
+async def get_latest_phone_otp(phone: str) -> str:
+    """Read the latest queued phone verification OTP for tests."""
+    async with TestSession() as session:
+        result = await session.execute(
+            select(Job)
+            .where(Job.type == "send_phone_verification_otp")
+            .order_by(Job.created_at.desc())
+        )
+        for job in result.scalars().all():
+            payload = json.loads(job.payload)
+            if str(payload.get("phone", "")) == phone:
+                return str(payload["code"])
+    raise AssertionError(f"No queued phone verification OTP found for {phone}")
+
+
 async def signup_and_verify(client: AsyncClient, payload: dict):
     """Complete the 2-step email verification signup flow and return the response."""
     signup_resp = await client.post("/api/v1/auth/signup", json=payload)
