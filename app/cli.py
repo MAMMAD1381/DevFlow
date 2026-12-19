@@ -23,6 +23,7 @@ async def create_admin(db, email: str, username: str, password: str):
             username=username,
             role="admin",
             email=email,
+            email_verified=True,
             phone=None,
             password_hash=hash_password(password),
         )

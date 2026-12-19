@@ -133,6 +133,11 @@ class Settings(BaseSettings):
     # Pyroscope continuous profiling
     pyroscope_server_address: str | None = None
 
+    # OTP verification
+    otp_expire_minutes: int = 15
+    otp_max_attempts: int = 5
+    otp_resend_cooldown_seconds: int = 60
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> Settings:
         if self.environment == "production":

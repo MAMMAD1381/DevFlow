@@ -59,6 +59,7 @@ class UserResponse(BaseModel):
     id: int
     username: str
     email: EmailStr
+    email_verified: bool = False
     created_at: datetime
     phone: str | None
     role: str
@@ -67,3 +68,37 @@ class UserResponse(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+
+class SignupPendingResponse(BaseModel):
+    message: str
+    email: EmailStr
+    expires_in: int
+    resend_after: int
+
+
+class SignupVerifyRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+    _strip_code = field_validator("code", mode="before")(strip_ws)
+
+
+class SignupResendRequest(BaseModel):
+    email: EmailStr
+
+
+class EmailChangeSendOtpRequest(BaseModel):
+    new_email: EmailStr = Field(max_length=255)
+
+
+class EmailChangeVerifyRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+    _strip_code = field_validator("code", mode="before")(strip_ws)
+
+
+class OtpSentResponse(BaseModel):
+    message: str
+    expires_in: int
+    resend_after: int

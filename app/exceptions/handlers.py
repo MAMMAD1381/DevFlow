@@ -11,7 +11,12 @@ from app.exceptions.auth import (
     InvalidCredentialsError,
     NotAuthorizedError,
 )
-from app.exceptions.common import NotFoundError
+from app.exceptions.common import (
+    BadRequestError,
+    CooldownError,
+    NotFoundError,
+    ServiceUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +71,34 @@ def register_exception_handlers(app: FastAPI) -> None:
             exc_info=(type(err), err, err.__traceback__),
         )
 
+        return JSONResponse(
+            status_code=err.status_code,
+            content={"detail": err.message},
+        )
+
+    @app.exception_handler(BadRequestError)
+    async def bad_request_handler(request: Request, exc: Exception):
+        err = cast(BadRequestError, exc)
+        logger.warning("Common: %s", err.message)
+        return JSONResponse(
+            status_code=err.status_code,
+            content={"detail": err.message},
+        )
+
+    @app.exception_handler(CooldownError)
+    async def cooldown_handler(request: Request, exc: Exception):
+        err = cast(CooldownError, exc)
+        logger.warning("Common: %s", err.message)
+        return JSONResponse(
+            status_code=err.status_code,
+            content={"detail": err.message},
+            headers={"Retry-After": str(err.retry_after)},
+        )
+
+    @app.exception_handler(ServiceUnavailableError)
+    async def service_unavailable_handler(request: Request, exc: Exception):
+        err = cast(ServiceUnavailableError, exc)
+        logger.error("Common: %s", err.message)
         return JSONResponse(
             status_code=err.status_code,
             content={"detail": err.message},

@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,11 +13,14 @@ async def create_user(
     email: str,
     phone: str | None,
     password_hash: str,
+    *,
+    email_verified: bool = False,
 ) -> User:
     user = User(
         username=username,
         role=role,
         email=email,
+        email_verified=email_verified,
         phone=phone,
         password_hash=password_hash,
     )
@@ -102,7 +107,7 @@ async def find_conflicting_user(
 async def update_user(
     db: AsyncSession,
     user: User,
-    updates: dict[str, str | None],
+    updates: Mapping[str, str | bool | None],
     *,
     commit: bool = True,
 ) -> User:
