@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Body, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -10,6 +10,8 @@ from app.schemas.user import (
     EmailChangeSendOtpRequest,
     EmailChangeVerifyRequest,
     OtpSentResponse,
+    PhoneSendOtpRequest,
+    PhoneVerifyRequest,
     UserResponse,
     UserUpdate,
 )
@@ -48,6 +50,24 @@ async def verify_email_change_otp(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await user.verify_email_change(db, current_user, payload)
+
+
+@router.post("/me/phone/send-otp", response_model=OtpSentResponse, status_code=202)
+async def send_phone_verification_otp(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: Annotated[PhoneSendOtpRequest | None, Body()] = None,
+):
+    return await user.request_phone_verification(db, current_user, payload)
+
+
+@router.post("/me/phone/verify", response_model=UserResponse)
+async def verify_phone_otp(
+    payload: PhoneVerifyRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await user.verify_phone(db, current_user, payload)
 
 
 @router.delete("/me", status_code=204)

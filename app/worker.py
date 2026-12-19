@@ -28,6 +28,7 @@ from app.service.notification import (
     send_signup_verification_email,
     send_welcome_email,
 )
+from app.service.sms import send_phone_verification_otp
 from app.tracing import setup_tracing
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,20 @@ async def process_job(db, payload: dict) -> bool:
                 data["username"],
                 data["code"],
                 int(data.get("expire_minutes", settings.otp_expire_minutes)),
+            )
+            data["code"] = "[REDACTED]"
+            await db.execute(
+                update(Job).where(Job.id == job_id).values(payload=json.dumps(data))
+            )
+        elif job.type == "send_phone_verification_otp":
+            await send_phone_verification_otp(
+                phone=data["phone"],
+                code=data["code"],
+                expire_minutes=int(
+                    data.get("expire_minutes", settings.otp_expire_minutes)
+                ),
+                email=data.get("email"),
+                username=data.get("username"),
             )
             data["code"] = "[REDACTED]"
             await db.execute(

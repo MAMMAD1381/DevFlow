@@ -10,9 +10,15 @@ from app.exceptions.auth import (
     InvalidCredentialsError,
     NotAuthorizedError,
 )
-from app.exceptions.common import BadRequestError
+from app.exceptions.common import (
+    BadRequestError,
+    CooldownError,
+    ServiceUnavailableError,
+)
 from app.exceptions.handlers import is_unique_violation
+from app.middleware.rate_limit import check_sliding_window_limit
 from app.models.user import User
+from app.redis import ensure_redis
 from app.schemas import user as user_schema
 from app.security.password import hash_password_async, verify_password_async
 from app.service import auth as auth_service
@@ -20,6 +26,7 @@ from app.service import otp as otp_service
 from app.service.job import (
     enqueue_email_change_verification_email,
     enqueue_login_email,
+    enqueue_phone_verification_otp,
     enqueue_signup_verification_email,
     enqueue_welcome_email,
 )
@@ -37,6 +44,10 @@ def _pending_username_key(username: str) -> str:
 
 def _pending_phone_key(phone: str) -> str:
     return f"pending_signup_phone:{phone}"
+
+
+def _phone_verify_key(user_id: int) -> str:
+    return f"phone_verify:{user_id}"
 
 
 async def signup(db: AsyncSession, user: user_schema.UserCreate) -> dict:
@@ -328,6 +339,141 @@ async def verify_email_change(
     return updated_user
 
 
+async def request_phone_verification(
+    db: AsyncSession,
+    current_user: User,
+    payload: user_schema.PhoneSendOtpRequest | None = None,
+) -> dict:
+    target_phone = (
+        payload.phone
+        if (payload is not None and payload.phone is not None)
+        else current_user.phone
+    )
+    if target_phone is None:
+        raise BadRequestError("phone number is required")
+
+    if target_phone == current_user.phone and current_user.phone_verified:
+        raise BadRequestError("phone number is already verified")
+
+    existing = await user_crud.get_user_by_phone(db, phone=target_phone)
+    if existing is not None and existing.id != current_user.id:
+        raise DuplicateValueError("User with this phone number already exists")
+
+    await otp_service.require_redis()
+    user_subject = str(current_user.id)
+    await otp_service.check_cooldown("phone", user_subject)
+    await otp_service.check_cooldown("phone_number", target_phone)
+
+    if settings.rate_limit_enabled:
+        user_allowed, user_retry = await check_sliding_window_limit(
+            f"rl:sms:user:{current_user.id}",
+            limit=settings.sms_rate_limit_per_user,
+            window=settings.sms_rate_limit_window,
+        )
+        if user_allowed is None:
+            raise ServiceUnavailableError("rate limiter unavailable")
+        if not user_allowed:
+            raise CooldownError(
+                "too many SMS verification requests for this user",
+                retry_after=user_retry,
+            )
+
+        phone_allowed, phone_retry = await check_sliding_window_limit(
+            f"rl:sms:phone:{target_phone}",
+            limit=settings.sms_rate_limit_per_phone,
+            window=settings.sms_rate_limit_window,
+        )
+        if phone_allowed is None:
+            raise ServiceUnavailableError("rate limiter unavailable")
+        if not phone_allowed:
+            raise CooldownError(
+                "too many SMS verification requests for this phone number",
+                retry_after=phone_retry,
+            )
+
+    expire_seconds = settings.otp_expire_minutes * 60
+    code = otp_service.generate_otp_code()
+    otp_subject = f"{current_user.id}:{target_phone}"
+    state = {
+        "phone": target_phone,
+        "otp_hash": otp_service.hash_otp("phone", otp_subject, code),
+        "attempts": 0,
+    }
+    await otp_service.save_json_state(
+        _phone_verify_key(current_user.id), state, expire_seconds
+    )
+    await otp_service.set_cooldown("phone", user_subject)
+    await otp_service.set_cooldown("phone_number", target_phone)
+
+    await enqueue_phone_verification_otp(
+        db,
+        user_id=current_user.id,
+        email=current_user.email,
+        username=current_user.username,
+        phone=target_phone,
+        code=code,
+        expire_minutes=settings.otp_expire_minutes,
+    )
+
+    logger.info(
+        "phone verification code sent",
+        extra={"user_id": current_user.id, "phone": target_phone},
+    )
+    return {
+        "message": "Verification code sent for your phone number",
+        "expires_in": expire_seconds,
+        "resend_after": settings.otp_resend_cooldown_seconds,
+    }
+
+
+async def verify_phone(
+    db: AsyncSession,
+    current_user: User,
+    payload: user_schema.PhoneVerifyRequest,
+) -> User:
+    state_key = _phone_verify_key(current_user.id)
+    state = await otp_service.load_json_state(state_key)
+    if state is None:
+        raise BadRequestError("verification code expired or not found")
+
+    target_phone = str(state["phone"])
+    otp_subject = f"{current_user.id}:{target_phone}"
+    if not otp_service.verify_otp_hash(
+        "phone", otp_subject, payload.code, str(state["otp_hash"])
+    ):
+        await otp_service.increment_failed_attempt(state_key, state)
+
+    redis = await otp_service.require_redis()
+    existing = await user_crud.get_user_by_phone(db, phone=target_phone)
+    if existing is not None and existing.id != current_user.id:
+        await redis.delete(state_key)
+        raise DuplicateValueError("User with this phone number already exists")
+
+    try:
+        updated_user = await user_crud.update_user(
+            db,
+            current_user,
+            {"phone": target_phone, "phone_verified": True},
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        await redis.delete(state_key)
+        if is_unique_violation(exc):
+            raise DuplicateValueError(
+                "User with this phone number already exists"
+            ) from exc
+        raise
+
+    await redis.delete(state_key)
+    await otp_service.clear_cooldown("phone", str(current_user.id))
+    await otp_service.clear_cooldown("phone_number", target_phone)
+    logger.info(
+        "user verified phone number",
+        extra={"user_id": updated_user.id, "phone": updated_user.phone},
+    )
+    return updated_user
+
+
 async def login(db: AsyncSession, user: user_schema.UserLogin):
     existing_user = await user_crud.get_user_by_email(
         db,
@@ -402,8 +548,14 @@ async def update_user(
     updates: dict[str, str | bool | None] = {}
     if "username" in update_info.model_fields_set:
         updates["username"] = update_info.username
+    phone_changed = (
+        "phone" in update_info.model_fields_set
+        and update_info.phone != current_user.phone
+    )
     if "phone" in update_info.model_fields_set:
         updates["phone"] = update_info.phone
+    if phone_changed:
+        updates["phone_verified"] = False
 
     target_user = current_user
     if update_info.password is not None:
@@ -433,6 +585,11 @@ async def update_user(
     except Exception:
         await db.rollback()
         raise
+
+    if phone_changed:
+        redis = await ensure_redis()
+        if redis is not None:
+            await redis.delete(_phone_verify_key(user_id))
 
     if update_info.password is not None:
         logger.info(

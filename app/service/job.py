@@ -113,3 +113,37 @@ async def enqueue_email_change_verification_email(
             "job created but not published to rabbitmq; awaiting reconcile",
             extra={"job_id": str(job.id), "job_type": job.type},
         )
+
+
+async def enqueue_phone_verification_otp(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    email: str,
+    username: str,
+    phone: str,
+    code: str,
+    expire_minutes: int,
+) -> None:
+    job = await create_job(
+        db,
+        type="send_phone_verification_otp",
+        payload=json.dumps(
+            {
+                "user_id": user_id,
+                "email": email,
+                "username": username,
+                "phone": phone,
+                "code": code,
+                "expire_minutes": expire_minutes,
+            }
+        ),
+        delivery_semantics="at_least_once",
+        max_retries=3,
+    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )
