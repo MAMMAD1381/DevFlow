@@ -1,14 +1,17 @@
 import pytest
 
+from app.config import settings
+from tests.conftest import signup_and_verify
+
 
 @pytest.mark.asyncio
 async def test_e2e_full_user_flow(client):
     """Complete user journey: signup -> login -> add word -> list -> review -> profile -> delete."""
 
     # 1. Signup
-    resp = await client.post(
-        "/api/v1/auth/signup",
-        json={
+    resp = await signup_and_verify(
+        client,
+        {
             "username": "e2euser",
             "email": "e2e@example.com",
             "password": "secret123",
@@ -111,13 +114,14 @@ async def test_e2e_full_user_flow(client):
 
 
 @pytest.mark.asyncio
-async def test_e2e_cross_user_isolation(client):
+async def test_e2e_cross_user_isolation(client, monkeypatch):
     """User A cannot access User B's words."""
+    monkeypatch.setattr(settings, "rate_limit_enabled", False)
 
     # User A signs up and adds a word
-    await client.post(
-        "/api/v1/auth/signup",
-        json={
+    await signup_and_verify(
+        client,
+        {
             "username": "usera",
             "email": "usera@example.com",
             "password": "secret123",
@@ -147,9 +151,9 @@ async def test_e2e_cross_user_isolation(client):
     word_id_a = resp.json()["id"]
 
     # User B signs up
-    await client.post(
-        "/api/v1/auth/signup",
-        json={
+    await signup_and_verify(
+        client,
+        {
             "username": "userb",
             "email": "userb@example.com",
             "password": "secret123",

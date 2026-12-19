@@ -16,3 +16,4 @@ def test_alembic_offline_uses_configured_database_url(monkeypatch, capsys):
 
     assert "CREATE EXTENSION IF NOT EXISTS pg_trgm" in sql_output
     assert "uq_words_user_id_word" in sql_output
+    assert "email_verified" in sql_output

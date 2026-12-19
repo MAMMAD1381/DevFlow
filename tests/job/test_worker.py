@@ -533,3 +533,98 @@ async def test_process_job_permanent_email_error_fails_immediately_without_retry
             assert row.status == "failed"
             assert row.retry_count == 0
             assert "550 mailbox unavailable" in (row.error_message or "")
+
+
+async def test_process_job_signup_verification_redacts_otp_and_skips_fanout(
+    monkeypatch,
+):
+    await _clean_db()
+    import app.worker as worker_module
+
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_signup_verification_email",
+            payload=json.dumps(
+                {
+                    "email": "ali@example.com",
+                    "username": "ali",
+                    "code": "654321",
+                    "expire_minutes": 15,
+                }
+            ),
+        )
+
+        called_with = []
+        published = []
+
+        async def _mock_send(email, username, code, expire_minutes):
+            called_with.append((email, username, code, expire_minutes))
+            return True
+
+        async def _mock_publish_fanout(exchange_name, message):
+            published.append((exchange_name, message))
+
+        monkeypatch.setattr(worker_module, "send_signup_verification_email", _mock_send)
+        monkeypatch.setattr(
+            worker_module.RabbitMQ, "publish_fanout", _mock_publish_fanout
+        )
+
+        result = await process_job(session, {"job_id": job.id})
+        assert result is True
+        assert called_with == [("ali@example.com", "ali", "654321", 15)]
+        assert published == []
+
+        row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one()
+        assert row.status == "succeeded"
+        stored = json.loads(row.payload)
+        assert stored["code"] == "[REDACTED]"
+
+
+async def test_process_job_email_change_verification_redacts_otp_and_skips_fanout(
+    monkeypatch,
+):
+    await _clean_db()
+    import app.worker as worker_module
+
+    async with SessionLocal() as session:
+        job = await create_job(
+            session,
+            type="send_email_change_verification_email",
+            payload=json.dumps(
+                {
+                    "user_id": 7,
+                    "email": "newali@example.com",
+                    "username": "ali",
+                    "code": "987654",
+                    "expire_minutes": 10,
+                }
+            ),
+        )
+
+        called_with = []
+        published = []
+
+        async def _mock_send(email, username, code, expire_minutes):
+            called_with.append((email, username, code, expire_minutes))
+            return True
+
+        async def _mock_publish_fanout(exchange_name, message):
+            published.append((exchange_name, message))
+
+        monkeypatch.setattr(
+            worker_module, "send_email_change_verification_email", _mock_send
+        )
+        monkeypatch.setattr(
+            worker_module.RabbitMQ, "publish_fanout", _mock_publish_fanout
+        )
+
+        result = await process_job(session, {"job_id": job.id})
+        assert result is True
+        assert called_with == [("newali@example.com", "ali", "987654", 10)]
+        assert published == []
+
+        row = (await session.execute(select(Job).where(Job.id == job.id))).scalar_one()
+        assert row.status == "succeeded"
+        stored = json.loads(row.payload)
+        assert stored["code"] == "[REDACTED]"

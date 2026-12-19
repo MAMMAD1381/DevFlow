@@ -7,11 +7,11 @@ from app.crud.refresh_token import (
     rotate_refresh_token,
 )
 from app.security.jwt import hash_refresh_token
-from tests.conftest import USER_PAYLOAD, TestSession
+from tests.conftest import USER_PAYLOAD, TestSession, signup_and_verify
 
 
 async def _signup_and_get_tokens(client):
-    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    resp = await signup_and_verify(client, USER_PAYLOAD)
     assert resp.status_code == 200
     data = resp.json()
     return data["access_token"], data["refresh_token"], data["user"]
@@ -65,7 +65,7 @@ async def test_logout_twice_is_idempotent(client):
     )
     assert resp.status_code == 204
 
-    # Second logout — should not error
+    # Second logout ? should not error
     resp = await client.post(
         "/api/v1/auth/logout", json={"refresh_token": refresh_token}
     )
@@ -75,7 +75,7 @@ async def test_logout_twice_is_idempotent(client):
 async def test_refresh_rotates_old_token(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
-    # First refresh — should succeed and rotate
+    # First refresh ? should succeed and rotate
     resp = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
     )
@@ -88,7 +88,7 @@ async def test_refresh_rotates_old_token(client):
     )
     assert resp.status_code == 401
 
-    # Reusing the old token triggers family revocation — new token is also dead
+    # Reusing the old token triggers family revocation ? new token is also dead
     resp = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": new_refresh_token}
     )
@@ -98,20 +98,20 @@ async def test_refresh_rotates_old_token(client):
 async def test_reusing_rotated_token_revokes_entire_family(client):
     _, refresh_token, _ = await _signup_and_get_tokens(client)
 
-    # Rotate once — new token issued, old revoked
+    # Rotate once ? new token issued, old revoked
     resp = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
     )
     assert resp.status_code == 200
     rotated_token = resp.json()["refresh_token"]
 
-    # Reuse the already-rotated (old) token → reuse detection
+    # Reuse the already-rotated (old) token ? reuse detection
     resp = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": refresh_token}
     )
     assert resp.status_code == 401
 
-    # The new token should also be dead — entire family revoked
+    # The new token should also be dead ? entire family revoked
     resp = await client.post(
         "/api/v1/auth/refresh", json={"refresh_token": rotated_token}
     )

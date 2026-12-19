@@ -1,11 +1,12 @@
 import pytest
 
-from tests.conftest import USER_PAYLOAD
+from tests.conftest import USER_PAYLOAD, signup_and_verify
 
 
 @pytest.fixture
 async def registered_user(client):
-    await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    resp = await signup_and_verify(client, USER_PAYLOAD)
+    assert resp.status_code == 200
     return USER_PAYLOAD
 
 

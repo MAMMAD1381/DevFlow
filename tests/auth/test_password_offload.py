@@ -7,7 +7,7 @@ from app.database import get_db
 from app.main import app
 from app.security import password as password_module
 from app.service import user as user_service
-from tests.conftest import USER_PAYLOAD
+from tests.conftest import USER_PAYLOAD, signup_and_verify
 
 
 async def test_hash_and_verify_async_do_not_block_event_loop(monkeypatch):
@@ -84,7 +84,7 @@ async def test_signup_and_login_release_db_transaction_before_argon2(
     monkeypatch.setattr(user_service, "hash_password_async", spy_hash_async)
     monkeypatch.setattr(user_service, "verify_password_async", spy_verify_async)
 
-    signup_resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    signup_resp = await signup_and_verify(client, USER_PAYLOAD)
     assert signup_resp.status_code == 200
 
     login_resp = await client.post(
@@ -135,7 +135,7 @@ async def test_update_password_releases_db_transaction_before_argon2(
 
 
 async def test_login_handles_user_deleted_during_verification(client, monkeypatch):
-    signup_resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    signup_resp = await signup_and_verify(client, USER_PAYLOAD)
     assert signup_resp.status_code == 200
 
     async def missing_after_verify(db, user_id: int):

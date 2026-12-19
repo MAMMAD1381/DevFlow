@@ -17,7 +17,12 @@ from app.routes.notification import websocket_notifications
 from app.security.jwt import create_access_token, decode_access_token
 from app.service.notification import send_notification_to_user
 from app.websockets.manager import ConnectionManager
-from tests.conftest import USER_PAYLOAD, TestSession
+from tests.conftest import (
+    USER_PAYLOAD,
+    TestSession,
+    get_latest_signup_otp,
+    signup_and_verify,
+)
 from tests.conftest import engine as test_engine
 
 
@@ -258,7 +263,7 @@ def test_websocket_auth_timeout_and_invalid_first_frame_close_with_4001(monkeypa
 
 
 async def test_user_exists_queries_database(client, monkeypatch):
-    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    resp = await signup_and_verify(client, USER_PAYLOAD)
     assert resp.status_code == 200
     user_id = resp.json()["user"]["id"]
 
@@ -423,7 +428,15 @@ def test_websocket_real_app_integration_with_postgres(monkeypatch):
 
     try:
         with TestClient(app) as ws_client:
-            signup = ws_client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+            init_signup = ws_client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+            assert init_signup.status_code == 202
+            otp_code = ws_client.portal.call(
+                get_latest_signup_otp, USER_PAYLOAD["email"]
+            )
+            signup = ws_client.post(
+                "/api/v1/auth/signup/verify",
+                json={"email": USER_PAYLOAD["email"], "code": otp_code},
+            )
             assert signup.status_code == 200
             data = signup.json()
             user_id = data["user"]["id"]

@@ -8,11 +8,11 @@ from app.security.jwt import (
     create_access_token,
     decode_access_token,
 )
-from tests.conftest import USER_PAYLOAD, TestSession
+from tests.conftest import USER_PAYLOAD, TestSession, signup_and_verify
 
 
 async def test_signup_returns_token(client):
-    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    resp = await signup_and_verify(client, USER_PAYLOAD)
 
     assert resp.status_code == 200
     assert resp.json()["access_token"]  # non-empty string

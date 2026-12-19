@@ -51,5 +51,5 @@ async def test_body_size_small_chunked_request_succeeds(client):
         content=_small_chunks(),
         headers={"content-type": "application/json"},
     )
-    assert resp.status_code == 200
-    assert "access_token" in resp.json()
+    assert resp.status_code == 202
+    assert "expires_in" in resp.json()

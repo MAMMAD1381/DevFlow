@@ -1,4 +1,4 @@
-from tests.conftest import USER_PAYLOAD
+from tests.conftest import USER_PAYLOAD, signup_and_verify
 
 
 async def test_delete_account(client, auth_headers):
@@ -43,6 +43,6 @@ async def test_delete_twice_returns_401(client, auth_headers):
 async def test_signup_again_after_delete(client, auth_headers):
     await client.delete("/api/v1/users/me", headers=auth_headers)
 
-    resp = await client.post("/api/v1/auth/signup", json=USER_PAYLOAD)
+    resp = await signup_and_verify(client, USER_PAYLOAD)
 
     assert resp.status_code == 200

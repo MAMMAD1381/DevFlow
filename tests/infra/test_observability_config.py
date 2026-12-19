@@ -199,3 +199,11 @@ def test_alert_thresholds_doc_covers_required_scenarios():
     assert "rabbitmq_queue_messages_ready" in doc
     assert "postgres-exporter" in doc
     assert "redis-exporter" in doc
+
+
+def test_compose_worker_smtp_defaults_to_mailpit_and_allows_env_override():
+    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
+    assert "SMTP_HOST: ${SMTP_HOST:-mailpit}" in compose
+    assert "SMTP_PORT: ${SMTP_PORT:-1025}" in compose
+    assert "SMTP_USE_TLS: ${SMTP_USE_TLS:-false}" in compose
+    assert "SMTP_USE_SSL: ${SMTP_USE_SSL:-false}" in compose

@@ -5,10 +5,17 @@ import pytest
 
 from app.config import settings
 from app.service import notification
-from app.service.email_templates import render_login_email, render_welcome_email
+from app.service.email_templates import (
+    render_email_change_verification_email,
+    render_login_email,
+    render_signup_verification_email,
+    render_welcome_email,
+)
 from app.service.notification import (
     EmailDeliveryError,
+    send_email_change_verification_email,
     send_login_email,
+    send_signup_verification_email,
     send_welcome_email,
 )
 
@@ -29,6 +36,29 @@ def test_render_login_email_includes_timestamp():
     assert "2026-11-27 12:00:00 UTC" in content.text_body
     assert "2026-11-27 12:00:00 UTC" in content.html_body
     assert "ali&lt;b&gt;" in content.html_body
+
+
+def test_render_signup_verification_email_escapes_html_and_includes_otp():
+    content = render_signup_verification_email("ali<b>", "123456", 15)
+
+    assert "verify" in content.subject.lower()
+    assert "verification code" in content.text_body.lower()
+    assert "123456" in content.text_body
+    assert "15 minutes" in content.text_body
+    assert "123456" in content.html_body
+    assert "ali&lt;b&gt;" in content.html_body
+
+
+def test_render_email_change_verification_email_escapes_html_and_includes_otp():
+    content = render_email_change_verification_email(
+        "ali<b>", "new<bad>@example.com", "654321", 10
+    )
+
+    assert "confirm" in content.subject.lower()
+    assert "654321" in content.text_body
+    assert "10 minutes" in content.text_body
+    assert "ali&lt;b&gt;" in content.html_body
+    assert "new&lt;bad&gt;@example.com" in content.html_body
 
 
 async def test_send_email_skips_in_development_without_smtp_host(monkeypatch, caplog):
@@ -159,3 +189,46 @@ async def test_send_email_maps_smtp_errors_to_transient_or_permanent(
         await send_login_email("ali@example.com", "ali")
 
     assert exc_info.value.permanent is expected_permanent
+
+
+async def test_send_verification_emails_deliver_via_smtp(monkeypatch):
+    sent = []
+
+    class _FakeSMTP:
+        def __init__(self, host, port, timeout=10):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def send_message(self, msg):
+            sent.append(msg)
+
+    monkeypatch.setattr(settings, "smtp_host", "mailpit")
+    monkeypatch.setattr(settings, "smtp_port", 1025)
+    monkeypatch.setattr(settings, "smtp_user", None)
+    monkeypatch.setattr(settings, "smtp_password", None)
+    monkeypatch.setattr(settings, "smtp_from_email", "noreply@devflow.local")
+    monkeypatch.setattr(settings, "smtp_use_tls", False)
+    monkeypatch.setattr(settings, "smtp_use_ssl", False)
+    monkeypatch.setattr(notification.smtplib, "SMTP", _FakeSMTP)
+
+    assert (
+        await send_signup_verification_email("ali@example.com", "ali", "112233", 15)
+        is True
+    )
+    assert (
+        await send_email_change_verification_email(
+            "newali@example.com", "ali", "445566", 15
+        )
+        is True
+    )
+
+    assert len(sent) == 2
+    assert sent[0]["To"] == "ali@example.com"
+    assert "112233" in sent[0].get_body(preferencelist=("plain",)).get_content()
+    assert sent[1]["To"] == "newali@example.com"
+    assert "445566" in sent[1].get_body(preferencelist=("plain",)).get_content()
