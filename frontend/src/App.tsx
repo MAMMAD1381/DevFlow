@@ -7,6 +7,7 @@ import AdminPage from './pages/AdminPage'
 import EditWordPage from './pages/EditWordPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import OAuthCallbackPage from './pages/OAuthCallbackPage'
 import ProfilePage from './pages/ProfilePage'
 import ReviewPage from './pages/ReviewPage'
 import SignupPage from './pages/SignupPage'
@@ -41,6 +42,7 @@ export default function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/auth/callback" element={<OAuthCallbackPage />} />
                 <Route
                   path="/words"
                   element={

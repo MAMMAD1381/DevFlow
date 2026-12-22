@@ -75,3 +75,12 @@ export function validateExampleSentence(value: string): string {
   if (trimmed.length > 500) return 'Example sentence must be 500 characters or fewer.'
   return ''
 }
+
+const OTP_CODE_REGEX = /^\d{6}$/
+
+export function validateOtpCode(code: string): string {
+  const trimmed = code.trim()
+  if (!trimmed) return 'Verification code is required.'
+  if (!OTP_CODE_REGEX.test(trimmed)) return 'Enter the 6-digit verification code.'
+  return ''
+}

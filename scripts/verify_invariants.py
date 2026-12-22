@@ -456,6 +456,8 @@ async def check_c4_refresh_race(base_url: str) -> None:
     auth_limit = int(str(runtime["rate_limit_auth_requests"]))
     _redis_clear_rl_keys()
     access_token, refresh_token = await _signup_probe_user(base_url)
+    # 2-step OTP signup uses 2 auth calls; reset bucket for the 3+1 race.
+    _redis_clear_rl_keys()
     try:
         parsed = urllib.parse.urlparse(base_url)
         host = parsed.hostname or "127.0.0.1"
@@ -487,7 +489,7 @@ async def check_c4_refresh_race(base_url: str) -> None:
             f"Expected strictly 1 winner (200) and 2 losers (401), got {results}"
         )
 
-        if auth_limit < 5:
+        if auth_limit < 4:
             _redis_clear_rl_keys()
         winner_refresh = str(winners[0]["refresh_token"])
         replay_code, replay_data = await asyncio.to_thread(_do_refresh, winner_refresh)

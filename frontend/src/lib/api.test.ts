@@ -19,8 +19,11 @@ const sampleTokens: TokenResponse = {
     id: 1,
     username: 'ali',
     email: 'ali@example.com',
+    email_verified: true,
     role: 'user',
     phone: null,
+    phone_verified: false,
+    has_password: true,
     created_at: '2026-01-01T00:00:00Z',
   },
 }

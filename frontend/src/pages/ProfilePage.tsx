@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import ChangeEmailModal from '../components/ChangeEmailModal'
+import VerificationBadge from '../components/VerificationBadge'
+import VerifyPhoneModal from '../components/VerifyPhoneModal'
 import { useAuth } from '../context/useAuth'
 import { apiRequest, getErrorMessage } from '../lib/api'
 import { formatDate, validatePassword, validatePhone, validateUsername } from '../lib/format'
@@ -29,6 +32,8 @@ export default function ProfilePage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const [emailModalOpen, setEmailModalOpen] = useState(false)
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -78,6 +83,7 @@ export default function ProfilePage() {
     setSuccess('')
     setSaving(true)
     const changedPassword = profileForm.password.trim() !== ''
+    const hadPassword = user?.has_password !== false
     try {
       const trimmedPhone = profileForm.phone.trim()
       const body: UserUpdate = {
@@ -91,7 +97,11 @@ export default function ProfilePage() {
       })
 
       if (changedPassword) {
-        logout('Password updated. Please log in with your new password.')
+        logout(
+          hadPassword
+            ? 'Password updated. Please log in with your new password.'
+            : 'Password set. You can now log in with email and password.',
+        )
         navigate('/login', { replace: true })
         return
       }
@@ -107,6 +117,23 @@ export default function ProfilePage() {
     }
   }
 
+  const handleEmailVerified = (updated: UserResponse): void => {
+    setEmailModalOpen(false)
+    setUser(updated)
+    updateUser(updated)
+    setError('')
+    setSuccess('Email updated and verified.')
+  }
+
+  const handlePhoneVerified = (updated: UserResponse): void => {
+    setPhoneModalOpen(false)
+    setUser(updated)
+    updateUser(updated)
+    setProfileForm((prev) => ({ ...prev, phone: updated.phone ?? '' }))
+    setError('')
+    setSuccess('Phone number verified.')
+  }
+
   const handleDeleteAccount = async (): Promise<void> => {
     setDeleting(true)
     setError('')
@@ -120,12 +147,14 @@ export default function ProfilePage() {
     }
   }
 
+  const isPasswordless = user?.has_password === false
+
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-slate-950">Profile</h1>
         <p className="text-sm text-slate-600">
-          Manage your display name, optional mobile number, and password.
+          Manage your display name, verified email, optional mobile number, and password.
         </p>
       </div>
 
@@ -163,13 +192,35 @@ export default function ProfilePage() {
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">Email</dt>
-                <dd className="mt-1 font-medium text-slate-950">{user.email}</dd>
+                <dd className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-950">{user.email}</span>
+                  <VerificationBadge verified={Boolean(user.email_verified)} />
+                </dd>
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(true)}
+                  className="mt-1.5 text-xs font-medium text-blue-700 hover:underline"
+                >
+                  Change email
+                </button>
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">Phone</dt>
-                <dd className="mt-1 font-mono text-slate-900 tabular-nums">
-                  {user.phone ?? 'Not set'}
+                <dd className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-slate-900 tabular-nums">
+                    {user.phone ?? 'Not set'}
+                  </span>
+                  {user.phone && <VerificationBadge verified={Boolean(user.phone_verified)} />}
                 </dd>
+                {(!user.phone || !user.phone_verified) && (
+                  <button
+                    type="button"
+                    onClick={() => setPhoneModalOpen(true)}
+                    className="mt-1.5 text-xs font-medium text-blue-700 hover:underline"
+                  >
+                    {user.phone ? 'Verify phone' : 'Add & verify phone'}
+                  </button>
+                )}
               </div>
               <div>
                 <dt className="text-xs font-medium text-slate-500">Member since</dt>
@@ -250,7 +301,8 @@ export default function ProfilePage() {
                   </p>
                 ) : (
                   <p id="profile-phone-hint" className="mt-1 text-xs text-slate-500">
-                    Optional mobile number (09xxxxxxxxx). Leave blank to remove.
+                    Optional mobile number (09xxxxxxxxx). Changing it clears verification until you
+                    confirm via SMS.
                   </p>
                 )}
               </div>
@@ -261,7 +313,7 @@ export default function ProfilePage() {
                     htmlFor="profile-password"
                     className="block text-sm font-medium text-slate-800"
                   >
-                    New password (optional)
+                    {isPasswordless ? 'Set password (optional)' : 'New password (optional)'}
                   </label>
                   <button
                     type="button"
@@ -278,7 +330,11 @@ export default function ProfilePage() {
                   autoComplete="new-password"
                   value={profileForm.password}
                   onChange={handleChange}
-                  placeholder="Leave blank to keep current password"
+                  placeholder={
+                    isPasswordless
+                      ? 'Create a password to also sign in with email'
+                      : 'Leave blank to keep current password'
+                  }
                   aria-invalid={Boolean(fieldErrors.password)}
                   aria-describedby={
                     fieldErrors.password ? 'profile-password-error' : 'profile-password-hint'
@@ -291,7 +347,9 @@ export default function ProfilePage() {
                   </p>
                 ) : (
                   <p id="profile-password-hint" className="mt-1 text-xs text-slate-500">
-                    Changing your password signs you out across sessions for security.
+                    {isPasswordless
+                      ? 'You currently sign in with Google. Setting a password lets you log in with email too, and signs you out across sessions.'
+                      : 'Changing your password signs you out across sessions for security.'}
                   </p>
                 )}
               </div>
@@ -345,6 +403,22 @@ export default function ProfilePage() {
             )}
           </section>
         </>
+      )}
+
+      {emailModalOpen && user && (
+        <ChangeEmailModal
+          currentEmail={user.email}
+          onClose={() => setEmailModalOpen(false)}
+          onVerified={handleEmailVerified}
+        />
+      )}
+
+      {phoneModalOpen && user && (
+        <VerifyPhoneModal
+          initialPhone={user.phone ?? ''}
+          onClose={() => setPhoneModalOpen(false)}
+          onVerified={handlePhoneVerified}
+        />
       )}
     </div>
   )
