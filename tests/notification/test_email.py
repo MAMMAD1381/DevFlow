@@ -8,6 +8,7 @@ from app.service import notification
 from app.service.email_templates import (
     render_email_change_verification_email,
     render_login_email,
+    render_password_reset_email,
     render_phone_verification_email,
     render_signup_verification_email,
     render_welcome_email,
@@ -16,6 +17,7 @@ from app.service.notification import (
     EmailDeliveryError,
     send_email_change_verification_email,
     send_login_email,
+    send_password_reset_email,
     send_phone_verification_email,
     send_signup_verification_email,
     send_welcome_email,
@@ -71,6 +73,16 @@ def test_render_phone_verification_email_escapes_html_and_includes_otp():
     assert "778899" in content.text_body
     assert "12 minutes" in content.text_body
     assert "09123456789" in content.html_body
+    assert "ali&lt;b&gt;" in content.html_body
+
+
+def test_render_password_reset_email_escapes_html_and_includes_otp():
+    content = render_password_reset_email("ali<b>", "998877", 15)
+
+    assert "reset" in content.subject.lower()
+    assert "998877" in content.text_body
+    assert "15 minutes" in content.text_body
+    assert "998877" in content.html_body
     assert "ali&lt;b&gt;" in content.html_body
 
 
@@ -246,7 +258,11 @@ async def test_send_verification_emails_deliver_via_smtp(monkeypatch):
         is True
     )
 
-    assert len(sent) == 3
+    assert (
+        await send_password_reset_email("ali@example.com", "ali", "998877", 15) is True
+    )
+
+    assert len(sent) == 4
     assert sent[0]["To"] == "ali@example.com"
     assert "112233" in sent[0].get_body(preferencelist=("plain",)).get_content()
     assert sent[1]["To"] == "newali@example.com"
@@ -255,3 +271,5 @@ async def test_send_verification_emails_deliver_via_smtp(monkeypatch):
     body2 = sent[2].get_body(preferencelist=("plain",)).get_content()
     assert "778899" in body2
     assert "09123456789" in body2
+    assert sent[3]["To"] == "ali@example.com"
+    assert "998877" in sent[3].get_body(preferencelist=("plain",)).get_content()

@@ -722,9 +722,9 @@ Add verified identities, third-party login, and password recovery before splitti
 
 ### 13.4 Forgot / Reset password
 
-- [ ] Add `POST /api/v1/auth/password/forgot` returning a uniform generic `200` response (anti-enumeration), storing a hashed 6-digit reset OTP in Redis (TTL, max attempts, resend cooldown) and queuing `"send_password_reset_email"` via RabbitMQ/worker.
-- [ ] Add `POST /api/v1/auth/password/reset` verifying email + OTP, updating `password_hash` (also enabling password setup/reset cleanly), and revoking all existing refresh tokens + disconnecting active WebSocket sessions for that user.
-- [ ] Add tests for unknown-email anti-enumeration, expired/invalid/reused codes, max attempts, and refresh-token/WebSocket revocation after reset.
+- [x] Add `POST /api/v1/auth/password/forgot` returning a uniform generic `200` response (anti-enumeration), storing a hashed 6-digit reset OTP in Redis (TTL, max attempts, resend cooldown) and queuing `"send_password_reset_email"` via RabbitMQ/worker.
+- [x] Add `POST /api/v1/auth/password/reset` verifying email + OTP, updating `password_hash` (also enabling password setup/reset cleanly), and revoking all existing refresh tokens + disconnecting active WebSocket sessions for that user.
+- [x] Add tests for unknown-email anti-enumeration, expired/invalid/reused codes, max attempts, and refresh-token/WebSocket revocation after reset.
 
 ### 13.5 Frontend UI & end-to-end tests
 
