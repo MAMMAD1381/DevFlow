@@ -63,6 +63,7 @@ class UserResponse(BaseModel):
     created_at: datetime
     phone: str | None
     phone_verified: bool = False
+    has_password: bool = True
     role: str
 
 

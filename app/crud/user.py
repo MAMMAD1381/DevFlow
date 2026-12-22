@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -12,10 +12,11 @@ async def create_user(
     role: str,
     email: str,
     phone: str | None,
-    password_hash: str,
+    password_hash: str | None,
     *,
     email_verified: bool = False,
     phone_verified: bool = False,
+    commit: bool = True,
 ) -> User:
     user = User(
         username=username,
@@ -28,8 +29,11 @@ async def create_user(
     )
 
     db.add(user)
-    await db.commit()
-    await db.refresh(user)
+    if commit:
+        await db.commit()
+        await db.refresh(user)
+    else:
+        await db.flush()
 
     return user
 
@@ -61,6 +65,17 @@ async def get_user_by_email(
     email: str,
 ) -> User | None:
     statement = select(User).where(User.email == email)
+
+    result = await db.execute(statement)
+
+    return result.scalar_one_or_none()
+
+
+async def get_user_by_email_ci(
+    db: AsyncSession,
+    email: str,
+) -> User | None:
+    statement = select(User).where(func.lower(User.email) == email.lower())
 
     result = await db.execute(statement)
 

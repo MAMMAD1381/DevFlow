@@ -151,6 +151,14 @@ class Settings(BaseSettings):
     sms_rate_limit_per_phone: int = 5
     sms_rate_limit_window: int = 3600
 
+    # Google OAuth / OIDC
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str = "http://localhost/api/v1/auth/google/callback"
+    frontend_url: str = "http://localhost"
+    oauth_state_ttl_seconds: int = 600
+    oauth_exchange_code_ttl_seconds: int = 60
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> Settings:
         if self.environment == "production":

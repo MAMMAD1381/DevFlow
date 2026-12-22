@@ -195,3 +195,29 @@ This document records architectural experiments, design decisions, trade-offs, t
   - Single CI `test-postgresql` job (`alembic upgrade head` + `pytest -q`) + `test-docker-smoke`
 - **Revisit Triggers:**
   - Need visual query-plan tuning (`EXPLAIN ANALYZE` graphs) or persistent shared SQL notebooks → swap or add pgAdmin 4; need isolated persistent dev data alongside local `pytest` → point tests at a separate `devflow_test` database.
+
+---
+
+## Phase 13 ? Account Identity, Verification & Recovery
+
+### 13.3 Google OAuth / OIDC Login (`authlib` vs. Hand-Rolled)
+
+- **Status:** Kept in normal execution path
+- **Problem:**
+  Adding "Continue with Google" requires full Authorization Code + PKCE (`S256`) flow, CSRF `state` and OIDC `nonce` binding, JWKS signature verification, `iss`/`aud`/`exp`/`email_verified` validation, and safe linking to local accounts ? without introducing auth cookies or exposing JWTs in callback redirect URLs (`docs/ADR-token-storage.md`).
+- **Alternatives Considered:**
+  1. **Roll OAuth2 + OIDC token verification by hand (`httpx` + manual PKCE + custom JWT/JWKS checks)** ? minimal dependency count, but easily introduces subtle cryptographic or protocol flaws (missing `nonce` verification, improper JWK key-rotation handling, algorithm confusion, or weak `code_challenge` encoding).
+  2. **`authlib` high-level Starlette `OAuth` + `SessionMiddleware`** ? concise route handlers, but relies on cookie-based `request.session` (requiring `itsdangerous` and introducing server/cookie session state alongside a Bearer-only SPA).
+  3. **`authlib` (`AsyncOAuth2Client` + `authlib.jose.jwt` + `CodeIDToken`) + Redis state/exchange store (Selected)** ? delegates PKCE challenge/verifier handling, token exchange, JWK set parsing, RSA/EC signature verification, and OIDC claim validation (`CodeIDToken`) to `authlib`, while storing short-lived single-use `state`/`nonce`/`code_verifier` (`600s`) and one-time SPA `exchange_code` (`60s`) in Redis.
+- **Selected Approach & Security Invariants:**
+  - Store only `(provider, provider_subject)` in `oauth_accounts` (`ON DELETE CASCADE`, unique constraint on `(provider, provider_subject)`); **never** persist Google `access_token` or `refresh_token`.
+  - Allow passwordless signups via nullable `User.password_hash` and expose `has_password: bool` on `UserResponse` so Google-only users can set an initial local password in Profile (`PATCH /api/v1/users/me`).
+  - Require `email_verified is True` in the verified Google ID token; auto-link only when an existing DevFlow user has that exact email **and** `email_verified == True`, rejecting unverified-email collisions with HTTP `409`.
+  - Redirect browser callbacks to `/auth/callback?code=<60s-single-use-code>` and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse`, keeping DevFlow access/refresh JWTs out of URLs, browser history, and proxy logs.
+- **Trade-offs & Limitations:**
+  - *Pros:* Eliminates cookie/CSRF session middleware across `--scale app=2+` replicas, guarantees strictly single-use OAuth `state` and `exchange_code` consumption via Redis, and uses battle-tested `authlib` JOSE/OIDC primitives.
+  - *Cons:* Fetches Google JWKS over HTTPS at verification time (acceptable at login frequency; can add short Redis/in-memory JWKS TTL caching if traffic scales), and OAuth login requires Redis availability (fail-closed `503`).
+- **Verification / Tests:**
+  - `tests/auth/test_oauth.py` (login redirect + PKCE/state storage, RS256 signed `id_token` validation, tampered/expired/wrong-nonce token rejection, `email_verified=False` rejection, new-user + username collision handling, verified vs. unverified linking collisions, single-use 60s exchange code, setting initial local password)
+- **Revisit Triggers:**
+  - Adding multiple OIDC providers (GitHub, Microsoft, Apple) with non-OIDC userinfo endpoints ? promote provider config/metadata registry into an extensible provider map and cache provider JWKS responses.
