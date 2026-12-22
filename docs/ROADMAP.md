@@ -728,9 +728,9 @@ Add verified identities, third-party login, and password recovery before splitti
 
 ### 13.5 Frontend UI & end-to-end tests
 
-- [ ] Update React auth pages: 2-step Signup OTP form with resend countdown, `"Forgot password?"` + reset password form on Login, and `"Continue with Google"` button + `/auth/callback` exchange handler.
-- [ ] Update React Profile/Settings page: `Verified` badges for email/phone, Change Email OTP modal, optional Phone SMS OTP verification modal, and `"Set password"` flow for Google-only accounts.
-- [ ] Regenerate frontend OpenAPI TypeScript types (`scripts/export_openapi.py`), update Playwright E2E auth helpers, and add Vitest + Playwright coverage for Phase 13 flows.
+- [x] Update React auth pages: 2-step Signup OTP form with resend countdown, `"Forgot password?"` + reset password form on Login, and `"Continue with Google"` button + `/auth/callback` exchange handler.
+- [x] Update React Profile/Settings page: `Verified` badges for email/phone, Change Email OTP modal, optional Phone SMS OTP verification modal, and `"Set password"` flow for Google-only accounts.
+- [x] Regenerate frontend OpenAPI TypeScript types (`scripts/export_openapi.py`), update Playwright E2E auth helpers, and add Vitest + Playwright coverage for Phase 13 flows.
 
 **Exit criteria:** Users must verify their email via 6-digit OTP to complete signup, can verify a changed email or optional phone number via Mailpit/Melipayamak, can reset forgotten passwords with full session revocation, and can sign in safely with Google OAuth without exposing JWTs in URLs.
 ---
