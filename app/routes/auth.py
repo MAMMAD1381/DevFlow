@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +11,9 @@ from app.schemas.token_schema import (
     TokenResponse,
 )
 from app.schemas.user import (
+    OtpSentResponse,
+    PasswordForgotRequest,
+    PasswordResetRequest,
     SignupPendingResponse,
     SignupResendRequest,
     SignupVerifyRequest,
@@ -95,3 +98,23 @@ async def google_exchange(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await oauth.exchange_google_code(db, payload.code)
+
+
+@router.post("/password/forgot", response_model=OtpSentResponse, status_code=200)
+async def forgot_password(
+    payload: PasswordForgotRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await user.request_password_reset(db, payload)
+
+
+@router.post("/password/reset", status_code=204)
+async def reset_password(
+    payload: PasswordResetRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    user_id = await user.reset_password(db, payload)
+    manager = getattr(request.app.state, "manager", None)
+    if manager is not None:
+        await manager.disconnect_user(user_id, code=4001)

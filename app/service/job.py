@@ -147,3 +147,35 @@ async def enqueue_phone_verification_otp(
             "job created but not published to rabbitmq; awaiting reconcile",
             extra={"job_id": str(job.id), "job_type": job.type},
         )
+
+
+async def enqueue_password_reset_email(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    email: str,
+    username: str,
+    code: str,
+    expire_minutes: int,
+) -> None:
+    job = await create_job(
+        db,
+        type="send_password_reset_email",
+        payload=json.dumps(
+            {
+                "user_id": user_id,
+                "email": email,
+                "username": username,
+                "code": code,
+                "expire_minutes": expire_minutes,
+            }
+        ),
+        delivery_semantics="at_least_once",
+        max_retries=3,
+    )
+    published = await RabbitMQ.publish("devflow_notifications", {"job_id": str(job.id)})
+    if published is False:
+        logger.warning(
+            "job created but not published to rabbitmq; awaiting reconcile",
+            extra={"job_id": str(job.id), "job_type": job.type},
+        )

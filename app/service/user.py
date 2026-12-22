@@ -26,6 +26,7 @@ from app.service import otp as otp_service
 from app.service.job import (
     enqueue_email_change_verification_email,
     enqueue_login_email,
+    enqueue_password_reset_email,
     enqueue_phone_verification_otp,
     enqueue_signup_verification_email,
     enqueue_welcome_email,
@@ -48,6 +49,10 @@ def _pending_phone_key(phone: str) -> str:
 
 def _phone_verify_key(user_id: int) -> str:
     return f"phone_verify:{user_id}"
+
+
+def _password_reset_key(email_key: str) -> str:
+    return f"password_reset:{email_key}"
 
 
 async def signup(db: AsyncSession, user: user_schema.UserCreate) -> dict:
@@ -472,6 +477,110 @@ async def verify_phone(
         extra={"user_id": updated_user.id, "phone": updated_user.phone},
     )
     return updated_user
+
+
+async def request_password_reset(
+    db: AsyncSession,
+    payload: user_schema.PasswordForgotRequest,
+) -> dict:
+    expire_seconds = settings.otp_expire_minutes * 60
+    generic_response = {
+        "message": (
+            "If an account exists for that email, a password reset code has been sent"
+        ),
+        "expires_in": expire_seconds,
+        "resend_after": settings.otp_resend_cooldown_seconds,
+    }
+
+    redis = await otp_service.require_redis()
+    email_key = payload.email.lower()
+    existing_user = await user_crud.get_user_by_email_ci(db, email=payload.email)
+    if existing_user is None or not existing_user.email_verified:
+        logger.info("password reset requested for unknown or unverified email")
+        return generic_response
+
+    # Enforce cooldown silently to avoid leaking account existence via 429 vs 200.
+    cooldown_key = f"otp_cooldown:password_reset:{email_key}"
+    if await redis.get(cooldown_key) is not None:
+        logger.info(
+            "password reset request suppressed by cooldown",
+            extra={"user_id": existing_user.id},
+        )
+        return generic_response
+
+    code = otp_service.generate_otp_code()
+    state = {
+        "user_id": existing_user.id,
+        "otp_hash": otp_service.hash_otp("password_reset", email_key, code),
+        "attempts": 0,
+    }
+    await otp_service.save_json_state(
+        _password_reset_key(email_key), state, expire_seconds
+    )
+    await otp_service.set_cooldown("password_reset", email_key)
+
+    await enqueue_password_reset_email(
+        db,
+        user_id=existing_user.id,
+        email=existing_user.email,
+        username=existing_user.username,
+        code=code,
+        expire_minutes=settings.otp_expire_minutes,
+    )
+    logger.info(
+        "password reset code sent",
+        extra={"user_id": existing_user.id},
+    )
+    return generic_response
+
+
+async def reset_password(
+    db: AsyncSession,
+    payload: user_schema.PasswordResetRequest,
+) -> int:
+    email_key = payload.email.lower()
+    state_key = _password_reset_key(email_key)
+    state = await otp_service.load_json_state(state_key)
+    if state is None:
+        raise BadRequestError("invalid or expired password reset code")
+
+    if not otp_service.verify_otp_hash(
+        "password_reset", email_key, payload.code, str(state["otp_hash"])
+    ):
+        await otp_service.increment_failed_attempt(state_key, state)
+
+    redis = await otp_service.require_redis()
+    user_id = int(state["user_id"])
+
+    # Release checked-out DB connection and close read transaction before Argon2 offload.
+    await db.rollback()
+    password_hash = await hash_password_async(payload.new_password)
+
+    target_user = await user_crud.get_user_by_id(db, user_id=user_id)
+    if target_user is None or target_user.email.lower() != email_key:
+        await redis.delete(state_key)
+        raise BadRequestError("invalid or expired password reset code")
+
+    try:
+        await user_crud.update_user(
+            db,
+            target_user,
+            {"password_hash": password_hash},
+            commit=False,
+        )
+        await auth_service.revoke_all_for_user(db, user_id, commit=False)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    await redis.delete(state_key)
+    await otp_service.clear_cooldown("password_reset", email_key)
+    logger.info(
+        "user reset password and revoked all refresh tokens",
+        extra={"user_id": user_id},
+    )
+    return user_id
 
 
 async def login(db: AsyncSession, user: user_schema.UserLogin):

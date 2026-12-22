@@ -117,3 +117,16 @@ class PhoneVerifyRequest(BaseModel):
     code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
     _strip_code = field_validator("code", mode="before")(strip_ws)
+
+
+class PasswordForgotRequest(BaseModel):
+    email: EmailStr = Field(max_length=255)
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr = Field(max_length=255)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=128)
+
+    _strip_code = field_validator("code", mode="before")(strip_ws)
+    _no_nul_password = field_validator("new_password", mode="before")(reject_nul_bytes)

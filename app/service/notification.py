@@ -8,6 +8,7 @@ from app.service.email_templates import (
     EmailContent,
     render_email_change_verification_email,
     render_login_email,
+    render_password_reset_email,
     render_phone_verification_email,
     render_signup_verification_email,
     render_welcome_email,
@@ -138,6 +139,13 @@ async def send_phone_verification_email(
     email: str, username: str, phone: str, code: str, expire_minutes: int
 ) -> bool:
     template = render_phone_verification_email(username, phone, code, expire_minutes)
+    return await send_email(email, template)
+
+
+async def send_password_reset_email(
+    email: str, username: str, code: str, expire_minutes: int
+) -> bool:
+    template = render_password_reset_email(username, code, expire_minutes)
     return await send_email(email, template)
 
 

@@ -25,6 +25,7 @@ from app.rabbitmq import JOB_COMPLETED_EXCHANGE, RabbitMQ
 from app.service.notification import (
     send_email_change_verification_email,
     send_login_email,
+    send_password_reset_email,
     send_signup_verification_email,
     send_welcome_email,
 )
@@ -118,6 +119,17 @@ async def process_job(db, payload: dict) -> bool:
                 ),
                 email=data.get("email"),
                 username=data.get("username"),
+            )
+            data["code"] = "[REDACTED]"
+            await db.execute(
+                update(Job).where(Job.id == job_id).values(payload=json.dumps(data))
+            )
+        elif job.type == "send_password_reset_email":
+            await send_password_reset_email(
+                data["email"],
+                data["username"],
+                data["code"],
+                int(data.get("expire_minutes", settings.otp_expire_minutes)),
             )
             data["code"] = "[REDACTED]"
             await db.execute(

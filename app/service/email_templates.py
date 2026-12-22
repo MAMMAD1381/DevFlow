@@ -146,3 +146,33 @@ def render_phone_verification_email(
         "</body></html>"
     )
     return EmailContent(subject=subject, text_body=text_body, html_body=html_body)
+
+
+def render_password_reset_email(
+    username: str, code: str, expire_minutes: int
+) -> EmailContent:
+    safe_name = escape(username)
+    safe_code = escape(code)
+    subject = "Reset your DevFlow password"
+    text_body = (
+        f"Hi {username},\n\n"
+        f"We received a request to reset your DevFlow password.\n"
+        f"Your password reset code is: {code}\n\n"
+        f"This code expires in {expire_minutes} minutes.\n"
+        "If you did not request a password reset, you can safely ignore this email.\n\n"
+        "? The DevFlow Team"
+    )
+    html_body = (
+        "<!doctype html>"
+        "<html><body>"
+        "<h2>Reset your password</h2>"
+        f"<p>Hi {safe_name},</p>"
+        "<p>We received a request to reset your DevFlow password.</p>"
+        "<p>Enter this 6-digit code to choose a new password:</p>"
+        f'<p style="font-size:24px;font-weight:bold;letter-spacing:4px;">{safe_code}</p>'
+        f"<p>This code expires in {expire_minutes} minutes.</p>"
+        "<p>If you did not request a password reset, you can safely ignore this email.</p>"
+        "<p>&mdash; The DevFlow Team</p>"
+        "</body></html>"
+    )
+    return EmailContent(subject=subject, text_body=text_body, html_body=html_body)
