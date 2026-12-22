@@ -1,10 +1,15 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.schemas.token_schema import RefreshRequest, TokenResponse
+from app.schemas.token_schema import (
+    OAuthExchangeRequest,
+    RefreshRequest,
+    TokenResponse,
+)
 from app.schemas.user import (
     SignupPendingResponse,
     SignupResendRequest,
@@ -12,7 +17,7 @@ from app.schemas.user import (
     UserCreate,
     UserLogin,
 )
-from app.service import auth, user
+from app.service import auth, oauth, user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -63,3 +68,30 @@ async def logout(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     await auth.logout(db, refresh_request.refresh_token)
+
+
+@router.get("/google/login", status_code=302)
+async def google_login():
+    auth_url = await oauth.start_google_login()
+    return RedirectResponse(url=auth_url, status_code=302)
+
+
+@router.get("/google/callback", status_code=302)
+async def google_callback(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    redirect_url = await oauth.handle_google_callback(
+        db, code=code, state=state, error=error
+    )
+    return RedirectResponse(url=redirect_url, status_code=302)
+
+
+@router.post("/google/exchange", response_model=TokenResponse)
+async def google_exchange(
+    payload: OAuthExchangeRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await oauth.exchange_google_code(db, payload.code)
