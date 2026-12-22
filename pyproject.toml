@@ -1,10 +1,10 @@
 [project]
 name = "devflow"
 version = "0.1.0"
-description = "Add your description here"
+description = "Full-stack FastAPI + React starter and reference platform with PostgreSQL, Redis, RabbitMQ, WebSockets, and observability"
 readme = "README.md"
 authors = [
-    { name = "Mohammad Mohammadian", email = "mohammad.m6984@gmail.com.com" }
+    { name = "Mohammad Mohammadian", email = "mohammad.m6984@gmail.com" }
 ]
 requires-python = ">=3.14"
 dependencies = [

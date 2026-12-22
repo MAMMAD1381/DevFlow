@@ -1,6 +1,8 @@
 # DevFlow Roadmap
 
-English-learning application used as a long-term, hands-on environment for learning real-world software engineering. The app may never reach production users; that does not limit the engineering concepts we can explore.
+Reusable full-stack starter and engineering reference app (originally built around an English-learning `Word` / `Review` domain to learn real-world software engineering).
+
+> **Note:** Ongoing English-learning product development (Phases 9–12 and beyond) continues in the sibling **WordFlow** repository, branched with full git history at tag `v0.13.0`. This repository stays focused as the reusable template/reference base.
 
 ## Principles
 
@@ -467,7 +469,7 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Add tracing (OpenTelemetry) across API → database → worker/RabbitMQ so requests can be correlated end-to-end.
 - [x] Add log aggregation (Loki + Promtail, fitting the existing Grafana) so logs survive container restarts.
 - [x] Add Alertmanager + alert rules (pairs with the deferred 3.7 alerting thresholds).
-- [x] Add frontend error monitoring (@sentry/react) so client-side failures are visible. *(Completed in Phase 8.1 ? gated by `VITE_SENTRY_DSN`, with `ErrorBoundary` and Nginx CSP `connect-src`)*
+- [x] Add frontend error monitoring (@sentry/react) so client-side failures are visible. *(Completed in Phase 8.1 — gated by `VITE_SENTRY_DSN`, with `ErrorBoundary` and Nginx CSP `connect-src`)*
 - [x] Ensure structured log `extra={...}` fields reach the JSON output (metadata contract — deferred 2.3 item).
 
 ### 7.5 CI, tooling, and API hygiene
@@ -478,11 +480,11 @@ Purpose: close the correctness, security, observability, and tooling gaps identi
 - [x] Make `test-docker-smoke` `curl` checks (`/` and `/metrics` 200/404) assert expected status codes and fail on mismatch instead of printing status codes and exiting 0.
 - [x] Add secret scanning (gitleaks/trufflehog) and dependency vulnerability scanning (uv audit / pip-audit) to CI.
 - [x] Add frontend lint (ESLint) + format (Prettier) + `npm audit`; make the CI frontend checks fail on errors rather than printing status codes. *(Completed in Phase 8.1)*
-- [ ] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows.(deferred)
-- [x] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors. *(Completed in Phase 8.1 ? `scripts/export_openapi.py` + `openapi-typescript` + CI drift check)*
+- [x] Add frontend component/unit tests (Vitest + React Testing Library) for the auth/word/review flows. *(Completed in Phase 8.4)*
+- [x] Generate TypeScript types from the OpenAPI schema (openapi-typescript/orval) so backend schema changes become compile-time frontend errors. *(Completed in Phase 8.1 — `scripts/export_openapi.py` + `openapi-typescript` + CI drift check)*
 - [x] Add property-based testing (`hypothesis`) for the review scheduler.
 - [x] Add `.dockerignore` files (root + frontend) and a builder-stage backend image so host `node_modules`/`.env`/`.git` never enter images; add a Dockerfile `HEALTHCHECK`.
-- [x] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time. *(Completed in Phase 8.1 ? runtime `/env-config.js` via `frontend/40-env-config.sh`)*
+- [x] Make frontend runtime configuration explicit (build args or runtime env) so `VITE_API_BASE`/`VITE_WS_URL` aren't baked from a local `.env` at build time. *(Completed in Phase 8.1 — runtime `/env-config.js` via `frontend/40-env-config.sh`)*
 - [x] Move dev-only tools (e.g., `ruff`) out of production dependencies into the dev group.
 - [x] Migrate the frontend to TypeScript (phased) for typed responses, tokens, and notifications (completed in Phase 8). *(Completed in Phase 8.1)*
 - [x] Decide and apply API versioning/prefix (`/api/v1`) before public use, and separate backend proxy routes from React SPA routes in `nginx/nginx.conf` + `frontend/Dockerfile` (`COPY nginx.conf`) so browser reloads on `/words`, `/words/:id/*`, and `/admin` hit the SPA instead of FastAPI. *(`/api/v1` + `nginx/nginx.conf` `/api/` proxy split applied; `frontend/Dockerfile` `COPY nginx.conf` finishes in Phase 8.1)*
@@ -535,6 +537,8 @@ Replace the Phase 4 prototype with a clean, maintainable, type-safe frontend bui
 ---
 
 ## Phase 9: AI-assisted word learning
+
+> **Continued in `WordFlow`:** Phases 9–12 (domain-specific AI tutoring, speech, and assessments) are kept here for historical context from `v0.13.0` and continue in the sibling `WordFlow` repository.
 
 Add AI as an extension of the existing vocabulary feature. Prefer a minimal vertical slice first; use the architecture and job-processing concepts already learned where the use case benefits from them.
 
@@ -716,7 +720,7 @@ Add verified identities, third-party login, and password recovery before splitti
 
 - [x] Compare rolling OAuth2/OIDC by hand vs `authlib` and record the trade-offs in `docs/ENGINEERING_DISCOVERY.md`.
 - [x] Add `OAuthAccount` model (`id`, `user_id` FK with cascade, `provider`, `provider_subject`, unique constraint on `(provider, provider_subject)`) and make `User.password_hash` nullable for passwordless OAuth signups (Alembic migration). Never store provider access/refresh tokens.
-- [x] Implement backend-driven OIDC with `authlib`: `GET /api/v1/auth/google/login` ? `GET /api/v1/auth/google/callback` ? validate Google ID token (`email_verified == true`), find or create `User` (auto-generating a unique `username` if new; safely auto-linking when an existing local account has a verified email and rejecting unsafe collisions), store a 60s single-use exchange code in Redis, redirect to SPA `/auth/callback?code=...`, and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse` (keeping JWTs out of URLs/logs per `docs/ADR-token-storage.md`).
+- [x] Implement backend-driven OIDC with `authlib`: `GET /api/v1/auth/google/login` → `GET /api/v1/auth/google/callback` → validate Google ID token (`email_verified == true`), find or create `User` (auto-generating a unique `username` if new; safely auto-linking when an existing local account has a verified email and rejecting unsafe collisions), store a 60s single-use exchange code in Redis, redirect to SPA `/auth/callback?code=...`, and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse` (keeping JWTs out of URLs/logs per `docs/ADR-token-storage.md`).
 - [x] Allow OAuth-only (`password_hash is None`) users to set an initial local password safely in Profile (`PATCH /api/v1/users/me`).
 - [x] Add tests for OAuth callback validation, new-user creation + username collision handling, safe account linking, rejecting unverified email claims, one-time exchange-code reuse/expiry, and setting a local password.
 

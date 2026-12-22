@@ -1,6 +1,6 @@
 # DevFlow Load Testing, Security Audit & Resilience Report
 
-> **Verification Scope:** Every throughput, latency, error-rate, memory, and alert measurement in this document was recorded from live local runs against the containerized DevFlow stack (Phases A?E of [`docs/VALIDATION_ROADMAP.md`](VALIDATION_ROADMAP.md)). No metrics are extrapolated or estimated.
+> **Verification Scope:** Every throughput, latency, error-rate, memory, and alert measurement in this document was recorded from live local runs against the containerized DevFlow stack (Phases A–E of [`docs/VALIDATION_ROADMAP.md`](VALIDATION_ROADMAP.md)). No metrics are extrapolated or estimated.
 
 ---
 
@@ -9,23 +9,23 @@
 - **Workstation Hardware:** Ryzen 5 CPU, 16 GB DDR4 host RAM, Windows + Docker Desktop / WSL2 (`7.446 GiB` container memory ceiling observed in `docker stats`).
 - **Compose Services (15 containers with `--profile tracing`):**
   - Core app & data: `app` (FastAPI + Uvicorn), `worker` (`python -m app.worker`), `nginx` (`nginx:alpine` reverse proxy), `frontend` (`nginx` static SPA), `postgres` (`postgres:17-alpine`, `max_connections=100`), `redis` (`redis:7-alpine`), `rabbitmq` (`rabbitmq:3-management-alpine`).
-  - Observability & utilities: `prometheus`, `alertmanager`, `loki`, `promtail`, `grafana`, `jaeger` (`jaegertracing/all-in-one:1.60`), `mailpit`, `adminer`.
+  - Observability & utilities: `prometheus`, `alertmanager`, `loki`, `promtail`, `grafana`, `jaeger` (`jaegertracing/all-in-one:1.60`), `mailpit`, `adminer`. *(Historical run topology: Alertmanager and Jaeger were later replaced by Grafana Alerting and Tempo; recorded benchmark measurements below remain untouched.)*
 - **Memory Footprint:** All 15 containers remained active during load runs (no services paused). Idle baseline measured **~657 MiB** (Phase A) and **~758 MiB / 7.446 GiB** in clean benchmark mode (Phase D).
 - **Benchmark Hygiene (`docker-compose.validation.yml`):**
   - `SENTRY_DSN=""` and `VITE_SENTRY_DSN=""` to avoid external error quota burn.
   - `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` enabled across `app` and `worker`.
   - **Rate-Limit Disclosure:** Throughput runs temporarily set `VALIDATION_RATE_LIMIT_ENABLED=false` (`RATE_LIMIT_ENABLED=False` in `app`) so the `5 req/60s` auth and `60 req/60s` API sliding-window limits did not distort API/DB saturation curves. Default `RATE_LIMIT_ENABLED=True` remained intact in `.env` and was verified independently in Phase C.1.
   - **Load Generator:** `grafana/k6:latest` (`k6 v2.4.0`) attached directly to `--network devflow_default`, sending traffic through `http://nginx` (`ws://nginx`).
-  - **Isolated Benchmark Dataset (`scripts/k6/setup_bench.py`):** `50` seeded users ? `20` words each (`1,000` words, `250` initial reviews), isolated from Phase B/C runs after volume reset.
+  - **Isolated Benchmark Dataset (`scripts/k6/setup_bench.py`):** `50` seeded users × `20` words each (`1,000` words, `250` initial reviews), isolated from Phase B/C runs after volume reset.
 - **Configurations Tested:**
   - **Baseline:** `1` Uvicorn worker, `DB_POOL_SIZE=5`, `DB_MAX_OVERFLOW=10`, `DB_POOL_TIMEOUT=30`.
-  - **Tuned (`tuned2w`, D.5):** `2` Uvicorn workers (`uvicorn --workers 2`), `DB_POOL_SIZE=10`, `DB_MAX_OVERFLOW=10` (worst-case DB connections = `2 ? (10 + 10) + 1 worker + 1 adminer = 42 < 100`).
+  - **Tuned (`tuned2w`, D.5):** `2` Uvicorn workers (`uvicorn --workers 2`), `DB_POOL_SIZE=10`, `DB_MAX_OVERFLOW=10` (worst-case DB connections = `2 × (10 + 10) + 1 worker + 1 adminer = 42 < 100`).
 
 ---
 
 ## 2. Phase D `k6` Benchmark Results
 
-### Workload 1 ? CPU-Bound Argon2 Auth (`scripts/k6/w1_auth_cpu.js`)
+### Workload 1 — CPU-Bound Argon2 Auth (`scripts/k6/w1_auth_cpu.js`)
 
 Mix: `20%` `POST /api/v1/auth/signup`, `80%` `POST /api/v1/auth/login`, `20ms` pacing sleep, `20s` per VU tier.
 
@@ -60,11 +60,11 @@ Container memory in `app` peaked at **313.8 MiB (`4.12%` of 7.446 GiB)** across 
 | 50 | **17.11** | 369 | 0.00% | **2,635.08** | **4,792.89** | **6,577.81** | 9,863.10 | 832.48% | 31.67% | 15.0 | `DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending` |
 | 100 | **16.81** | 392 | 0.00% | **5,177.91** | **10,648.09** | **13,853.25** | 15,692.94 | 834.04% | 26.28% | 15.0 | `DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending` |
 
-Per-endpoint breakdown (`offloaded`): `5 VUs` (`login` p50/p95 `275.54 / 364.44 ms`; `signup` `296.31 / 390.12 ms`), `20 VUs` (`1,077.62 / 1,457.90 ms`; `1,114.61 / 1,585.88 ms`), `50 VUs` (`2,595.99 / 4,830.68 ms`; `2,689.04 / 4,448.83 ms`), `100 VUs` (`5,081.59 / 10,359.54 ms`; `5,257.27 / 10,869.81 ms`). Compared against single-worker Baseline, offloading raised throughput **+75%** at `5 VUs`, **2.00?** at `20 VUs`, **3.82?** at `50 VUs` (`4.48 ? 17.11 RPS`), and **+64%** at `100 VUs`, while cutting `p95` by **46%?76%** (`100 VUs` `app` memory `133.2 MiB` / `1.75%`).
+Per-endpoint breakdown (`offloaded`): `5 VUs` (`login` p50/p95 `275.54 / 364.44 ms`; `signup` `296.31 / 390.12 ms`), `20 VUs` (`1,077.62 / 1,457.90 ms`; `1,114.61 / 1,585.88 ms`), `50 VUs` (`2,595.99 / 4,830.68 ms`; `2,689.04 / 4,448.83 ms`), `100 VUs` (`5,081.59 / 10,359.54 ms`; `5,257.27 / 10,869.81 ms`). Compared against single-worker Baseline, offloading raised throughput **+75%** at `5 VUs`, **2.00×** at `20 VUs`, **3.82×** at `50 VUs` (`4.48 → 17.11 RPS`), and **+64%** at `100 VUs`, while cutting `p95` by **46%–76%** (`100 VUs` `app` memory `133.2 MiB` / `1.75%`).
 
 ---
 
-### Workload 2 ? DB-Bound Vocabulary & Spaced-Repetition Mix (`scripts/k6/w2_vocab_db.js`)
+### Workload 2 — DB-Bound Vocabulary & Spaced-Repetition Mix (`scripts/k6/w2_vocab_db.js`)
 
 Mix: `35%` `GET /api/v1/words`, `25%` `GET /api/v1/words?q=<term>` (`pg_trgm` GIN), `20%` `GET /api/v1/words/due`, `20%` `POST /api/v1/words/{id}/review`, `20ms` pacing sleep, `20s` per VU tier.
 
@@ -80,10 +80,10 @@ Mix: `35%` `GET /api/v1/words`, `25%` `GET /api/v1/words?q=<term>` (`pg_trgm` GI
 \* *All `3` failures in baseline W2 (`2` at 5 VUs, `1` at 100 VUs) were `500 OverflowError: date value out of range` in `app/service/word.py:125` caused by uncapped interval growth in `app/review/scheduler.py`. Fixed and re-verified at `0.00%` below.*
 
 Baseline per-operation `p50 / p95` (ms) at `5 -> 20 -> 50 -> 100` VUs:
-- `GET /words`: `23.86 / 51.14` ? `137.88 / 241.62` ? `409.46 / 1,125.22` ? `879.70 / 2,590.93`
-- `GET /words?q=<term>` (`pg_trgm`): `23.82 / 59.21` ? `136.00 / 242.11` ? `402.68 / 1,176.97` ? `905.07 / 2,646.78`
-- `GET /words/due`: `24.04 / 48.53` ? `141.43 / 253.32` ? `398.45 / 1,109.32` ? `863.48 / 2,398.82`
-- `POST /words/{id}/review`: `34.84 / 68.94` ? `201.62 / 316.09` ? `236.89 / 856.60` ? `245.80 / 2,442.37`
+- `GET /words`: `23.86 / 51.14` → `137.88 / 241.62` → `409.46 / 1,125.22` → `879.70 / 2,590.93`
+- `GET /words?q=<term>` (`pg_trgm`): `23.82 / 59.21` → `136.00 / 242.11` → `402.68 / 1,176.97` → `905.07 / 2,646.78`
+- `GET /words/due`: `24.04 / 48.53` → `141.43 / 253.32` → `398.45 / 1,109.32` → `863.48 / 2,398.82`
+- `POST /words/{id}/review`: `34.84 / 68.94` → `201.62 / 316.09` → `236.89 / 856.60` → `245.80 / 2,442.37`
 
 #### Tuned D.5 (`2` Uvicorn workers, pool `10 + 10`, post-`MAX_INTERVAL_DAYS` fix)
 
@@ -98,36 +98,36 @@ Baseline per-operation `p50 / p95` (ms) at `5 -> 20 -> 50 -> 100` VUs:
 
 ---
 
-### Workload 3 ? Mixed Learner Session + WebSocket Fanout (`scripts/k6/w3_mixed_ws.js`)
+### Workload 3 — Mixed Learner Session + WebSocket Fanout (`scripts/k6/w3_mixed_ws.js`)
 
 Profile (`1` Uvicorn worker, pool `5 + 10`): `30` concurrent `/ws/notifications` subscribers (`35s`, `32s` socket sessions + `ping`/`pong`) overlapped with `20` `api_learners` (`30s`, `10%` logins targeting active WS subscribers to drive RabbitMQ fanout, `50%` `GET /words`, `40%` `POST /words/{id}/review`).
 
 | Scenario / Metric | Baseline (pre-fix) | Argon2 Offloaded (`offloaded`) | Delta |
 |---|---:|---:|---:|
-| `ws_connected_ok` (`101` + auth) | **100.00% (`60 / 60`)** | **100.00% (`60 / 60`)** | ? |
+| `ws_connected_ok` (`101` + auth) | **100.00% (`60 / 60`)** | **100.00% (`60 / 60`)** | — |
 | `ws_notifications_received` | 146 pushed events | **195 pushed events** (`0` WS errors) | **+33.6%** |
 | Combined HTTP RPS / Total Reqs | 22.78 RPS (`1,473` reqs) | **31.42 RPS (`2,026` reqs)** | **+37.9%** |
 | HTTP Failure Rate | `0.27%` (`4` pre-fix `500`s) | **0.00% (`0 / 2,026`)** | `-0.27%` |
 | Overall HTTP `p50 / p95 / p99 / max` | `221.44 / 1,353.48 / 2,013.65 / 2,280.58 ms` | **`180.39 / 768.26 / 1,061.03 / 1,601.43 ms`** | **-43.2% `p95`** |
 | `mixed_login` `p50 / p95 / p99` | `1,220.30 / 2,065.54 / 2,244.01 ms` | **`760.41 / 1,212.05 / 1,553.14 ms`** (`max 1,601.43`) | **-41.3% `p95`** |
 | `mixed_review` `p50 / p95 / p99` | `241.27 / 616.65 / 748.48 ms` | **`220.10 / 372.00 / 460.11 ms`** (`max 610.94`) | **-39.7% `p95`** |
-| Peak `app` CPU / Mem (`last`) | `294.28%` / `160.0 MiB` (`2.10%`) | **`374.64%` / `133.0 MiB` (`1.74%`)** | ? |
-| Peak `postgres` CPU / Peak Pool Out | `28.78%` / `15.0` | `47.57%` / `15.0` (`DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending`) | ? |
+| Peak `app` CPU / Mem (`last`) | `294.28%` / `160.0 MiB` (`2.10%`) | **`374.64%` / `133.0 MiB` (`1.74%`)** | — |
+| Peak `postgres` CPU / Peak Pool Out | `28.78%` / `15.0` | `47.57%` / `15.0` (`DbPoolExhausted:pending`, `DbPoolHighUtilization:pending`, `SlowHttpRequestsP95:pending`) | — |
 
 ---
 
 ## 3. Bottleneck Analysis & Recommendations
 
-1. **Synchronous Argon2 Blocking Event Loop & Pinning DB Connections (`app/service/user.py`, `app/security/password.py` ? Fixed):**
+1. **Synchronous Argon2 Blocking Event Loop & Pinning DB Connections (`app/service/user.py`, `app/security/password.py` — Fixed):**
    - **Evidence:** Before offloading, `PasswordHash.recommended()` ran synchronously inside `async def signup` and `async def login` *after* `Depends(get_db)` and `get_user_by_email` checked out a PostgreSQL session. Even at `20 VUs` in W1, single-worker `app` CPU plateaued at **~9?10 RPS**, pushed `p95` to `20.4s` at `100 VUs`, and pinned `db_pool_checkedout = 15.0`. In W3, `10%` logins nearly doubled concurrent review `p95` (`316.09 ms` in W2 vs `616.65 ms` in W3).
-   - **Fix Applied & Verified:** Added `hash_password_async` / `verify_password_async` backed by a bounded `ThreadPoolExecutor` (`max_workers=min(4, max(2, os.cpu_count() or 2))`) in `app/security/password.py`, and updated `app/service/user.py` (`signup`, `login`, `update_user`) to release the active DB transaction via `await db.rollback()` before offloading Argon2 and reload the ORM user afterward (`tests/auth/test_password_offload.py`). Live `offloaded` re-benchmarks improved single-worker W1 throughput up to **3.82?** (`4.48 ? 17.11 RPS` at `50 VUs`), cut W1 `p95` by **46%?76%** (even outperforming the pre-fix 2-worker `tuned2w` run at `50` and `100 VUs`), raised W3 combined throughput by **+37.9%** (`22.78 ? 31.42 RPS`), and dropped concurrent `mixed_review` `p95` by **39.7%** (`616.65 ? 372.00 ms`).
+   - **Fix Applied & Verified:** Added `hash_password_async` / `verify_password_async` backed by a bounded `ThreadPoolExecutor` (`max_workers=min(4, max(2, os.cpu_count() or 2))`) in `app/security/password.py`, and updated `app/service/user.py` (`signup`, `login`, `update_user`) to release the active DB transaction via `await db.rollback()` before offloading Argon2 and reload the ORM user afterward (`tests/auth/test_password_offload.py`). Live `offloaded` re-benchmarks improved single-worker W1 throughput up to **3.82×** (`4.48 → 17.11 RPS` at `50 VUs`), cut W1 `p95` by **46%–76%** (even outperforming the pre-fix 2-worker `tuned2w` run at `50` and `100 VUs`), raised W3 combined throughput by **+37.9%** (`22.78 → 31.42 RPS`), and dropped concurrent `mixed_review` `p95` by **39.7%** (`616.65 → 372.00 ms`).
 2. **Single-Worker Python CPU Ceiling vs Multi-Worker Contention (`D.5`):**
-   - **Evidence:** Under baseline W2 (`1` worker), throughput plateaued at **~109 RPS** at `20 VUs` while Postgres CPU remained modest (`17?32%`). Moving to `2` workers (`tuned2w`) boosted `20 VU` throughput by **+30.7%** (`109.24 ? 142.78 RPS`) and lowered `50 VU` `p95` by **33.2%** (`1,112.62 ? 743.68 ms`). At `100 VUs`, however, Postgres CPU surged to `68.30%`, `peak_db_pool_checkedout` hit `19.0`, and RPS regressed (`102.89 ? 77.24 RPS`) due to DB lock/CPU contention.
+   - **Evidence:** Under baseline W2 (`1` worker), throughput plateaued at **~109 RPS** at `20 VUs` while Postgres CPU remained modest (`17–32%`). Moving to `2` workers (`tuned2w`) boosted `20 VU` throughput by **+30.7%** (`109.24 → 142.78 RPS`) and lowered `50 VU` `p95` by **33.2%** (`1,112.62 → 743.68 ms`). At `100 VUs`, however, Postgres CPU surged to `68.30%`, `peak_db_pool_checkedout` hit `19.0`, and RPS regressed (`102.89 → 77.24 RPS`) due to DB lock/CPU contention.
    - **Recommendation:** Run `2` Uvicorn workers in high-throughput deployments **only** alongside `PROMETHEUS_MULTIPROC_DIR` (currently per-process metrics report only the scraped worker) and note that RabbitMQ `JOB_COMPLETED_EXCHANGE` fanout (`app/main.py:97`) already supports multi-worker WebSocket delivery without sticky sessions.
 3. **Observability Gauge Accuracy (`app/database.py` & `prometheus/alert_rules.yml` — Fixed):**
    - **Evidence:** `sync_pool_metrics()` originally attached only to SQLAlchemy's `"checkout"` event (not `"checkin"`), so `db_pool_checkedout` stayed at its last checkout value until the next checkout. Additionally, because `db_pool_checkedout` includes `max_overflow` connections (`up to 15`), `db_pool_checkedout / db_pool_size >= 1` (`DbPoolExhausted`) alerted once base `pool_size=5` filled even while overflow connections remained healthy.
    - **Fix Applied:** Hooked SQLAlchemy's `"checkin"` event alongside `"checkout"` in `app/database.py` (accounting for SQLAlchemy dispatching `"checkin"` prior to `_return_conn()`), exported `db_pool_max_overflow` (`app/metrics.py`), and updated `DbPoolHighUtilization` / `DbPoolExhausted` in `prometheus/alert_rules.yml` to evaluate `db_pool_checkedout / (db_pool_size + db_pool_max_overflow)` (`tests/infra/test_metrics.py`, `tests/infra/test_observability_config.py`).
-4. **Spaced-Repetition Date Overflow (`app/review/scheduler.py` ? Fixed):**
+4. **Spaced-Repetition Date Overflow (`app/review/scheduler.py` — Fixed):**
    - **Evidence:** Unbounded `? 3` / `? 4` interval multiplication threw `OverflowError: date value out of range` (`500`) in `app/service/word.py:125` after ~11+ consecutive positive reviews on the same word (W2 `5/100 VUs` and W3).
    - **Fix Applied & Verified:** Added `MAX_INTERVAL_DAYS = 365_000` (~1,000 years) in `app/review/scheduler.py`, added regression tests in `tests/review/test_scheduler.py` (`32 passed`), and re-verified **`0.00%` failures** across all W2 `tuned2w` tiers.
 
@@ -135,7 +135,7 @@ Profile (`1` Uvicorn worker, pool `5 + 10`): `30` concurrent `/ws/notifications`
 
 ## 4. Phase B & Phase C Verification Evidence
 
-### Phase B ? Automated Security & Contract Testing
+### Phase B — Automated Security & Contract Testing
 
 | Check | Scope & Tooling | Result |
 |---|---|---|
@@ -143,15 +143,15 @@ Profile (`1` Uvicorn worker, pool `5 + 10`): `30` concurrent `/ws/notifications`
 | Reverse-Proxy Headers & Baseline Scan | `OWASP ZAP` against `http://127.0.0.1` (`nginx`) | Initial scan `FAIL-NEW: 0 \| PASS: 61 \| WARN-NEW: 7`. Added `server_tokens off;`, `Permissions-Policy`, and `object-src 'none'; base-uri 'self'; form-action 'self'` to `nginx/nginx.conf` + `app/middleware/security_headers.py` (`tests/infra/test_security_headers.py`). Re-scan improved to **`FAIL-NEW: 0 \| PASS: 64 \| WARN-NEW: 4`** (4 remaining informational alerts triaged). |
 | Route Isolation & Prod Secret Guardrails | Live probe + `find_secret_issues` | Confirmed `http://127.0.0.1/{metrics,docs,redoc,openapi.json}` return `404` at `nginx`; confirmed `ENVIRONMENT=production` rejects placeholder secrets and disables OpenAPI routes. |
 
-### Phase C ? Abuse, Concurrency & Chaos Drills
+### Phase C — Abuse, Concurrency & Chaos Drills
 
 | Drill | Verified Behavior & Evidence |
 |---|---|
 | **C.1 Rate Limiting** | Exceeding `5/min` (`/api/v1/auth/*`) and `60/min` (`/api/v1/*`) returned `429 Too Many Requests` with `Retry-After` and `X-Request-ID`; `redis-cli ZRANGE rl:* 0 -1 WITHSCORES` matched sliding-window counts and expired cleanly after `60s`. |
-| **C.2 Body Size Limits** | `Content-Length > 1 MiB` hit Nginx `client_max_body_size 1m` (`413`) at proxy edge; bypassing directly to `app:8000` with explicit `Content-Length > 1 MiB` and `Transfer-Encoding: chunked` (`18 ? 64 KiB`) both returned JSON `413` (`{"detail":"request body too large"}`) + `X-Request-ID`. |
+| **C.2 Body Size Limits** | `Content-Length > 1 MiB` hit Nginx `client_max_body_size 1m` (`413`) at proxy edge; bypassing directly to `app:8000` with explicit `Content-Length > 1 MiB` and `Transfer-Encoding: chunked` (`18 × 64 KiB`) both returned JSON `413` (`{"detail":"request body too large"}`) + `X-Request-ID`. |
 | **C.3 WebSocket Security** | Missing/invalid/delayed (`> 5.0s`) auth frames closed cleanly with `4001`; `ProxyHeadersMiddleware` mapped trusted proxy client IP on `"websocket"` scopes; exceeding `WS_MAX_CONNECTIONS_PER_USER=5` closed excess sockets with `4008`; exceeding `RATE_LIMIT_WS_REQUESTS=10/min` populated `rl:ws:<ip>` (`ZCARD=10`) and rejected upgrade pre-handshake with RFC 6455 HTTP `403`. |
 | **C.4 Refresh Token Race** | Concurrent `POST /api/v1/auth/refresh` requests carrying the same refresh token yielded strictly `1` winner (`200`) and triggered `family_id` revocation, invalidating subsequent refreshes for that family (`401`). |
-| **C.5 RabbitMQ Outage & Worker Recovery** | Stopping `rabbitmq` degraded signup gracefully (`200`, `job.status='pending'`); restarting `rabbitmq` reconnected `worker-1`, fired `reconcile_pending_jobs()` (~60s `_maintenance_loop` tick), marked the job `succeeded`, delivered email to Mailpit (`http://127.0.0.1:18025`), and pushed live WS notifications (`login_email`). Stale-lease (`300s`, `max_retries=3` ? `failed`) and permanent/unknown-type failure paths verified directly. |
+| **C.5 RabbitMQ Outage & Worker Recovery** | Stopping `rabbitmq` degraded signup gracefully (`200`, `job.status='pending'`); restarting `rabbitmq` reconnected `worker-1`, fired `reconcile_pending_jobs()` (~60s `_maintenance_loop` tick), marked the job `succeeded`, delivered email to Mailpit (`http://127.0.0.1:18025`), and pushed live WS notifications (`login_email`). Stale-lease (`300s`, `max_retries=3` → `failed`) and permanent/unknown-type failure paths verified directly. |
 | **C.6 DB Backup & Restore** | Generated timestamped SQL dump (`18,075` bytes) from `devflow-postgres` and verified `_rotate_backups(..., retention_count=3)` rotation; restored via `psql -v ON_ERROR_STOP=1` into isolated `devflow_restore_test`, matching all `6` table row counts (`alembic_version`, `users`, `words`, `word_reviews`, `jobs`, `refresh_tokens`) and passing `/health/ready` (`200`) + `pg_trgm` reads (`GET /api/v1/words?q=resilience`). |
 
 ---

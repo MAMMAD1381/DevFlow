@@ -1,6 +1,6 @@
 # DevFlow Validation Roadmap: Security, Load Testing & Systems Mastery
 
-> **Status:** Active operational track (product-feature phases 9–14 in `docs/ROADMAP.md` are paused until this validation track completes).
+> **Status:** Operational validation record (Phases A–E completed; Phase 13 is complete and product phases 9–12 continue in the sibling `WordFlow` repository).
 
 ## Purpose & Principles
 
@@ -162,17 +162,17 @@ Designed for the target local environment (**Ryzen 5 CPU, 16 GB DDR4 host RAM, D
 - [x] If benchmarking pure API/DB saturation without triggering `429` middleware blocks, document any temporary `RATE_LIMIT_ENABLED=False` or raised limit override used strictly during the throughput run?and restore default settings immediately afterward.
 - [x] Watch Grafana (`http_request_duration_seconds`, `db_pool_checkedout`, `db_pool_size`) and `docker stats --no-stream` throughout every step.
 
-### D.2 Workload 1 ? CPU-Bound Auth Saturation
+### D.2 Workload 1 — CPU-Bound Auth Saturation
 
 - [x] Benchmark `POST /api/v1/auth/signup` and `POST /api/v1/auth/login` (Argon2 password hashing) stepping VUs `5 -> 20 -> 50 -> 100`.
 - [x] Record RPS plateau, `p50`/`p95`/`p99` response times, error rates, and `app` container CPU%/RAM%.
 
-### D.3 Workload 2 ? DB-Bound Vocabulary & Spaced-Repetition Mix
+### D.3 Workload 2 — DB-Bound Vocabulary & Spaced-Repetition Mix
 
 - [x] Benchmark authenticated learner operations: `GET /api/v1/words`, `GET /api/v1/words?q=<term>` (`pg_trgm` trigram search), `GET /api/v1/words/due`, and `POST /api/v1/words/{word_id}/review` across `5 -> 20 -> 50 -> 100` VUs.
 - [x] Observe `db_pool_checkedout` relative to `DB_POOL_SIZE=5` + `DB_MAX_OVERFLOW=10` and verify whether `DbPoolHighUtilization` (>80%) or `DbPoolExhausted` alerts fire under heavy DB contention.
 
-### D.4 Workload 3 ? Mixed Learner Session + WebSocket Fanout
+### D.4 Workload 3 — Mixed Learner Session + WebSocket Fanout
 
 - [x] Combine periodic login/word-review traffic with concurrent idle/active `/ws/notifications` subscribers to verify `ConnectionManager` stability, memory growth, and event delivery latency.
 

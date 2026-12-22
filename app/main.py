@@ -123,6 +123,7 @@ async def lifespan(app: FastAPI):
 def create_app(app_settings=settings) -> FastAPI:
     is_prod = app_settings.environment == "production"
     fastapi_app = FastAPI(
+        title="DevFlow API",
         debug=app_settings.debug,
         lifespan=lifespan,
         docs_url=None if is_prod else "/docs",
