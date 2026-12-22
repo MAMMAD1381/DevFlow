@@ -714,11 +714,11 @@ Add verified identities, third-party login, and password recovery before splitti
 
 ### 13.3 Google / OAuth login (`authlib`)
 
-- [ ] Compare rolling OAuth2/OIDC by hand vs `authlib` and record the trade-offs in `docs/ENGINEERING_DISCOVERY.md`.
-- [ ] Add `OAuthAccount` model (`id`, `user_id` FK with cascade, `provider`, `provider_subject`, unique constraint on `(provider, provider_subject)`) and make `User.password_hash` nullable for passwordless OAuth signups (Alembic migration). Never store provider access/refresh tokens.
-- [ ] Implement backend-driven OIDC with `authlib`: `GET /api/v1/auth/google/login` ? `GET /api/v1/auth/google/callback` ? validate Google ID token (`email_verified == true`), find or create `User` (auto-generating a unique `username` if new; safely auto-linking when an existing local account has a verified email and rejecting unsafe collisions), store a 60s single-use exchange code in Redis, redirect to SPA `/auth/callback?code=...`, and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse` (keeping JWTs out of URLs/logs per `docs/ADR-token-storage.md`).
-- [ ] Allow OAuth-only (`password_hash is None`) users to set an initial local password safely in Profile (`PATCH /api/v1/users/me`).
-- [ ] Add tests for OAuth callback validation, new-user creation + username collision handling, safe account linking, rejecting unverified email claims, one-time exchange-code reuse/expiry, and setting a local password.
+- [x] Compare rolling OAuth2/OIDC by hand vs `authlib` and record the trade-offs in `docs/ENGINEERING_DISCOVERY.md`.
+- [x] Add `OAuthAccount` model (`id`, `user_id` FK with cascade, `provider`, `provider_subject`, unique constraint on `(provider, provider_subject)`) and make `User.password_hash` nullable for passwordless OAuth signups (Alembic migration). Never store provider access/refresh tokens.
+- [x] Implement backend-driven OIDC with `authlib`: `GET /api/v1/auth/google/login` ? `GET /api/v1/auth/google/callback` ? validate Google ID token (`email_verified == true`), find or create `User` (auto-generating a unique `username` if new; safely auto-linking when an existing local account has a verified email and rejecting unsafe collisions), store a 60s single-use exchange code in Redis, redirect to SPA `/auth/callback?code=...`, and exchange via `POST /api/v1/auth/google/exchange` for `TokenResponse` (keeping JWTs out of URLs/logs per `docs/ADR-token-storage.md`).
+- [x] Allow OAuth-only (`password_hash is None`) users to set an initial local password safely in Profile (`PATCH /api/v1/users/me`).
+- [x] Add tests for OAuth callback validation, new-user creation + username collision handling, safe account linking, rejecting unverified email claims, one-time exchange-code reuse/expiry, and setting a local password.
 
 ### 13.4 Forgot / Reset password
 

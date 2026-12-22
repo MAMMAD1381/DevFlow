@@ -18,3 +18,4 @@ def test_alembic_offline_uses_configured_database_url(monkeypatch, capsys):
     assert "uq_words_user_id_word" in sql_output
     assert "email_verified" in sql_output
     assert "phone_verified" in sql_output
+    assert "oauth_accounts" in sql_output
